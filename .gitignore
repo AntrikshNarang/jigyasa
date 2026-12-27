@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Voice test recordings and samples. Never commit these.
+/voice-clips/
+
 # Dependencies and build output
 node_modules/
 .next/
