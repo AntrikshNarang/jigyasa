@@ -1,0 +1,550 @@
+.lp {
+  --pad: clamp(16px, 3vw, 52px);
+  max-width: 1640px;
+  margin: auto;
+  padding: 0 var(--pad) 40px;
+}
+.lp-bar,
+.lp-bar button,
+.lp-path button,
+.lp-number,
+.lp-primary,
+.lp-link,
+.lp-review,
+.lp-expand,
+.lp-replays {
+  display: flex;
+  align-items: center;
+}
+.lp-bar {
+  gap: 6px;
+  padding: 10px 0;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.lp-bar h1 {
+  font-weight: 650;
+  font-size: 18px;
+  letter-spacing: -0.035em;
+  flex: 1;
+}
+.lp-bar button,
+.lp-expand,
+.lp-language select {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+}
+.lp-bar button:hover,
+.lp-language:hover,
+.lp-path button:not(:disabled):hover {
+  background: var(--bg-surface-muted);
+}
+.lp-bar svg {
+  width: 18px;
+  height: 18px;
+}
+.lp-language {
+  position: relative;
+  border-radius: var(--radius-control);
+}
+.lp-language select {
+  appearance: none;
+  padding: 0 24px 0 8px;
+  width: auto;
+  font-size: 14px;
+  font-weight: 600;
+}
+.lp-language svg {
+  position: absolute;
+  right: 5px;
+  top: 14px;
+  width: 15px;
+  pointer-events: none;
+}
+.lp-grid {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.6fr) minmax(0, 2fr) minmax(282px, 1fr);
+  gap: clamp(16px, 1.7vw, 32px);
+  align-items: start;
+}
+.lp-grid > * {
+  min-width: 0;
+}
+.lp-path h2 {
+  font-weight: 680;
+  font-size: 18px;
+  letter-spacing: -0.03em;
+  margin: 6px 0 20px 8px;
+}
+.lp-path button {
+  text-align: left;
+  width: 100%;
+  position: relative;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  font-weight: 650;
+  text-transform: capitalize;
+  line-height: 26px;
+}
+.lp-path button:disabled,
+.lp-primary:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+.lp-number {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  background: var(--ink);
+  color: var(--bg-surface);
+  border-radius: 50%;
+  font-size: 13px;
+  justify-content: center;
+}
+.lp-path [aria-current] .lp-number {
+  background: var(--signal);
+  color: var(--ink);
+}
+.lp-path button:disabled .lp-number {
+  background: var(--bg-surface-muted);
+  color: var(--muted);
+}
+.lp-path button:has(+ button .lp-number)::after {
+  content: '';
+  position: absolute;
+  top: 36px;
+  bottom: -10px;
+  left: 20px;
+  width: 1px;
+  background: var(--line);
+}
+.lp-path small,
+.lp-review small {
+  display: block;
+  text-transform: none;
+  font-weight: 450;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 4px 0 10px;
+}
+.lp-board {
+  position: relative;
+  scroll-margin-top: 12px;
+}
+.lp-board .jigyasa-rf > div:first-child {
+  padding-right: 60px;
+  min-height: 64px;
+}
+.lp-board .jigyasa-rf > div:nth-child(2) {
+  height: clamp(340px, 51vh, 640px);
+}
+.lp-expand {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: var(--fg-on-canvas);
+  z-index: 2;
+  outline-color: var(--signal);
+}
+.lp-expand:hover {
+  background: var(--bg-node);
+}
+.lp-board [data-testid='canvas-accessible-controls']:not(:has(button)) {
+  display: none;
+}
+.lp-board [data-testid='canvas-accessible-controls'] button {
+  white-space: normal;
+  text-align: left;
+}
+.lp-board [data-testid='canvas-accessible-controls'] button:only-child {
+  background: var(--signal);
+  color: var(--ink);
+}
+.lp-board [data-testid='canvas-accessible-controls'] button:only-child svg {
+  color: inherit;
+}
+.lp-board [data-testid='canvas-trace'] {
+  font: 500 14px/1.55 var(--font-sans);
+}
+.lp-task,
+.lp-message {
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: clamp(18px, 1.8vw, 32px);
+  box-shadow: 0 6px 22px rgb(38 34 31 / 0.035);
+  overflow-wrap: anywhere;
+}
+.lp-kicker {
+  font: 600 12px/1.5 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lp-task h2,
+.lp-message h1 {
+  font: 540 clamp(27px, 2.25vw, 37px) / 1.14 var(--font-display);
+  letter-spacing: -0.035em;
+  margin: 18px 0;
+  text-wrap: balance;
+  outline: none;
+}
+.lp-task:lang(hi) h2 {
+  letter-spacing: 0;
+  font-size: 26px;
+  line-height: 1.45;
+}
+.lp-task p,
+.lp-message p {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.65;
+  margin: 12px 0;
+}
+.lp-task fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 24px 0 0;
+}
+.lp-task label,
+.lp-replays button {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  padding: 12px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 550;
+}
+.lp-task label:has(:checked),
+.lp-replays button[aria-pressed='true'] {
+  background: var(--bg-surface-selected);
+  border-color: var(--signal);
+}
+.lp-task label:hover,
+.lp-replays button:hover {
+  border-color: var(--muted);
+}
+.lp-task input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--ink);
+}
+.lp-primary {
+  background: var(--signal);
+  color: var(--ink);
+  gap: 10px;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  width: 100%;
+  padding: 12px 16px;
+  min-height: 48px;
+  font-weight: 680;
+  margin-top: 22px;
+}
+.lp-primary:not(:disabled):hover {
+  background: var(--signal-hover);
+}
+.lp-primary:disabled {
+  background: var(--bg-surface-muted);
+}
+.lp-link {
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+.lp-link:hover,
+.lp-task summary:hover {
+  text-decoration: underline;
+}
+.lp-task details {
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.lp-task summary {
+  cursor: pointer;
+  font-weight: 550;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 12px 0;
+}
+.lp-task .lp-note,
+.lp-notice {
+  font-size: 14px;
+  background: var(--bg-surface-selected);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.lp-notice {
+  margin: -8px 0 16px;
+}
+.lp-replays {
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.lp-results {
+  grid-column: 2/-1;
+  max-width: 720px;
+  width: 100%;
+  justify-self: center;
+}
+.lp-review {
+  justify-content: space-between;
+  text-align: left;
+  font-weight: 600;
+  width: 100%;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+}
+.lp-message,
+dialog.lp-task {
+  margin: auto;
+  max-width: min(440px, 92vw);
+}
+.lp-message {
+  margin-top: 8vh;
+}
+dialog.lp-task::backdrop {
+  background: rgb(30 24 19 / 0.5);
+}
+@media (min-width: 1050px) {
+  .lp[data-collapsed='true'] .lp-path {
+    display: none;
+  }
+  .lp[data-collapsed='true'] .lp-grid {
+    grid-template-columns: minmax(0, 2.4fr) minmax(310px, 1fr);
+  }
+  .lp[data-collapsed='true'] .lp-results {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 1049px) {
+  .lp-grid {
+    grid-template-columns: minmax(0, 1.5fr) minmax(270px, 1fr);
+    gap: 16px;
+  }
+  .lp-path {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .lp-path h2,
+  .lp-path small,
+  .lp-path button::after,
+  .lp-bar .lp-collapse {
+    display: none;
+  }
+  .lp-path button {
+    justify-content: center;
+    padding: 8px 2px;
+    gap: 6px;
+    font-size: 14px;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+  }
+  .lp-path button[aria-current] {
+    border-color: var(--signal);
+  }
+  .lp-path .lp-link {
+    margin: 0;
+  }
+  .lp-number {
+    width: 20px;
+    height: 20px;
+    font-size: 11px;
+  }
+  .lp-bar {
+    margin: 0;
+    padding: 4px 0;
+    border: 0;
+  }
+  .lp-results {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 740px) {
+  .lp {
+    --pad: 12px;
+  }
+  .lp-grid {
+    grid-template-columns: 100%;
+    gap: 12px;
+  }
+  .lp-bar {
+    gap: 0;
+  }
+  .lp-bar h1 {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .lp-task h2 {
+    margin: 10px 0;
+  }
+  .lp-task fieldset {
+    margin-top: 16px;
+  }
+  .lp-board .jigyasa-rf > div:nth-child(2) {
+    height: clamp(220px, 32svh, 350px);
+  }
+  .lp-board .jigyasa-rf > div:first-child {
+    font-size: 13px;
+    gap: 4px;
+    padding-left: 10px;
+    padding-right: 50px;
+  }
+  .lp-board .jigyasa-rf > div:first-child button {
+    padding-inline: 4px;
+  }
+  .lp-notice {
+    margin: 0;
+  }
+}
+.lp[data-expanded='true'] .lp-board {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--bg-canvas);
+  overflow: auto;
+}
+.lp[data-expanded='true'] .jigyasa-rf {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  border-radius: 0;
+}
+.lp[data-expanded='true'] .jigyasa-rf > div:nth-child(2) {
+  flex: 1 0 52dvh;
+}
+body:has(.lp[data-expanded='true']) {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lp-task[lang] {
+    animation: lp-in 0.18s ease-out;
+  }
+  @keyframes lp-in {
+    from {
+      opacity: 0.5;
+      transform: translateY(3px);
+    }
+  }
+}
+.lp-board .react-flow__controls {
+  display: flex;
+  flex-direction: row;
+  bottom: auto;
+  top: 0;
+  right: 0;
+}
+.lp-board .react-flow__controls-button {
+  border: 0;
+  min-height: 36px;
+  min-width: 36px;
+}
+.lp-board .react-flow__controls-button + button {
+  border-left: 1px solid var(--bg-node);
+}
+.lp-board .react-flow__attribution {
+  background: var(--bg-canvas);
+  color: var(--fg-on-canvas-muted);
+}
+.lp-board .react-flow__attribution a {
+  color: inherit;
+}
+.lp-board .react-flow__node strong {
+  white-space: normal;
+  overflow: visible;
+}
+.lp-board .react-flow__node:lang(hi) strong {
+  line-height: 1.6;
+}
+.lp-board [data-testid='canvas-accessible-controls'] button,
+.lp-board [data-testid='draw-palette'] button {
+  max-width: 100%;
+}
+.lp-board .react-flow__controls-button:focus-visible {
+  outline-offset: -3px;
+}
+.lp-task h2:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+.lp-task h2:focus:not(:focus-visible) {
+  outline: 0;
+}
+.lp[data-expanded='true'] .lp-board > section > div:nth-child(2) {
+  height: calc(100dvh - 200px);
+}
+@media (max-width: 740px) {
+  .lp-board .react-flow__controls {
+    margin: 6px;
+  }
+  .lp-board .react-flow__controls-button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .lp-board .jigyasa-rf > div:nth-child(2) {
+    height: 280px;
+  }
+}
+.lp-guidance {
+  list-style: decimal;
+  padding-left: 20px;
+  font-weight: 550;
+  line-height: 1.65;
+}
+.lp-grid > div:has(.lp-task) {
+  min-width: 0;
+}
+.lp-board {
+  container-type: inline-size;
+}
+@container (max-width:520px) {
+  .lp-board [data-canvas-node] {
+    padding: 8px;
+    min-width: 152px;
+    max-width: 170px;
+  }
+  .lp-board [data-canvas-node] strong {
+    font-size: 21px;
+  }
+  .lp-board [data-canvas-node] span:not([aria-hidden]) {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  .lp-board [data-canvas-node] > div.flex {
+    gap: 4px;
+  }
+}
+
+/* Keep the focused control clear of the sticky navigation on small screens. */
+.lp :focus-visible {
+  scroll-margin-block: 32px;
+}
+.lp-board :focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.lp-board .react-flow__node:focus-visible,
+.lp-board .react-flow__edge:focus-visible {
+  outline: 4px solid var(--signal);
+  outline-offset: 4px;
+}
+.lp-task:lang(hi) :is(button, label, small, summary, p),
+.lp-path small:lang(hi) {
+  line-height: 1.65;
+  letter-spacing: normal;
+}
