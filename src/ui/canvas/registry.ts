@@ -1,6 +1,14 @@
 import type { ActivityDefinition, ActivityRegistry } from '../../learning/contracts/index.ts'
 import { networkFailoverActivity } from '../../learning/grading.ts'
 import { networkFailoverVisualSkill } from './network/NetworkSkill.tsx'
+import { balanceVisualSkill } from './skills/BalanceSkill.tsx'
+import { cellVisualSkill } from './skills/CellSkill.tsx'
+import { fractionVisualSkill } from './skills/FractionSkill.tsx'
+import { growthVisualSkill } from './skills/GrowthSkill.tsx'
+import { moleculeVisualSkill } from './skills/MoleculeSkill.tsx'
+import { motionVisualSkill } from './skills/MotionSkill.tsx'
+import { taxSlabVisualSkill } from './skills/TaxSlabSkill.tsx'
+import { triangleVisualSkill } from './skills/TriangleSkill.tsx'
 import type { VisualSkillDefinition } from './types.ts'
 
 /**
@@ -49,3 +57,11 @@ export function createVisualSkillRegistry() {
 
 export const visualSkillRegistry = createVisualSkillRegistry()
 visualSkillRegistry.register(networkFailoverVisualSkill)
+visualSkillRegistry.register(fractionVisualSkill)
+visualSkillRegistry.register(triangleVisualSkill)
+visualSkillRegistry.register(motionVisualSkill)
+visualSkillRegistry.register(cellVisualSkill)
+visualSkillRegistry.register(growthVisualSkill)
+visualSkillRegistry.register(taxSlabVisualSkill)
+visualSkillRegistry.register(balanceVisualSkill)
+visualSkillRegistry.register(moleculeVisualSkill)

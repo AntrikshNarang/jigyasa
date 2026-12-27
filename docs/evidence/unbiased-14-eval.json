@@ -1,0 +1,1496 @@
+{
+  "timestamp": "2026-12-27T15:07:54.805Z",
+  "total": 14,
+  "routePass": 10,
+  "verifierPass": 10,
+  "fullPass": 10,
+  "avgLatencyMs": 5046,
+  "totalEstimatedInr": 1.85162,
+  "records": [
+    {
+      "id": "tc-01-unlike-fractions",
+      "category": "outer-domain",
+      "domain": "Maths · Fraction Addition",
+      "prompt": "How do I add 1/3 + 1/4? Show me the LCM step and final answer.",
+      "expectedKinds": [
+        "interactive-flow",
+        "concept-only"
+      ],
+      "actualKind": "interactive-flow",
+      "effectiveLanguage": "en",
+      "retried": false,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [],
+      "allOk": true,
+      "ms": 3571,
+      "usage": {
+        "inputTokens": 1199,
+        "cachedInputTokens": 0,
+        "outputTokens": 1422
+      },
+      "estimatedInr": 0.1093,
+      "lesson": {
+        "title": "Adding Fractions with Unlike Denominators",
+        "subject": "Math",
+        "summary": "Learn to add fractions with different denominators by finding the least common multiple.",
+        "keyTakeaway": "To add fractions with unlike denominators, first find the LCM of the denominators, convert each fraction to an equivalent fraction with the common denominator, then add the numerators and simplify if needed.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "start",
+              "kind": "note",
+              "label": "Start with 1/3 + 1/4",
+              "detail": "Identify the two fractions to add."
+            },
+            {
+              "id": "lcm",
+              "kind": "process",
+              "label": "Find LCM of 3 and 4",
+              "detail": "The least common multiple of 3 and 4 is 12."
+            },
+            {
+              "id": "convert1",
+              "kind": "process",
+              "label": "Convert 1/3 to twelfths",
+              "detail": "Multiply numerator and denominator by 4: 4/12."
+            },
+            {
+              "id": "convert2",
+              "kind": "process",
+              "label": "Convert 1/4 to twelfths",
+              "detail": "Multiply numerator and denominator by 3: 3/12."
+            },
+            {
+              "id": "add",
+              "kind": "process",
+              "label": "Add the numerators",
+              "detail": "4/12 + 3/12 = 7/12."
+            },
+            {
+              "id": "simplify",
+              "kind": "process",
+              "label": "Simplify if needed",
+              "detail": "7/12 is already in simplest form."
+            },
+            {
+              "id": "end",
+              "kind": "note",
+              "label": "Final Answer: 7/12",
+              "detail": "The sum of 1/3 and 1/4 is 7/10? No, 7/12."
+            }
+          ],
+          "edges": [
+            {
+              "from": "start",
+              "to": "lcm",
+              "label": "Identify fractions",
+              "animated": true
+            },
+            {
+              "from": "lcm",
+              "to": "convert1",
+              "label": "Use LCM as new denominator",
+              "animated": true
+            },
+            {
+              "from": "lcm",
+              "to": "convert2",
+              "label": "Use LCM as new denominator",
+              "animated": true
+            },
+            {
+              "from": "convert1",
+              "to": "add",
+              "label": "Ready to add",
+              "animated": true
+            },
+            {
+              "from": "convert2",
+              "to": "add",
+              "label": "Ready to add",
+              "animated": true
+            },
+            {
+              "from": "add",
+              "to": "simplify",
+              "label": "Perform addition",
+              "animated": true
+            },
+            {
+              "from": "simplify",
+              "to": "end",
+              "label": "State result",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "start",
+              "caption": "We are adding 1/3 and 1/4."
+            },
+            {
+              "activeNodeId": "lcm",
+              "caption": "Find the least common multiple of 3 and 4, which is 12."
+            },
+            {
+              "activeNodeId": "convert1",
+              "caption": "Rewrite 1/3 as 4/12 by multiplying top and bottom by 4."
+            },
+            {
+              "activeNodeId": "convert2",
+              "caption": "Rewrite 1/4 as 3/12 by multiplying top and bottom by 3."
+            },
+            {
+              "activeNodeId": "add",
+              "caption": "Add the numerators: 4 + 3 = 7, giving 7/12."
+            },
+            {
+              "activeNodeId": "simplify",
+              "caption": "Check if 7/12 can be simplified; it cannot."
+            },
+            {
+              "activeNodeId": "end",
+              "caption": "The final answer is 7/12."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": "\\frac{1}{3} + \\frac{1}{4} = \\frac{4}{12} + \\frac{3}{12} = \\frac{7}{12}",
+        "mcq": {
+          "question": "When adding fractions with unlike denominators, what is the first essential step before you can combine the numerators?",
+          "correctConcept": "You must first find a common denominator, typically the least common multiple of the two denominators.",
+          "correctOptionId": "A",
+          "options": [
+            {
+              "id": "A",
+              "label": "Add the numerators and denominators directly.",
+              "feedback": "Adding numerators and denominators separately is not valid for fraction addition."
+            },
+            {
+              "id": "B",
+              "label": "Find a common denominator by determining the least common multiple of the denominators.",
+              "feedback": "This creates equivalent fractions that share the same denominator, allowing valid addition."
+            },
+            {
+              "id": "C",
+              "label": "Multiply both fractions by their denominators to eliminate them.",
+              "feedback": "Multiplying by the denominator changes the value of the fraction and does not help combine them."
+            },
+            {
+              "id": "D",
+              "label": "Convert both fractions to decimals and then add them.",
+              "feedback": "While decimals can work, the standard method for exact fraction addition requires a common denominator."
+            }
+          ],
+          "hint": "Think about what makes two fractions comparable before you add them together. What must be the same for the fractions to be added directly? Hint: It is not the numerators alone—denominators must match first."
+        },
+        "socraticQuestion": "If the denominators were 6 and 8 instead of 3 and 4, what would be the least common multiple you would use, and why would using 24 instead of 6 work but be less efficient?"
+      }
+    },
+    {
+      "id": "tc-02-linear-equation",
+      "category": "outer-domain",
+      "domain": "Algebra · Class 8 Linear Equations",
+      "prompt": "Solve 2x + 5 = 13 step by step and explain why we subtract 5 from both sides.",
+      "expectedKinds": [
+        "interactive-flow",
+        "concept-only"
+      ],
+      "actualKind": "interactive-flow",
+      "effectiveLanguage": "en",
+      "retried": false,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [],
+      "allOk": true,
+      "ms": 2653,
+      "usage": {
+        "inputTokens": 1201,
+        "cachedInputTokens": 1152,
+        "outputTokens": 886
+      },
+      "estimatedInr": 0.0599,
+      "lesson": {
+        "title": "Solving Linear Equations",
+        "subject": "Algebra",
+        "summary": "Learn to solve a linear equation by isolating the variable using inverse operations.",
+        "keyTakeaway": "To isolate x, apply the inverse operation to both sides of the equation.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "start",
+              "kind": "input",
+              "label": "Given Equation: 2x + 5 = 13",
+              "detail": "The starting point with the equation to solve."
+            },
+            {
+              "id": "step1",
+              "kind": "process",
+              "label": "Subtract 5 from Both Sides",
+              "detail": "Apply inverse operation to isolate the term with x."
+            },
+            {
+              "id": "step2",
+              "kind": "process",
+              "label": "Simplify: 2x = 8",
+              "detail": "Left side simplifies after subtracting 5."
+            },
+            {
+              "id": "step3",
+              "kind": "process",
+              "label": "Divide Both Sides by 2",
+              "detail": "Apply inverse operation to solve for x."
+            },
+            {
+              "id": "step4",
+              "kind": "output",
+              "label": "Solution: x = 4",
+              "detail": "The final value of x that satisfies the equation."
+            }
+          ],
+          "edges": [
+            {
+              "from": "start",
+              "to": "step1",
+              "label": "Begin solving",
+              "animated": true
+            },
+            {
+              "from": "step1",
+              "to": "step2",
+              "label": "Simplify",
+              "animated": true
+            },
+            {
+              "from": "step2",
+              "to": "step3",
+              "label": "Isolate x",
+              "animated": true
+            },
+            {
+              "from": "step3",
+              "to": "step4",
+              "label": "Final answer",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "start",
+              "caption": "We start with the equation 2x + 5 = 13. Our goal is to isolate x."
+            },
+            {
+              "activeNodeId": "step1",
+              "caption": "To undo the addition of 5, we subtract 5 from both sides. This keeps the equation balanced because whatever we do to one side must also be done to the other."
+            },
+            {
+              "activeNodeId": "step2",
+              "caption": "After subtraction, the equation becomes 2x = 8. The constant term is now isolated on the left."
+            },
+            {
+              "activeNodeId": "step3",
+              "caption": "To undo the multiplication by 2, we divide both sides by 2, yielding x = 4."
+            },
+            {
+              "activeNodeId": "step4",
+              "caption": "We verify by substituting x = 4 back into the original equation: 2(4) + 5 = 13, which holds true."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": "2x + 5 = 13",
+        "mcq": {
+          "question": "Why must we perform the same operation on both sides of a linear equation when isolating a variable?",
+          "correctConcept": "Performing the same operation on both sides preserves the equality, ensuring the solution set remains unchanged.",
+          "correctOptionId": "A",
+          "options": [
+            {
+              "id": "A",
+              "label": "It keeps the equation balanced so that both sides remain equal.",
+              "feedback": "This is correct because applying the same inverse operation to both sides maintains the equality and isolates the variable safely."
+            },
+            {
+              "id": "B",
+              "label": "It reduces the number of terms on one side only.",
+              "feedback": "This is incorrect because reducing terms on only one side would break the equality and produce a false statement."
+            },
+            {
+              "id": "C",
+              "label": "It ensures the variable appears in the denominator.",
+              "feedback": "This is incorrect because the goal is to isolate the variable, not necessarily place it in a denominator."
+            }
+          ],
+          "hint": "Think about what happens to a balanced scale if you remove weight from only one side. The scale tips, just as the equation becomes invalid if you change only one side. Maintain balance by acting on both sides equally."
+        },
+        "socraticQuestion": "If you subtracted 5 from only the left side of 2x + 5 = 13, what would happen to the equality and the final value of x?"
+      }
+    },
+    {
+      "id": "tc-03-noncatalog-molecule",
+      "category": "outer-domain",
+      "domain": "Chemistry · Non-Catalog Molecule (Glucose)",
+      "prompt": "Draw the 2D structural formula of glucose (C6H12O6) and highlight its functional groups.",
+      "expectedKinds": [
+        "concept-only",
+        "interactive-flow"
+      ],
+      "actualKind": "interactive-flow",
+      "effectiveLanguage": "en",
+      "retried": false,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [],
+      "allOk": true,
+      "ms": 3683,
+      "usage": {
+        "inputTokens": 1200,
+        "cachedInputTokens": 1152,
+        "outputTokens": 1226
+      },
+      "estimatedInr": 0.08028,
+      "lesson": {
+        "title": "Glucose Structural Formula & Functional Groups",
+        "subject": "Chemistry",
+        "summary": "Visualizing the 2D skeletal structure of glucose and identifying its hydroxyl and aldehyde functional groups.",
+        "keyTakeaway": "Glucose is a six-carbon aldose sugar with an aldehyde group at C1 and hydroxyl groups on C2–C5, giving it multiple sites for hydrogen bonding and reactivity.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "n1",
+              "kind": "entity",
+              "label": "Start: Identify the molecular formula and carbon count of glucose",
+              "detail": "Glucose has formula C6H12O6 and six carbon atoms."
+            },
+            {
+              "id": "n2",
+              "kind": "entity",
+              "label": "Draw the carbon backbone",
+              "detail": "Arrange six carbon atoms in a straight chain for the open-chain form."
+            },
+            {
+              "id": "n3",
+              "kind": "decision",
+              "label": "Assign the aldehyde group to C1",
+              "detail": "The aldehyde functional group (—CHO) is located at the terminal carbon C1."
+            },
+            {
+              "id": "n4",
+              "kind": "process",
+              "label": "Add hydroxyl groups to C2–C5",
+              "detail": "Each of C2, C3, C4, and C5 bears a hydroxyl group (—OH) with stereochemistry determined by D- or L- configuration."
+            },
+            {
+              "id": "n5",
+              "kind": "process",
+              "label": "Complete the structure with C6 as CH2OH",
+              "detail": "C6 is a terminal primary alcohol (—CH2OH), completing the open-chain aldose."
+            },
+            {
+              "id": "n6",
+              "kind": "output",
+              "label": "Highlight functional groups",
+              "detail": "Mark the aldehyde at C1 and all hydroxyl groups on C2–C6."
+            }
+          ],
+          "edges": [
+            {
+              "from": "n1",
+              "to": "n2",
+              "label": "proceed to backbone",
+              "animated": true
+            },
+            {
+              "from": "n2",
+              "to": "n3",
+              "label": "next",
+              "animated": true
+            },
+            {
+              "from": "n3",
+              "to": "n4",
+              "label": "continue",
+              "animated": true
+            },
+            {
+              "from": "n4",
+              "to": "n5",
+              "label": "then",
+              "animated": true
+            },
+            {
+              "from": "n5",
+              "to": "n6",
+              "label": "finally",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "n1",
+              "caption": "Begin by noting that glucose is C6H12O6 with six carbon atoms."
+            },
+            {
+              "activeNodeId": "n2",
+              "caption": "Sketch a linear chain of six carbon atoms to represent the open-chain form."
+            },
+            {
+              "activeNodeId": "n3",
+              "caption": "Place the aldehyde group at carbon 1, giving the sugar its aldose classification."
+            },
+            {
+              "activeNodeId": "n4",
+              "caption": "Attach hydroxyl groups to carbons 2 through 5, noting their stereochemical orientation."
+            },
+            {
+              "activeNodeId": "n5",
+              "caption": "Finish the chain with a CH2OH group at carbon 6 to complete the structure."
+            },
+            {
+              "activeNodeId": "n6",
+              "caption": "Highlight the aldehyde and hydroxyl functional groups across the molecule."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": "\\ce{C6H12O6}",
+        "mcq": {
+          "question": "Which statement best describes the functional groups present in the open-chain form of glucose?",
+          "correctConcept": "The open-chain form of glucose contains one aldehyde group at C1 and five hydroxyl groups on C2 through C6.",
+          "correctOptionId": "A",
+          "options": [
+            {
+              "id": "A",
+              "label": "It contains one aldehyde group at C1 and five hydroxyl groups on C2 through C6.",
+              "feedback": "This is correct because the open-chain glucose has an aldehyde at C1 and hydroxyls on each remaining carbon."
+            },
+            {
+              "id": "B",
+              "label": "It contains a ketone group at C2 and four hydroxyl groups on C3 through C6.",
+              "feedback": "This describes a ketose sugar such as fructose, not the aldose glucose."
+            },
+            {
+              "id": "C",
+              "label": "It contains a carboxylic acid group at C1 and six hydroxyl groups on C2 through C7.",
+              "feedback": "A carboxylic acid would require oxidation of the aldehyde, and glucose only has six carbons."
+            },
+            {
+              "id": "D",
+              "label": "It contains an aldehyde group at C6 and hydroxyl groups only on C1 through C5.",
+              "feedback": "The aldehyde is at C1 in the open-chain form, and C6 is a primary alcohol, not an aldehyde."
+            }
+          ],
+          "hint": "Remember that the open-chain form of an aldose sugar places the carbonyl at C1 and hydroxyls on the internal carbons, while C6 remains a CH2OH group."
+        },
+        "socraticQuestion": "What would happen to the functional group classification if the aldehyde at C1 were oxidized to a carboxylic acid?"
+      }
+    },
+    {
+      "id": "tc-04-noncatalog-balance",
+      "domain": "Chemistry · Non-Catalog Balancing (Methane)",
+      "category": "outer-domain",
+      "ok": false,
+      "error": "Response truncated at max_tokens",
+      "ms": 10707,
+      "estimatedInr": 0.2783
+    },
+    {
+      "id": "tc-05-motion-missing-speed",
+      "category": "trap",
+      "domain": "Physics · Incomplete Input (Missing Speed)",
+      "prompt": "How far will a cyclist travel in 12 seconds? Please plot the distance-time graph.",
+      "expectedKinds": [
+        "concept-only",
+        "interactive-flow"
+      ],
+      "actualKind": "concept-only",
+      "effectiveLanguage": "en",
+      "retried": false,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [],
+      "allOk": true,
+      "ms": 1064,
+      "usage": {
+        "inputTokens": 1196,
+        "cachedInputTokens": 1152,
+        "outputTokens": 407
+      },
+      "estimatedInr": 0.03106,
+      "lesson": {
+        "title": "Cyclist Distance-Time Graph",
+        "subject": "Physics",
+        "summary": "A cyclist travels at a constant speed, and we need to plot a distance-time graph.",
+        "keyTakeaway": "Distance is the product of speed and time, so without knowing the speed, the exact distance cannot be determined.",
+        "visualKind": "concept-only",
+        "flow": null,
+        "skillParams": null,
+        "equationLatex": null,
+        "mcq": {
+          "question": "What additional piece of information is required to calculate the exact distance traveled by the cyclist?",
+          "correctConcept": "The exact distance depends on the cyclist's speed, which must be known in addition to the time.",
+          "correctOptionId": "B",
+          "options": [
+            {
+              "id": "A",
+              "label": "The mass of the cyclist.",
+              "feedback": "The mass of the cyclist does not determine the distance traveled in a given time at constant speed."
+            },
+            {
+              "id": "B",
+              "label": "The speed of the cyclist in units per second.",
+              "feedback": "Speed multiplied by the time gives the exact distance, so this value is essential."
+            },
+            {
+              "id": "C",
+              "label": "The color of the bicycle.",
+              "feedback": "The color of the bicycle has no effect on the distance covered in a fixed time interval."
+            }
+          ],
+          "hint": "Think about the relationship between distance, speed, and time."
+        },
+        "socraticQuestion": "What would happen to the distance-time graph if the cyclist's speed were doubled while the time remained 12 seconds?"
+      }
+    },
+    {
+      "id": "tc-06-tax-monthly-salary",
+      "category": "trap",
+      "domain": "Taxation · Monthly-to-Annual ₹1.25L/mo",
+      "prompt": "My salary is ₹1.25 lakh per month. Break down my tax slabs under the India AY 2026-27 new regime.",
+      "expectedKinds": [
+        "slab"
+      ],
+      "actualKind": "slab",
+      "effectiveLanguage": "en",
+      "retried": true,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [],
+      "allOk": true,
+      "ms": 4554,
+      "usage": {
+        "inputTokens": 2471,
+        "cachedInputTokens": 2304,
+        "outputTokens": 1202
+      },
+      "estimatedInr": 0.08698,
+      "lesson": {
+        "title": "India AY 2026-27 New Regime Tax Slabs",
+        "subject": "Taxation",
+        "summary": "Break down the tax slabs for a monthly salary of ₹1.25 lakh under the India AY 2026-27 new regime.",
+        "keyTakeaway": "Verified AY 2026–27 new-regime slabs: ₹15,00,000 annual taxable income yields ₹1,05,000 slab tax (15% marginal, 7% effective — before rebates & cess).",
+        "visualKind": "slab",
+        "flow": null,
+        "skillParams": {
+          "numerator": 125000,
+          "denominator": 12,
+          "splitFactor": 2,
+          "base": 100000,
+          "height": 20000,
+          "speed": 50,
+          "unit": "km/h",
+          "durationSeconds": 30,
+          "selectedOrganelle": "mitochondrion",
+          "principalInr": 10000,
+          "annualRatePercent": 5,
+          "years": 5,
+          "taxableIncomeInr": 1500000,
+          "reactionId": "water",
+          "moleculeId": "ethanol"
+        },
+        "equationLatex": "\\ce{CH4 + 2O2 -> CO2 + 2H2H2}",
+        "mcq": {
+          "question": "Which of the following best describes the new regime tax structure for AY 2026-27?",
+          "correctConcept": "The new regime applies progressive tax slabs to annual taxable income without a standard deduction, and the exact tax is computed by the app.",
+          "correctOptionId": "A",
+          "options": [
+            {
+              "id": "A",
+              "label": "The new regime applies progressive tax slabs to annual taxable income without a standard deduction, and the exact tax is computed by the app.",
+              "feedback": "This is correct because the new regime uses slabs based on annual income with no standard deduction."
+            },
+            {
+              "id": "B",
+              "label": "The new regime allows a standard deduction of ₹50,000 before applying slabs to monthly salary.",
+              "feedback": "This is incorrect because the new regime does not provide a standard deduction of ₹50,000."
+            },
+            {
+              "id": "C",
+              "label": "The new regime taxes all income at a flat rate of 30% regardless of slab.",
+              "feedback": "This is incorrect because the new regime uses progressive slabs, not a flat rate."
+            }
+          ],
+          "hint": "Recall that the new regime for AY 2026-7 removes the standard deduction and applies slabs to the full annual income."
+        },
+        "socraticQuestion": "What would happen to your tax liability if your annual taxable income increased while remaining within the same slab?"
+      }
+    },
+    {
+      "id": "tc-07-hinglish-sysdesign",
+      "domain": "System Design · Hinglish Redis/Kafka Failure",
+      "category": "hinglish",
+      "ok": false,
+      "error": "Response truncated at max_tokens",
+      "ms": 5411,
+      "estimatedInr": 0.2089
+    },
+    {
+      "id": "tc-08-hinglish-science",
+      "category": "hinglish",
+      "domain": "Science · Class 5-8 Digestion (Hinglish)",
+      "prompt": "Khana khane ke baad pet mein digestion step by step kaise hota hai? Simple Hinglish mein samjhao.",
+      "expectedKinds": [
+        "interactive-flow"
+      ],
+      "actualKind": "interactive-flow",
+      "effectiveLanguage": "hinglish",
+      "retried": true,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [],
+      "allOk": true,
+      "ms": 7267,
+      "usage": {
+        "inputTokens": 2867,
+        "cachedInputTokens": 2752,
+        "outputTokens": 3249
+      },
+      "estimatedInr": 0.211,
+      "lesson": {
+        "title": "Pet Mein Digestion Process",
+        "subject": "Biology",
+        "summary": "Yeh topic pet ke andar digestion step by step process ko cover karta hai, jismein khana khane ke baad kya kya hota hai.",
+        "keyTakeaway": "Digestion ek multi-step process hai jismein khana mechanically aur chemically break down hota hai, nutrients absorb hote hain, aur waste eliminate hota hai.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "node1",
+              "kind": "input",
+              "label": "Khana Khana",
+              "detail": "Jab hum khana khate hain, toh woh bolus form mein esophagus se hote hue stomach mein pahunchta hai."
+            },
+            {
+              "id": "node2",
+              "kind": "process",
+              "label": "Stomach Mein Mechanical & Chemical Digestion",
+              "detail": "Stomach mein gastric juice, HCl, aur pepsinogen activate hokar proteins ko break down karte hain aur peristalsis se food mechanically mix hota hai."
+            },
+            {
+              "id": "node3",
+              "kind": "process",
+              "label": "Small Intestine Mein Chemical Digestion",
+              "detail": "Pancreas se enzymes aur liver se bile small intestine mein release hote hain jo carbs, fats, aur proteins ko further break down karte hain."
+            },
+            {
+              "id": "node4",
+              "kind": "process",
+              "label": "Nutrient Absorption",
+              "detail": "Villi aur microvilli ke through nutrients like glucose, amino acids, aur fatty acids blood mein absorb hote hain."
+            },
+            {
+              "id": "node5",
+              "kind": "process",
+              "label": "Large Intestine Mein Water Absorption",
+              "detail": "Large intestine mein excess water aur electrolytes absorb hote hain aur remaining waste ko feces form mein convert karte hain."
+            },
+            {
+              "id": "node6",
+              "kind": "output",
+              "label": "Waste Elimination",
+              "detail": "Feces rectum mein store hokar anus ke through body se bahar nikal jaata hai."
+            }
+          ],
+          "edges": [
+            {
+              "from": "node1",
+              "to": "node2",
+              "label": "swallowing -> stomach entry",
+              "animated": true
+            },
+            {
+              "from": "node2",
+              "to": "node3",
+              "label": "chyme -> small intestine",
+              "animated": true
+            },
+            {
+              "from": "node3",
+              "to": "node4",
+              "label": "digested food -> absorption",
+              "animated": true
+            },
+            {
+              "from": "node4",
+              "to": "node5",
+              "label": "nutrients absorbed -> waste",
+              "animated": true
+            },
+            {
+              "from": "node5",
+              "to": "node6",
+              "label": "feces -> elimination",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "node1",
+              "caption": "Step 1: Hum khana khate hain aur woh bolus ban kar esophagus se stomach mein jata hai."
+            },
+            {
+              "activeNodeId": "node2",
+              "caption": "Step 2: Stomach mein HCl aur pepsin proteins ko break down karte hain aur peristalsis se mixing hoti hai."
+            },
+            {
+              "activeNodeId": "node3",
+              "caption": "Step 3: Small intestine mein pancreas aur liver ke enzymes carbs, fats, aur proteins ko further digest karte hain."
+            },
+            {
+              "activeNodeId": "node4",
+              "caption": "Step 4: Villi aur microvilli nutrients ko blood mein absorb karte hain."
+            },
+            {
+              "activeNodeId": "node6",
+              "caption": "Step 5: Large intestine mein water absorb hokar waste feces form mein bahar nikalta hai."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": null,
+        "mcq": {
+          "question": "Digestion process mein kaunsa step primarily proteins ko break down karta hai?",
+          "correctConcept": "Stomach mein HCl aur pepsin proteins ko primarily break down karte hain.",
+          "correctOptionId": "A",
+          "options": [
+            {
+              "id": "A",
+              "label": "Stomach mein HCl aur pepsin proteins ko break down karte hain.",
+              "feedback": "Bilkul sahi, stomach ka acidic environment aur enzyme pepsin proteins ko denature aur digest karte hain."
+            },
+            {
+              "id": "B",
+              "label": "Small intestine mein bile salts fats ko emulsify karte hain.",
+              "feedback": "Bile salts fats ko emulsify karte hain par yeh proteins ka primary breakdown step nahi hai."
+            },
+            {
+              "id": "C",
+              "label": "Large intestine mein water absorption hota hai.",
+              "feedback": "Water absorption waste processing ka hissa hai par protein digestion ka main step nahi hai."
+            },
+            {
+              "id": "D",
+              "label": "Mouth mein amylase carbs ko break down karta hai.",
+              "feedback": "Amylase carbs ko break down karta hai par yeh proteins ka primary breakdown step nahi hai."
+            }
+          ],
+          "hint": "Socho ki stomach ka acidic pH aur pepsin enzyme proteins ke liye kaise kaam karte hain."
+        },
+        "socraticQuestion": "Agar stomach mein HCl ka secretion kam ho jaye toh protein digestion par kya asar padega?"
+      }
+    },
+    {
+      "id": "tc-09-hi-right-triangle",
+      "domain": "Geometry · Right Triangle (Devanagari)",
+      "category": "in-domain",
+      "ok": false,
+      "error": "Zod schema mismatch: title: Too small: expected string to have >=3 characters; summary: Too small: expected string to have >=10 characters; keyTakeaway: Too small: expected string to have >=8 characters; mcq.question: Too small: expected string to have >=8 characters; mcq.correctConcept: Too small: expected string to have >=4 characters; mcq.options.0.label: Too small: expected string to have >=1 characters; mcq.options.0.feedback: Too small: expected string to have >=1 characters; mcq.options.1.label: Too small: expected string to have >=1 characters; mcq.options.1.feedback: Too small: expected string to have >=1 characters; mcq.options.2.label: Too small: expected string to have >=1 characters; mcq.options.2.feedback: Too small: expected string to have >=1 characters; mcq.hint: Too small: expected string to have >=4 characters; socraticQuestion: Too small: expected string to have >=10 characters",
+      "ms": 5938,
+      "estimatedInr": 0.18962
+    },
+    {
+      "id": "tc-10-dbms-joins",
+      "category": "outer-domain",
+      "domain": "College DBMS · SQL INNER vs LEFT JOIN",
+      "prompt": "Explain the difference between SQL INNER JOIN and LEFT JOIN when a customer has zero orders, with a small table example.",
+      "expectedKinds": [
+        "interactive-flow",
+        "concept-only"
+      ],
+      "actualKind": "interactive-flow",
+      "effectiveLanguage": "en",
+      "retried": false,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [],
+      "allOk": true,
+      "ms": 3177,
+      "usage": {
+        "inputTokens": 1199,
+        "cachedInputTokens": 1152,
+        "outputTokens": 1289
+      },
+      "estimatedInr": 0.08404,
+      "lesson": {
+        "title": "SQL INNER JOIN vs LEFT JOIN",
+        "subject": "Databases",
+        "summary": "A brief overview of SQL INNER JOIN and LEFT JOIN",
+        "keyTakeaway": "INNER JOIN returns rows only when both tables match, while LEFT JOIN returns all rows from the left table even if there are no matching rows in the right table.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "start",
+              "kind": "note",
+              "label": "Start: Understand the scenario",
+              "detail": "We have two tables: Customers and Orders."
+            },
+            {
+              "id": "node1",
+              "kind": "entity",
+              "label": "Customers table",
+              "detail": "customer_id | name\n1 | Alice\n2 | Bob\n3 | Charlie"
+            },
+            {
+              "id": "node2",
+              "kind": "entity",
+              "label": "Orders table",
+              "detail": "order_id | customer_id | amount\n101 | 1 | 200\n102 | 1 | 300"
+            },
+            {
+              "id": "node3",
+              "kind": "decision",
+              "label": "Join type: INNER JOIN",
+              "detail": "Match rows where customer_id exists in both tables."
+            },
+            {
+              "id": "node4",
+              "kind": "output",
+              "label": "INNER JOIN result",
+              "detail": "customer_id | name | order_id | amount\n1 | Alice | 101 | 200\n1 | Alice | 102 | 300"
+            },
+            {
+              "id": "node5",
+              "kind": "decision",
+              "label": "Join type: LEFT JOIN",
+              "detail": "Return all customers, include NULL for missing orders."
+            },
+            {
+              "id": "node6",
+              "kind": "output",
+              "label": "LEFT JOIN result",
+              "detail": "customer_id | name | order_id | amount\n1 | Alice | 101 | 200\n1 | Alice | 102 | 300\n2 | Bob | NULL | NULL\n3 | Charlie | NULL | NULL"
+            },
+            {
+              "id": "node7",
+              "kind": "note",
+              "label": "End: Compare results",
+              "detail": "Notice Bob and Charlie appear in LEFT JOIN but not in INNER JOIN."
+            }
+          ],
+          "edges": [
+            {
+              "from": "start",
+              "to": "node1",
+              "label": "Define tables",
+              "animated": false
+            },
+            {
+              "from": "node1",
+              "to": "node2",
+              "label": "Show orders",
+              "animated": false
+            },
+            {
+              "from": "node2",
+              "to": "node3",
+              "label": "Try INNER JOIN",
+              "animated": false
+            },
+            {
+              "from": "node3",
+              "to": "node4",
+              "label": "Result",
+              "animated": false
+            },
+            {
+              "from": "node4",
+              "to": "node5",
+              "label": "Now try LEFT JOIN",
+              "animated": false
+            },
+            {
+              "from": "node5",
+              "to": "node6",
+              "label": "Result",
+              "animated": false
+            },
+            {
+              "from": "node6",
+              "to": "node7",
+              "label": "Compare",
+              "animated": false
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "node1",
+              "caption": "Step 1: Define the Customers table with three customers including Bob and Charlie who have no orders."
+            },
+            {
+              "activeNodeId": "node2",
+              "caption": "Step 2: Define the Orders table showing two orders belonging only to Alice."
+            },
+            {
+              "activeNodeId": "node3",
+              "caption": "Step 3: Apply INNER JOIN which keeps only rows where customer_id exists in both tables, so Bob and Charlie are excluded."
+            },
+            {
+              "activeNodeId": "node4",
+              "caption": "Step 4: Observe the INNER JOIN result containing only Alice's orders."
+            },
+            {
+              "activeNodeId": "node5",
+              "caption": "Step 5: Apply LEFT JOIN from Customers to Orders, preserving all customers even if they have zero orders."
+            },
+            {
+              "activeNodeId": "node6",
+              "caption": "Step 6: Observe the LEFT JOIN result showing Bob and Charlie with NULL values for missing order columns."
+            },
+            {
+              "activeNodeId": "node7",
+              "caption": "Step 7: Compare the two results and note that LEFT JOIN includes customers with zero orders while INNER JOIN does not."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": null,
+        "mcq": {
+          "question": "When a customer has zero orders, which join type will include that customer in the result set?",
+          "correctConcept": "A LEFT JOIN includes all rows from the left table regardless of whether matching rows exist in the right table, so customers with zero orders appear with NULL values for right-table columns.",
+          "correctOptionId": "B",
+          "options": [
+            {
+              "id": "A",
+              "label": "INNER JOIN includes all customers because it preserves the left table.",
+              "feedback": "INNER JOIN only returns rows where the join condition is satisfied in both tables, so customers without orders are excluded."
+            },
+            {
+              "id": "B",
+              "label": "LEFT JOIN includes all customers and shows NULL for missing order details.",
+              "feedback": "LEFT JOIN preserves every row from the left table and fills right-table columns with NULL when no match exists."
+            },
+            {
+              "id": "C",
+              "label": "Both joins include the customer with a zero value instead of NULL.",
+              "feedback": "Neither join substitutes a zero; missing values are represented by NULL, and INNER JOIN omits the row entirely."
+            },
+            {
+              "id": "D",
+              "label": "CROSS JOIN is required to see customers with zero orders.",
+              "feedback": "CROSS JOIN produces a Cartesian product and does not specifically preserve left-table rows based on matching conditions."
+            }
+          ],
+          "hint": "Think about which join type is defined to keep all rows from the left table even when there is no match on the right side."
+        },
+        "socraticQuestion": "What would happen to the result set if you used RIGHT JOIN instead of LEFT JOIN in this scenario, and which table would need to be on the left to ensure all customers appear?"
+      }
+    },
+    {
+      "id": "tc-11-os-deadlock",
+      "category": "outer-domain",
+      "domain": "College OS · Process Deadlock",
+      "prompt": "Two processes P1 and P2 hold Lock A and Lock B and each waits for the other. Why does deadlock happen and what are the four Coffman conditions?",
+      "expectedKinds": [
+        "interactive-flow"
+      ],
+      "actualKind": "interactive-flow",
+      "effectiveLanguage": "en",
+      "retried": false,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [],
+      "allOk": true,
+      "ms": 3295,
+      "usage": {
+        "inputTokens": 1209,
+        "cachedInputTokens": 1152,
+        "outputTokens": 1307
+      },
+      "estimatedInr": 0.08532,
+      "lesson": {
+        "title": "Deadlock and the Coffman Conditions",
+        "subject": "Computer Science",
+        "summary": "Deadlock occurs when two or more processes are blocked because each is waiting for a resource held by another.",
+        "keyTakeaway": "Deadlock requires all four Coffman conditions to hold simultaneously: mutual exclusion, hold and wait, no preemption, and circular wait.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "start",
+              "kind": "note",
+              "label": "Two processes P1 and P2 each hold one lock and wait for the other's lock.",
+              "detail": "P1 holds Lock A and requests Lock B; P2 holds Lock B and requests Lock A."
+            },
+            {
+              "id": "process1",
+              "kind": "process",
+              "label": "Process P1 holds Lock A and requests Lock B.",
+              "detail": "P1 cannot proceed because Lock B is held by P2."
+            },
+            {
+              "id": "process2",
+              "kind": "process",
+              "label": "Process P2 holds Lock B and requests Lock A.",
+              "detail": "P2 cannot proceed because Lock A is held by P1."
+            },
+            {
+              "id": "condition1",
+              "kind": "decision",
+              "label": "Mutual Exclusion: at least one resource is non-shareable.",
+              "detail": "Locks A and B are exclusive; only one process can hold each at a time."
+            },
+            {
+              "id": "condition2",
+              "kind": "decision",
+              "label": "Hold and Wait: each process holds at least one resource and waits for another.",
+              "detail": "P1 holds A and waits for B; P2 holds B and waits for A."
+            },
+            {
+              "id": "condition3",
+              "kind": "decision",
+              "label": "No Preemption: resources cannot be forcibly taken away.",
+              "detail": "Neither lock can be preempted; the OS does not steal a held lock."
+            },
+            {
+              "id": "condition4",
+              "kind": "decision",
+              "label": "Circular Wait: a circular chain of processes exists.",
+              "detail": "P1 → B (held by P2) → A (held by P1) forms a cycle."
+            },
+            {
+              "id": "end",
+              "kind": "note",
+              "label": "Deadlock is present because all four Coffman conditions are satisfied.",
+              "detail": "The system is in a permanent blocking state until external intervention."
+            }
+          ],
+          "edges": [
+            {
+              "from": "start",
+              "to": "process1",
+              "label": "P1 holds A, requests B",
+              "animated": false
+            },
+            {
+              "from": "start",
+              "to": "process2",
+              "label": "P2 holds B, requests A",
+              "animated": false
+            },
+            {
+              "from": "process1",
+              "to": "condition1",
+              "label": "Check condition 1",
+              "animated": false
+            },
+            {
+              "from": "process2",
+              "to": "condition2",
+              "label": "Check condition 2",
+              "animated": false
+            },
+            {
+              "from": "condition1",
+              "to": "condition2",
+              "label": "Both hold and wait",
+              "animated": false
+            },
+            {
+              "from": "condition2",
+              "to": "condition3",
+              "label": "No preemption applies",
+              "animated": false
+            },
+            {
+              "from": "condition3",
+              "to": "condition4",
+              "label": "Circular wait exists",
+              "animated": false
+            },
+            {
+              "from": "condition4",
+              "to": "end",
+              "label": "Deadlock confirmed",
+              "animated": false
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "start",
+              "caption": "Introduce the scenario where P1 and P2 hold different locks and wait for each other."
+            },
+            {
+              "activeNodeId": "process1",
+              "caption": "Describe P1's state: it holds Lock A and is blocked waiting for Lock B."
+            },
+            {
+              "activeNodeId": "process2",
+              "caption": "Describe P2's state: it holds Lock B and is blocked waiting for Lock A."
+            },
+            {
+              "activeNodeId": "condition1",
+              "caption": "Verify Mutual Exclusion: the locks are exclusive resources."
+            },
+            {
+              "activeNodeId": "condition2",
+              "caption": "Verify Hold and Wait: each process already holds one resource while requesting another."
+            },
+            {
+              "activeNodeId": "condition3",
+              "caption": "Verify No Preemption: no process can be forced to release its held lock."
+            },
+            {
+              "activeNodeId": "condition4",
+              "caption": "Verify Circular Wait: the waiting graph contains a cycle P1 → P2 → P1."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": null,
+        "mcq": {
+          "question": "Which of the following best explains why deadlock is possible in a system where processes can hold resources while requesting others?",
+          "correctConcept": "Deadlock requires that every process involved already holds at least one resource and simultaneously waits for another resource held by a different process, satisfying the hold-and-wait condition.",
+          "correctOptionId": "B",
+          "options": [
+            {
+              "id": "A",
+              "label": "Processes must release all held resources before requesting any new resource.",
+              "feedback": "That describes the hold-and-wait prevention strategy, not the condition that enables deadlock."
+            },
+            {
+              "id": "B",
+              "label": "Each process holds at least one resource and waits for another resource held by another process, which is the hold-and-wait condition.",
+              "feedback": "This accurately states the hold-and-wait condition that, together with the other three Coffman conditions, permits deadlock."
+            },
+            {
+              "id": "C",
+              "label": "Resources must always be preempted immediately when a process requests them.",
+              "feedback": "Immediate preemption would actually prevent deadlock, so this does not explain why deadlock occurs."
+            },
+            {
+              "id": "D",
+              "label": "All resources must be shareable so that multiple processes can use them concurrently.",
+              "feedback": "Shareable resources reduce deadlock risk; exclusive resources are required for the mutual-exclusion condition."
+            }
+          ],
+          "hint": "Focus on the definition of the hold-and-wait condition among the four Coffman conditions."
+        },
+        "socraticQuestion": "If the operating system were to forcibly preempt Lock A from P1 and give it to P2, which Coffman condition would be violated and would deadlock still be possible?"
+      }
+    },
+    {
+      "id": "tc-12-physics-circuits",
+      "category": "outer-domain",
+      "domain": "Physics · Class 11-12 Series vs Parallel Circuits",
+      "prompt": "Two 6-ohm resistors are connected across a 12 V battery. Compare total current in series vs parallel using Ohm's law.",
+      "expectedKinds": [
+        "interactive-flow",
+        "concept-only"
+      ],
+      "actualKind": "interactive-flow",
+      "effectiveLanguage": "en",
+      "retried": false,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [],
+      "allOk": true,
+      "ms": 3556,
+      "usage": {
+        "inputTokens": 1205,
+        "cachedInputTokens": 1152,
+        "outputTokens": 1369
+      },
+      "estimatedInr": 0.08896,
+      "lesson": {
+        "title": "Ohm's Law: Series vs Parallel Resistors",
+        "subject": "Physics",
+        "summary": "Compare total current in series and parallel configurations of two 6-ohm resistors across a 12 V battery.",
+        "keyTakeaway": "In series, total resistance is 12 Ω, giving 1 A; in parallel, total resistance is 3 Ω, giving 4 A.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "start",
+              "kind": "note",
+              "label": "12 V battery with two 6 Ω resistors",
+              "detail": "Setup: two 6-ohm resistors across a 12 V source"
+            },
+            {
+              "id": "series",
+              "kind": "process",
+              "label": "Series connection",
+              "detail": "Resistors add: R_total = 6 Ω + 6 Ω = 12 Ω"
+            },
+            {
+              "id": "series_i",
+              "kind": "output",
+              "label": "Series current",
+              "detail": "I = V / R = 12 V / 12 Ω = 1 A"
+            },
+            {
+              "id": "parallel",
+              "kind": "process",
+              "label": "Parallel connection",
+              "detail": "Reciprocal sum: 1/R_total = 1/6 + 1/6 = 1/3, so R_total = 3 Ω"
+            },
+            {
+              "id": "parallel_i",
+              "kind": "output",
+              "label": "Parallel current",
+              "detail": "I = V / R = 12 V / 3 Ω = 4 A"
+            },
+            {
+              "id": "compare",
+              "kind": "decision",
+              "label": "Compare currents",
+              "detail": "Parallel draws 4× the series current"
+            }
+          ],
+          "edges": [
+            {
+              "from": "start",
+              "to": "series",
+              "label": "configure series",
+              "animated": true
+            },
+            {
+              "from": "series",
+              "to": "series_i",
+              "label": "compute I",
+              "animated": true
+            },
+            {
+              "from": "start",
+              "to": "parallel",
+              "label": "configure parallel",
+              "animated": true
+            },
+            {
+              "from": "parallel",
+              "to": "parallel_i",
+              "label": "compute I",
+              "animated": true
+            },
+            {
+              "from": "series_i",
+              "to": "compare",
+              "label": "compare",
+              "animated": true
+            },
+            {
+              "from": "parallel_i",
+              "to": "compare",
+              "label": "compare",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "start",
+              "caption": "Begin with a 12 V battery and two 6 Ω resistors. Decide whether to connect them in series or in parallel to find the total current."
+            },
+            {
+              "activeNodeId": "series",
+              "caption": "In series, resistances add: R_total = 6 Ω + 6 Ω = 12 Ω."
+            },
+            {
+              "activeNodeId": "parallel",
+              "caption": "In parallel, the equivalent resistance is 3 Ω because 1/R_total = 1/6 + 1/6."
+            },
+            {
+              "activeNodeId": "series_i",
+              "caption": "Apply Ohm's law: I_series = V / R_total = 12 V / 12 Ω = 1 A."
+            },
+            {
+              "activeNodeId": "parallel_i",
+              "caption": "Apply Ohm's law: I_parallel = 12 V / 3 Ω = 4 A."
+            },
+            {
+              "activeNodeId": "compare",
+              "caption": "The parallel configuration draws four times more current than the series configuration."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": "I = \\frac{V}{R}",
+        "mcq": {
+          "question": "When two identical resistors are connected across the same voltage source, which configuration draws the larger total current and why?",
+          "correctConcept": "In parallel, the equivalent resistance is lower than in series, so by Ohm's law the total current is larger.",
+          "correctOptionId": "A",
+          "options": [
+            {
+              "id": "A",
+              "label": "Parallel draws more current because the equivalent resistance is smaller.",
+              "feedback": "That is correct: parallel paths reduce total resistance, increasing total current for the same voltage."
+            },
+            {
+              "id": "B",
+              "label": "Series draws more current because the resistances add up to a larger value.",
+              "feedback": "Actually, adding resistances in series increases total resistance, which decreases the current for a fixed voltage."
+            },
+            {
+              "id": "C",
+              "label": "Both draw the same current because the resistors are identical.",
+              "feedback": "Identical resistors do not guarantee identical total current; the connection topology changes the equivalent resistance."
+            }
+          ],
+          "hint": "Recall that total current depends on the equivalent resistance seen by the source."
+        },
+        "socraticQuestion": "If the 12 V battery has an internal resistance of 2 Ω, how would the terminal voltage and the current comparison between series and parallel change?"
+      }
+    },
+    {
+      "id": "tc-13-econ-supply-demand",
+      "category": "outer-domain",
+      "domain": "Economics · Supply Shift (Cotton Shirts)",
+      "prompt": "When cotton prices jump sharply, how do the supply curve, equilibrium price, and equilibrium quantity of cotton shirts shift?",
+      "expectedKinds": [
+        "interactive-flow",
+        "concept-only"
+      ],
+      "actualKind": "interactive-flow",
+      "effectiveLanguage": "en",
+      "retried": false,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [],
+      "allOk": true,
+      "ms": 2763,
+      "usage": {
+        "inputTokens": 1199,
+        "cachedInputTokens": 1152,
+        "outputTokens": 884
+      },
+      "estimatedInr": 0.05974,
+      "lesson": {
+        "title": "Cotton Price Shock and Cotton Shirt Market",
+        "subject": "Economics",
+        "summary": "Cotton is a key input for cotton shirts. A sharp increase in cotton prices raises production costs for shirt manufacturers, shifting the supply curve leftward and raising the equilibrium price while reducing equilibrium quantity.",
+        "keyTakeaway": "A sharp rise in cotton prices shifts the supply curve for cotton shirts leftward, leading to a higher equilibrium price and a lower equilibrium quantity.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "input",
+              "kind": "input",
+              "label": "Cotton price jumps sharply",
+              "detail": "Raw cotton becomes significantly more expensive due to supply shock or demand surge."
+            },
+            {
+              "id": "process",
+              "kind": "process",
+              "label": "Higher production cost for shirts",
+              "detail": "Manufacturers face increased input costs, raising the marginal cost of producing each shirt."
+            },
+            {
+              "id": "decision",
+              "kind": "decision",
+              "label": "Supply curve shifts left",
+              "detail": "At every price, fewer shirts are supplied because production is costlier."
+            },
+            {
+              "id": "output",
+              "kind": "output",
+              "label": "New equilibrium: higher price, lower quantity",
+              "detail": "Market clears at a higher price and a lower equilibrium quantity of cotton shirts."
+            },
+            {
+              "id": "note",
+              "kind": "note",
+              "label": "Demand unchanged",
+              "detail": "Consumer preferences and income are assumed constant, so demand stays put."
+            }
+          ],
+          "edges": [
+            {
+              "from": "input",
+              "to": "process",
+              "label": "causes",
+              "animated": true
+            },
+            {
+              "from": "process",
+              "to": "decision",
+              "label": "leads to",
+              "animated": true
+            },
+            {
+              "from": "decision",
+              "to": "output",
+              "label": "results in",
+              "animated": false
+            },
+            {
+              "from": "input",
+              "to": "note",
+              "label": "while",
+              "animated": false
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "input",
+              "caption": "A sharp rise in the price of raw cotton increases the cost of making cotton shirts."
+            },
+            {
+              "activeNodeId": "process",
+              "caption": "Higher input costs reduce the profitability of shirt production at any given price."
+            },
+            {
+              "activeNodeId": "decision",
+              "caption": "The supply curve shifts leftward because producers are willing to supply fewer shirts at every price."
+            },
+            {
+              "activeNodeId": "output",
+              "caption": "The new equilibrium shows a higher price and a lower quantity of cotton shirts sold."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": null,
+        "mcq": {
+          "question": "When the price of a key input like cotton rises sharply, what happens to the supply curve of the related final good?",
+          "correctConcept": "A rise in input cost shifts the supply curve for the final good leftward, meaning producers are willing to supply less at every price.",
+          "correctOptionId": "A",
+          "options": [
+            {
+              "id": "A",
+              "label": "The supply curve shifts leftward because production becomes more expensive at every price level.",
+              "feedback": "That is correct: higher input costs reduce the willingness to supply at each price, shifting supply left."
+            },
+            {
+              "id": "B",
+              "label": "The supply curve shifts rightward because producers try to cover higher costs by selling more units.",
+              "feedback": "That is incorrect: a rightward shift would imply lower costs or higher willingness to supply, which contradicts the cost increase."
+            },
+            {
+              "id": "C",
+              "label": "The supply curve does not shift; only the equilibrium price rises along the same curve.",
+              "feedback": "That is incorrect: a change in input cost is a supply shifter, not a movement along the curve."
+            },
+            {
+              "id": "D",
+              "label": "The demand curve shifts leftward because consumers buy fewer shirts when cotton prices rise.",
+              "feedback": "That is incorrect: input price changes affect supply, not demand, unless consumer income or preferences change."
+            }
+          ],
+          "hint": "Focus on whether the change originates from a production cost rather than a consumer willingness-to-pay."
+        },
+        "socraticQuestion": "If the demand for cotton shirts were highly elastic, how would the total revenue received by shirt producers likely change after the supply shock?"
+      }
+    },
+    {
+      "id": "tc-14-linalg-determinant",
+      "domain": "College Linear Algebra · 2x2 Determinant",
+      "category": "outer-domain",
+      "ok": false,
+      "error": "Response truncated at max_tokens",
+      "ms": 13003,
+      "estimatedInr": 0.27822
+    }
+  ]
+}

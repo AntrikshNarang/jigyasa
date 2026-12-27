@@ -20,6 +20,7 @@ next-env.d.ts
 .local/
 *.tsbuildinfo
 *.log
+docs/evidence/lab-agent-runs.jsonl
 
 # Local environments
 .venv/
