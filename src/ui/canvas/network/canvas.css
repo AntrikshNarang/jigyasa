@@ -1,0 +1,43 @@
+/* Scoped React Flow overrides for Jigyasa dark simulator canvas (#5). */
+
+.jigyasa-rf .react-flow__pane {
+  cursor: grab;
+}
+
+.jigyasa-rf .react-flow__pane:active {
+  cursor: grabbing;
+}
+
+.jigyasa-rf .react-flow__controls {
+  box-shadow: none;
+  border: 1px solid var(--border-node);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--bg-canvas-bar);
+}
+
+.jigyasa-rf .react-flow__controls-button {
+  min-height: 32px;
+  min-width: 32px;
+  background: var(--bg-canvas-bar);
+  color: var(--fg-on-canvas);
+  border-bottom: 1px solid color-mix(in srgb, var(--border-node) 35%, transparent);
+}
+
+.jigyasa-rf .react-flow__controls-button:hover {
+  background: var(--bg-node);
+}
+
+.jigyasa-rf .react-flow__controls-button svg {
+  fill: currentColor;
+}
+
+.jigyasa-rf-edge-active {
+  animation: route 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jigyasa-rf-edge-active {
+    animation: none;
+  }
+}
