@@ -1,0 +1,694 @@
+'use client'
+
+import '@xyflow/react/dist/style.css'
+import '../network/canvas.css'
+
+import { useCallback, useEffect, useState, type DragEvent } from 'react'
+import {
+  addEdge,
+  applyEdgeChanges,
+  applyNodeChanges,
+  Background,
+  ConnectionMode,
+  Controls,
+  MarkerType,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type Connection,
+  type Edge,
+  type EdgeChange,
+  type NodeChange,
+} from '@xyflow/react'
+import { ArrowLeftRight, Code2, RotateCcw, Trash2 } from 'lucide-react'
+import type { Locale } from '../../../learning/contracts/index.ts'
+import {
+  computeAutoFlowPositions,
+  GENERIC_PALETTE,
+  type GenericNodeKind,
+  type InteractiveFlow,
+} from '../../../learning/skills/runtime-schema.ts'
+import { cn } from '../../cn.ts'
+import { playSoundCue } from '../sound.ts'
+import {
+  GENERIC_FLOW_NODE_TYPES,
+  KIND_ACCENT,
+  KIND_ICON,
+  type GenericFlowNodeType,
+} from './GenericFlowNode.tsx'
+
+const DRAG_MIME = 'application/x-jigyasa-sandbox-kind'
+
+const SANDBOX_PRESETS: Record<string, { label: string; flow: InteractiveFlow }> = {
+  youtube: {
+    label: 'YouTube HLD',
+    flow: {
+      nodes: [
+        { id: 'creator', kind: 'client', label: 'Creator App', detail: 'Uploads raw MP4 video' },
+        { id: 'gw', kind: 'gateway', label: 'Upload API', detail: 'Auth + presigned URL' },
+        { id: 'raw', kind: 'storage', label: 'Raw S3 Bucket', detail: 'Stores original upload' },
+        { id: 'q', kind: 'queue', label: 'Transcode Queue', detail: 'Buffers async jobs' },
+        { id: 'wrk', kind: 'worker', label: 'Transcode Workers', detail: '360p / 720p / 1080p' },
+        { id: 'cdn', kind: 'cdn', label: 'CDN Edge', detail: 'Low-latency global playback' },
+      ],
+      edges: [
+        { from: 'creator', to: 'gw', label: 'POST /upload', animated: true },
+        { from: 'gw', to: 'raw', label: 'PUT video', animated: true },
+        { from: 'raw', to: 'q', label: 'enqueue job', animated: true },
+        { from: 'q', to: 'wrk', label: 'pull job', animated: true },
+        { from: 'wrk', to: 'cdn', label: 'publish HLS', animated: true },
+      ],
+      steps: [
+        { activeNodeId: 'creator', caption: 'Creator initiates upload' },
+        { activeNodeId: 'cdn', caption: 'Viewers stream from CDN' },
+      ],
+    },
+  },
+  url: {
+    label: 'URL Shortener LLD',
+    flow: {
+      nodes: [
+        { id: 'c', kind: 'client', label: 'Browser', detail: 'GET /abc123' },
+        { id: 'gw', kind: 'gateway', label: 'API Gateway', detail: 'Rate limiting' },
+        { id: 'cache', kind: 'cache', label: 'Redis Cache', detail: 'Hot short-code lookup' },
+        { id: 'svc', kind: 'service', label: 'Hash Service', detail: 'Base62 short-key gen' },
+        { id: 'db', kind: 'database', label: 'Postgres DB', detail: 'Durable URL mappings' },
+      ],
+      edges: [
+        { from: 'c', to: 'gw', label: 'HTTPS', animated: true },
+        { from: 'gw', to: 'cache', label: 'lookup', animated: true },
+        { from: 'cache', to: 'svc', label: 'cache miss', animated: false },
+        { from: 'svc', to: 'db', label: 'read/write', animated: true },
+      ],
+      steps: [
+        { activeNodeId: 'c', caption: 'Request arrives' },
+        { activeNodeId: 'cache', caption: 'Check Redis first' },
+      ],
+    },
+  },
+  photosynthesis: {
+    label: 'Photosynthesis',
+    flow: {
+      nodes: [
+        { id: 'sun', kind: 'input', label: 'Sunlight', detail: 'Photons hit chlorophyll' },
+        { id: 'h2o', kind: 'input', label: 'Water (H₂O)', detail: 'Absorbed by roots' },
+        { id: 'co2', kind: 'input', label: 'CO₂', detail: 'Enters via stomata' },
+        { id: 'chloro', kind: 'stage', label: 'Chloroplast', detail: 'Light rxns + Calvin cycle' },
+        { id: 'gluc', kind: 'output', label: 'Glucose (C₆H₁₂O₆)', detail: 'Stored chemical energy' },
+        { id: 'o2', kind: 'output', label: 'Oxygen (O₂)', detail: 'Released to air' },
+      ],
+      edges: [
+        { from: 'sun', to: 'chloro', label: 'energy', animated: true },
+        { from: 'h2o', to: 'chloro', label: 'photolysis', animated: true },
+        { from: 'co2', to: 'chloro', label: 'carbon fix', animated: true },
+        { from: 'chloro', to: 'gluc', label: 'synthesizes', animated: true },
+        { from: 'chloro', to: 'o2', label: 'releases', animated: true },
+      ],
+      steps: [
+        { activeNodeId: 'sun', caption: 'Sunlight energizes chlorophyll' },
+        { activeNodeId: 'gluc', caption: 'Glucose & O₂ produced' },
+      ],
+    },
+  },
+  genericBoxes: {
+    label: 'Generic 3-Box Flow',
+    flow: {
+      nodes: [
+        { id: 'b1', kind: 'note', label: 'Box 1 · Trigger', detail: 'Start of any workflow' },
+        { id: 'b2', kind: 'group', label: 'Box 2 · Transform', detail: 'Core subsystem or step' },
+        { id: 'b3', kind: 'event', label: 'Box 3 · Outcome', detail: 'Event or final output' },
+      ],
+      edges: [
+        { from: 'b1', to: 'b2', label: 'step 1', animated: true },
+        { from: 'b2', to: 'b3', label: 'step 2', animated: true },
+      ],
+      steps: [
+        { activeNodeId: 'b1', caption: 'Step 1' },
+        { activeNodeId: 'b3', caption: 'Step 2' },
+      ],
+    },
+  },
+}
+
+function flowToReactFlow(flow: InteractiveFlow): { nodes: GenericFlowNodeType[]; edges: Edge[] } {
+  const positions = computeAutoFlowPositions(flow, 'horizontal')
+  const nodes: GenericFlowNodeType[] = flow.nodes.map(n => ({
+    id: n.id,
+    type: 'genericFlowNode',
+    position: positions[n.id] ?? { x: 40, y: 100 },
+    data: { kind: n.kind, label: n.label, detail: n.detail },
+  }))
+  const edges: Edge[] = flow.edges.map((e, i) => ({
+    id: `e-${e.from}-${e.to}-${i}`,
+    source: e.from,
+    target: e.to,
+    label: e.label || undefined,
+    animated: e.animated,
+    type: 'smoothstep',
+    style: { stroke: 'var(--signal)', strokeWidth: 2 },
+    labelStyle: { fill: 'var(--fg-on-canvas)', fontSize: 11, fontWeight: 600 },
+    labelBgStyle: { fill: 'var(--bg-canvas-bar)', fillOpacity: 0.92 },
+    markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--signal)' },
+  }))
+  return { nodes, edges }
+}
+
+export interface OpenCanvasSandboxProps {
+  locale: Locale
+  importedFlow?: InteractiveFlow | null
+}
+
+function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps) {
+  const { screenToFlowPosition, fitView } = useReactFlow()
+  const initial = flowToReactFlow(importedFlow ?? SANDBOX_PRESETS.youtube.flow)
+
+  const [nodes, setNodes] = useState<GenericFlowNodeType[]>(initial.nodes)
+  const [edges, setEdges] = useState<Edge[]>(initial.edges)
+  const [paletteTab, setPaletteTab] = useState<'cloud' | 'concept' | 'generic'>('cloud')
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null)
+  const [showJson, setShowJson] = useState(false)
+  const [counter, setCounter] = useState(1)
+
+  useEffect(() => {
+    if (!importedFlow) return
+    const next = flowToReactFlow(importedFlow)
+    setNodes(next.nodes)
+    setEdges(next.edges)
+    setSelectedNodeId(null)
+    setSelectedEdgeId(null)
+    setTimeout(() => void fitView({ padding: 0.2 }), 50)
+  }, [importedFlow, fitView])
+
+  const onNodesChange = useCallback(
+    (changes: NodeChange<GenericFlowNodeType>[]) => {
+      setNodes(prev => applyNodeChanges(changes, prev))
+    },
+    [],
+  )
+
+  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
+    setEdges(prev => applyEdgeChanges(changes, prev))
+  }, [])
+
+  const onConnect = useCallback((connection: Connection) => {
+    if (!connection.source || !connection.target || connection.source === connection.target) return
+    playSoundCue('connect')
+    setEdges(prev =>
+      addEdge(
+        {
+          ...connection,
+          type: 'smoothstep',
+          animated: true,
+          label: 'flow',
+          style: { stroke: 'var(--signal)', strokeWidth: 2 },
+          labelStyle: { fill: 'var(--fg-on-canvas)', fontSize: 11, fontWeight: 600 },
+          labelBgStyle: { fill: 'var(--bg-canvas-bar)', fillOpacity: 0.92 },
+          markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--signal)' },
+        },
+        prev,
+      ),
+    )
+  }, [])
+
+  function addPaletteNode(kind: GenericNodeKind, pos?: { x: number; y: number }) {
+    const item = GENERIC_PALETTE.find(p => p.kind === kind) ?? GENERIC_PALETTE[0]
+    const id = `${kind}-${Date.now().toString(36)}-${counter}`
+    setCounter(c => c + 1)
+    const position = pos ?? { x: 80 + ((nodes.length * 42) % 320), y: 70 + ((nodes.length * 36) % 200) }
+    const newNode: GenericFlowNodeType = {
+      id,
+      type: 'genericFlowNode',
+      position,
+      data: {
+        kind,
+        label: item.label[locale],
+        detail: item.defaultSubtitle,
+      },
+    }
+    setNodes(prev => [...prev, newNode])
+    setSelectedNodeId(id)
+    setSelectedEdgeId(null)
+    playSoundCue('tick')
+  }
+
+  function handleDragStart(event: DragEvent<HTMLButtonElement>, kind: GenericNodeKind) {
+    event.dataTransfer.setData(DRAG_MIME, kind)
+    event.dataTransfer.effectAllowed = 'move'
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    const kind = event.dataTransfer.getData(DRAG_MIME) as GenericNodeKind
+    if (!kind) return
+    const pos = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+    addPaletteNode(kind, pos)
+  }
+
+  function loadPreset(key: string) {
+    if (key === 'blank') {
+      setNodes([])
+      setEdges([])
+      setSelectedNodeId(null)
+      setSelectedEdgeId(null)
+      playSoundCue('reset')
+      return
+    }
+    const preset = SANDBOX_PRESETS[key]
+    if (!preset) return
+    const next = flowToReactFlow(preset.flow)
+    setNodes(next.nodes)
+    setEdges(next.edges)
+    setSelectedNodeId(null)
+    setSelectedEdgeId(null)
+    playSoundCue('tick')
+    setTimeout(() => void fitView({ padding: 0.2 }), 50)
+  }
+
+  const selectedNode = nodes.find(n => n.id === selectedNodeId) ?? null
+  const selectedEdge = edges.find(e => e.id === selectedEdgeId) ?? null
+  const paletteItems = GENERIC_PALETTE.filter(item => item.category === paletteTab)
+
+  return (
+    <section
+      data-testid="open-canvas-sandbox"
+      className="overflow-hidden rounded-card border border-border bg-surface text-ink shadow-sm"
+    >
+      {/* Header & Presets */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-canvas-bar px-4 py-3 text-on-canvas">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-wider text-highlight">
+            {locale === 'hi' ? 'ओपन सैंडबॉक्स · Eraser / Miro शैली' : 'Open Sandbox · Eraser / Miro Style'}
+          </span>
+          <h2 className="text-base font-semibold text-on-canvas">
+            {locale === 'hi'
+              ? 'आइकन चुनें, खींचें, कनेक्ट करें और नाम या तीर बदलें'
+              : 'Drag or click icon components, connect handles, swap icons & style edges'}
+          </h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {Object.entries(SANDBOX_PRESETS).map(([key, p]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => loadPreset(key)}
+              className="min-h-11 rounded-control border border-node bg-node px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:border-highlight"
+            >
+              {p.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => loadPreset('blank')}
+            className="inline-flex min-h-11 items-center gap-1 rounded-control border border-node bg-canvas px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:bg-node"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            {locale === 'hi' ? 'खाली करें' : 'Blank'}
+          </button>
+          <button
+            type="button"
+            aria-pressed={showJson}
+            onClick={() => {
+              setShowJson(v => !v)
+              playSoundCue('tick')
+            }}
+            className="inline-flex min-h-11 items-center gap-1 rounded-control border border-node bg-canvas px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:bg-node"
+          >
+            <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+            JSON
+          </button>
+        </div>
+      </div>
+
+      {/* Sectioned Component Palette Bar WITH Matching Canvas Icons */}
+      <div className="border-b border-border bg-page px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Component category">
+            {(
+              [
+                { id: 'cloud', en: 'Cloud & System Design (11)', hi: 'क्लाउड / सिस्टम डिज़ाइन (11)' },
+                { id: 'concept', en: 'Science / CS / Process (6)', hi: 'विज्ञान / CS / प्रक्रिया (6)' },
+                { id: 'generic', en: 'Generic Boxes & Notes (3)', hi: 'सामान्य बॉक्स / नोट्स (3)' },
+              ] as const
+            ).map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={paletteTab === tab.id}
+                onClick={() => {
+                  setPaletteTab(tab.id)
+                  playSoundCue('tick')
+                }}
+                className={cn(
+                  'min-h-11 rounded-control border px-3 py-1.5 text-xs font-semibold',
+                  paletteTab === tab.id
+                    ? 'border-accent bg-accent text-white'
+                    : 'border-border bg-surface text-ink hover:bg-surface-muted',
+                )}
+              >
+                {locale === 'hi' ? tab.hi : tab.en}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-ink-muted">
+            {locale === 'hi'
+              ? 'जोड़ने के लिए क्लिक या ड्रैग करें · दाएँ हैंडल से बाएँ हैंडल जोड़ें'
+              : 'Click or drag onto canvas · drag right handle → left handle to connect'}
+          </span>
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {paletteItems.map(item => {
+            const Icon = KIND_ICON[item.kind]
+            const accent = KIND_ACCENT[item.kind]
+            return (
+              <button
+                key={item.kind}
+                type="button"
+                draggable
+                onDragStart={e => handleDragStart(e, item.kind)}
+                onClick={() => addPaletteNode(item.kind)}
+                className="inline-flex min-h-11 cursor-grab items-center gap-2 rounded-control border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:border-accent hover:bg-surface-selected active:cursor-grabbing"
+              >
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-canvas">
+                  <Icon className={cn('h-3.5 w-3.5', accent)} />
+                </span>
+                <span>{item.label[locale]}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Main Canvas + Visual Icon Inspector */}
+      <div className="grid lg:grid-cols-[1fr_300px]">
+        <div
+          className="jigyasa-rf h-[440px] w-full bg-canvas"
+          onDragOver={e => {
+            e.preventDefault()
+            e.dataTransfer.dropEffect = 'move'
+          }}
+          onDrop={handleDrop}
+        >
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={GENERIC_FLOW_NODE_TYPES}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onNodeClick={(_, node) => {
+              setSelectedNodeId(node.id)
+              setSelectedEdgeId(null)
+              playSoundCue('tick')
+            }}
+            onEdgeClick={(_, edge) => {
+              setSelectedEdgeId(edge.id)
+              setSelectedNodeId(null)
+              playSoundCue('tick')
+            }}
+            onPaneClick={() => {
+              setSelectedNodeId(null)
+              setSelectedEdgeId(null)
+            }}
+            connectionMode={ConnectionMode.Loose}
+            fitView
+            fitViewOptions={{ padding: 0.2 }}
+            zoomOnScroll={false}
+          >
+            <Background color="#514743" gap={22} size={1} />
+            <Controls showInteractive={false} />
+          </ReactFlow>
+        </div>
+
+        {/* Side Inspector */}
+        <aside className="space-y-4 border-t border-border bg-page p-4 lg:border-t-0 lg:border-l">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              {locale === 'hi' ? 'इंस्पेक्टर (संपादित करें)' : 'Selection Inspector'}
+            </h3>
+            <span className="font-mono text-xs text-ink-muted">
+              {nodes.length}N · {edges.length}E
+            </span>
+          </div>
+
+          {selectedNode ? (
+            <div className="space-y-3">
+              <label className="block text-xs font-medium text-ink">
+                {locale === 'hi' ? 'नाम (Label)' : 'Node Label'}
+                <input
+                  type="text"
+                  value={selectedNode.data.label}
+                  onChange={e =>
+                    setNodes(prev =>
+                      prev.map(n =>
+                        n.id === selectedNode.id
+                          ? { ...n, data: { ...n.data, label: e.target.value } }
+                          : n,
+                      ),
+                    )
+                  }
+                  className="mt-1 min-h-11 w-full rounded-control border border-border bg-surface px-2.5 py-1.5 text-sm text-ink"
+                />
+              </label>
+              <label className="block text-xs font-medium text-ink">
+                {locale === 'hi' ? 'विवरण (Detail)' : 'Subtitle / Detail'}
+                <input
+                  type="text"
+                  value={selectedNode.data.detail}
+                  onChange={e =>
+                    setNodes(prev =>
+                      prev.map(n =>
+                        n.id === selectedNode.id
+                          ? { ...n, data: { ...n.data, detail: e.target.value } }
+                          : n,
+                      ),
+                    )
+                  }
+                  className="mt-1 min-h-11 w-full rounded-control border border-border bg-surface px-2.5 py-1.5 text-sm text-ink"
+                />
+              </label>
+              <div>
+                <p className="text-xs font-medium text-ink">
+                  {locale === 'hi' ? 'आइकन / प्रकार बदलें' : 'Icon & Component Kind'}
+                </p>
+                <div className="mt-1.5 grid max-h-40 grid-cols-2 gap-1.5 overflow-y-auto pr-1">
+                  {GENERIC_PALETTE.map(p => {
+                    const Icon = KIND_ICON[p.kind]
+                    const accent = KIND_ACCENT[p.kind]
+                    const isPicked = selectedNode.data.kind === p.kind
+                    return (
+                      <button
+                        key={p.kind}
+                        type="button"
+                        aria-pressed={isPicked}
+                        onClick={() => {
+                          setNodes(prev =>
+                            prev.map(n =>
+                              n.id === selectedNode.id
+                                ? { ...n, data: { ...n.data, kind: p.kind } }
+                                : n,
+                            ),
+                          )
+                          playSoundCue('tick')
+                        }}
+                        className={cn(
+                          'flex items-center gap-1.5 rounded-control border px-2 py-1.5 text-left text-[11px] font-medium',
+                          isPicked
+                            ? 'border-accent bg-surface-selected text-ink'
+                            : 'border-border bg-surface text-ink-muted hover:text-ink',
+                        )}
+                      >
+                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-canvas">
+                          <Icon className={cn('h-3 w-3', accent)} />
+                        </span>
+                        <span className="truncate">{p.label.en}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setNodes(prev => prev.filter(n => n.id !== selectedNode.id))
+                  setEdges(prev =>
+                    prev.filter(e => e.source !== selectedNode.id && e.target !== selectedNode.id),
+                  )
+                  setSelectedNodeId(null)
+                  playSoundCue('reset')
+                }}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-control border border-offline/40 bg-red-50 px-3 py-2 text-xs font-semibold text-offline hover:bg-red-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {locale === 'hi' ? 'नोड हटाएँ' : 'Delete node'}
+              </button>
+            </div>
+          ) : selectedEdge ? (
+            <div className="space-y-3">
+              <label className="block text-xs font-medium text-ink">
+                {locale === 'hi' ? 'कनेक्शन लेबल' : 'Edge Label'}
+                <input
+                  type="text"
+                  value={typeof selectedEdge.label === 'string' ? selectedEdge.label : ''}
+                  onChange={e =>
+                    setEdges(prev =>
+                      prev.map(edge =>
+                        edge.id === selectedEdge.id ? { ...edge, label: e.target.value } : edge,
+                      ),
+                    )
+                  }
+                  className="mt-1 min-h-11 w-full rounded-control border border-border bg-surface px-2.5 py-1.5 text-sm text-ink"
+                />
+              </label>
+
+              {/* Edge style presets */}
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEdges(prev =>
+                      prev.map(edge =>
+                        edge.id === selectedEdge.id
+                          ? {
+                              ...edge,
+                              style: { stroke: 'var(--signal)', strokeWidth: 2 },
+                              markerStart: undefined,
+                              markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--signal)' },
+                            }
+                          : edge,
+                      ),
+                    )
+                    playSoundCue('tick')
+                  }}
+                  className="min-h-11 rounded-control border border-border bg-surface px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted"
+                >
+                  Solid →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEdges(prev =>
+                      prev.map(edge =>
+                        edge.id === selectedEdge.id
+                          ? {
+                              ...edge,
+                              style: { stroke: 'var(--signal)', strokeWidth: 2, strokeDasharray: '6 4' },
+                              markerStart: undefined,
+                              markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--signal)' },
+                            }
+                          : edge,
+                      ),
+                    )
+                    playSoundCue('tick')
+                  }}
+                  className="min-h-11 rounded-control border border-border bg-surface px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted"
+                >
+                  Dashed ⇢
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEdges(prev =>
+                      prev.map(edge =>
+                        edge.id === selectedEdge.id
+                          ? {
+                              ...edge,
+                              style: { stroke: 'var(--status-healthy)', strokeWidth: 2 },
+                              markerStart: { type: MarkerType.ArrowClosed, color: 'var(--status-healthy)' },
+                              markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--status-healthy)' },
+                            }
+                          : edge,
+                      ),
+                    )
+                    playSoundCue('tick')
+                  }}
+                  className="min-h-11 rounded-control border border-border bg-surface px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted"
+                >
+                  Two-way ↔
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEdges(prev =>
+                    prev.map(edge =>
+                      edge.id === selectedEdge.id ? { ...edge, animated: !edge.animated } : edge,
+                    ),
+                  )
+                  playSoundCue('tick')
+                }}
+                className="min-h-11 w-full rounded-control border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-muted"
+              >
+                {selectedEdge.animated
+                  ? locale === 'hi'
+                    ? 'एनीमेशन: चालू'
+                    : 'Animated flow: On'
+                  : locale === 'hi'
+                    ? 'एनीमेशन: बंद'
+                    : 'Animated flow: Off'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEdges(prev =>
+                    prev.map(edge =>
+                      edge.id === selectedEdge.id
+                        ? { ...edge, source: edge.target, target: edge.source }
+                        : edge,
+                    ),
+                  )
+                  playSoundCue('connect')
+                }}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-control border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-muted"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                {locale === 'hi' ? 'दिशा उलटें' : 'Reverse direction'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEdges(prev => prev.filter(e => e.id !== selectedEdge.id))
+                  setSelectedEdgeId(null)
+                  playSoundCue('reset')
+                }}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-control border border-offline/40 bg-red-50 px-3 py-2 text-xs font-semibold text-offline hover:bg-red-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {locale === 'hi' ? 'कनेक्शन हटाएँ' : 'Delete edge'}
+              </button>
+            </div>
+          ) : (
+            <p className="text-xs leading-relaxed text-ink-muted">
+              {locale === 'hi'
+                ? 'किसी नोड या तीर पर क्लिक करें — आप उसका नाम, आइकन, एनीमेशन या तीर शैली बदल सकते हैं।'
+                : 'Click any node or edge on the canvas to rename it, swap its icon from the visual picker, switch to dashed/two-way arrows, or reverse direction.'}
+            </p>
+          )}
+        </aside>
+      </div>
+
+      {showJson && (
+        <pre className="max-h-56 overflow-auto border-t border-border bg-canvas p-4 font-mono text-xs text-on-canvas-muted">
+          {JSON.stringify(
+            {
+              nodes: nodes.map(n => ({ id: n.id, ...n.data })),
+              edges: edges.map(e => ({ from: e.source, to: e.target, label: e.label ?? '', animated: !!e.animated })),
+            },
+            null,
+            2,
+          )}
+        </pre>
+      )}
+    </section>
+  )
+}
+
+export function OpenCanvasSandbox(props: OpenCanvasSandboxProps) {
+  return (
+    <ReactFlowProvider>
+      <InnerOpenCanvasSandbox {...props} />
+    </ReactFlowProvider>
+  )
+}

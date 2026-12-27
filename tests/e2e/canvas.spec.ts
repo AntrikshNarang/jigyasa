@@ -71,3 +71,94 @@ test('Learn mode respects reduced motion and makes zero paid calls', async ({ pa
   await expect(page.locator('.jigyasa-rf-edge-active').first()).toHaveCSS('animation-name', 'none')
   expect(paid).toEqual([])
 })
+
+for (const width of [360, 1440]) {
+  test(`All 8 visual-lab skills render & interact cleanly at ${width}px with zero paid calls`, async ({ page }) => {
+    const paid = trackPaidRequests(page)
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/lab')
+
+    // 9 skill tabs should be present dynamically from visualSkillRegistry
+    await expect(page.getByRole('tab')).toHaveCount(9)
+
+    // 1. Maths · Equivalent fractions (verify short-by-1 translucent diff then exact match)
+    await page.locator('[data-skill-tab="fraction"]').click()
+    await expect(page.getByTestId('skill-fraction')).toBeVisible()
+    await page.locator('#fraction-guess').selectOption('1')
+    await page.getByRole('button', { name: 'Check prediction' }).click()
+    await expect(page.getByTestId('fraction-feedback')).toContainText('1 piece short')
+    await page.getByRole('button', { name: 'Shade 2 of 4' }).click()
+    await page.getByRole('button', { name: 'Check prediction' }).click()
+    await expect(page.getByTestId('fraction-feedback')).toContainText('1/2 = 2/4')
+
+    // 2. Geometry · Right triangles
+    await page.locator('[data-skill-tab="triangle"]').click()
+    await expect(page.getByTestId('skill-triangle')).toBeVisible()
+
+    // 3. Physics · Uniform motion
+    await page.locator('[data-skill-tab="motion"]').click()
+    await expect(page.getByTestId('skill-motion')).toBeVisible()
+
+    // 4. Biology · Animal cell
+    await page.locator('[data-skill-tab="cell"]').click()
+    await expect(page.getByTestId('skill-cell')).toBeVisible()
+
+    // 5. Finance · Compound growth
+    await page.locator('[data-skill-tab="growth"]').click()
+    await expect(page.getByTestId('skill-growth')).toBeVisible()
+    await expect(page.getByTestId('growth-ending')).toContainText('₹13,310')
+
+    // 6. Taxation · India tax slabs
+    await page.locator('[data-skill-tab="slab"]').click()
+    await expect(page.getByTestId('skill-slab')).toBeVisible()
+    await expect(page.getByTestId('tax-total')).toContainText('₹90,000')
+    await page.getByRole('button', { name: '₹18L' }).click()
+    await expect(page.getByTestId('tax-total')).toContainText('₹1,60,000')
+
+    // 7. Chemistry · Chemical equation balancing (KaTeX mhchem + live atom dots)
+    await page.locator('[data-skill-tab="balance"]').click()
+    await expect(page.getByTestId('skill-balance')).toBeVisible()
+    await expect(page.getByTestId('balance-equation').locator('.katex')).toBeVisible()
+    await page.getByRole('button', { name: 'Increase H2 coefficient' }).click()
+    await page.getByRole('button', { name: 'Increase H2O coefficient' }).click()
+    await expect(page.getByTestId('balance-feedback')).toContainText('Balanced in smallest whole numbers')
+
+    // 8. Chemistry · 2D Molecular bonds (SmilesDrawer SVG + reviewed alias lookup)
+    await page.locator('[data-skill-tab="molecule"]').click()
+    await expect(page.getByTestId('skill-molecule')).toBeVisible()
+    await expect(page.getByTestId('molecule-svg')).toHaveAttribute('data-smiles-rendered', 'true')
+    const svgChildCount = await page.getByTestId('molecule-svg').evaluate(el => el.children.length)
+    expect(svgChildCount).toBeGreaterThan(0)
+
+    await page.locator('#molecule-alias-input').fill('propanone')
+    await page.getByRole('button', { name: 'Lookup' }).click()
+    await expect(page.getByTestId('molecule-name')).toContainText('Acetone')
+    await expect(page.getByTestId('molecule-svg')).toHaveAttribute('data-smiles-rendered', 'true')
+
+    // Switch to Hindi and confirm zero horizontal overflow
+    await page.getByRole('button', { name: /हिन्दी/ }).click()
+    await expect(page.getByTestId('molecule-name')).toContainText('एसीटोन')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    expect(paid).toEqual([])
+  })
+}
+
+test('Open Sandbox & Live Mini Agent workspaces render interactively with zero auto-paid calls', async ({ page }) => {
+  const paid = trackPaidRequests(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/lab')
+
+  // Switch to Open Sandbox (Eraser-style)
+  await page.locator('[data-lab-workspace="sandbox"]').click()
+  await expect(page.getByTestId('open-canvas-sandbox')).toBeVisible()
+  await page.getByRole('button', { name: 'Blank' }).click()
+  await page.getByRole('button', { name: 'Message Queue' }).click()
+  await expect(page.locator('[data-generic-node-kind="queue"]')).toBeVisible()
+  await page.getByRole('button', { name: 'Photosynthesis' }).click()
+  await expect(page.locator('[data-generic-node-kind="stage"]')).toBeVisible()
+
+  // Switch to Live Mini Agent tab (zero auto-fired paid calls until user submits)
+  await page.locator('[data-lab-workspace="agent"]').click()
+  await expect(page.getByTestId('mini-agent-lab')).toBeVisible()
+  expect(paid).toEqual([])
+})

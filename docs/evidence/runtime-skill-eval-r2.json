@@ -1,0 +1,1348 @@
+{
+  "round": 2,
+  "timestamp": "2026-12-27T10:30:46.839Z",
+  "totalCases": 10,
+  "schemaPass": 10,
+  "routePass": 10,
+  "semanticPass": 9,
+  "fullPass": 9,
+  "mermaidPass": 4,
+  "mermaidTotal": 4,
+  "avgLatencyMs": 2250,
+  "totalEstimatedInr": 0.60226,
+  "policyStats": {
+    "calls": 15,
+    "reservedInr": 1.98,
+    "settled": 15,
+    "failed": 0,
+    "timeouts": 0
+  },
+  "results": [
+    {
+      "id": "sys-youtube-hld",
+      "domain": "System Design HLD",
+      "prompt": "Teach me YouTube video upload and streaming system design (High-Level Design) with CDN, queue, transcoding workers, and storage.",
+      "locale": "en",
+      "expectedKind": "interactive-flow",
+      "actualKind": "interactive-flow",
+      "routedCorrectly": true,
+      "schemaValid": true,
+      "semanticValid": true,
+      "issues": [],
+      "ms": 3651,
+      "usage": {
+        "inputTokens": 1024,
+        "cachedInputTokens": 32,
+        "outputTokens": 996
+      },
+      "estimatedInr": 0.07976,
+      "lesson": {
+        "title": "YouTube Video Upload and Streaming System Design (HLD)",
+        "subject": "System Design",
+        "summary": "A High-Level Design for a video upload and streaming platform covering client upload, queue-based ingestion, CDN distribution, storage, and transcoding workers.",
+        "keyTakeaway": "Key takeaway: Decouple ingestion from processing using queues and scale transcoding workers independently to handle variable video formats and resolutions.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "client",
+              "kind": "client",
+              "label": "Client (Browser/App)",
+              "detail": "User initiates video upload via web or mobile client."
+            },
+            {
+              "id": "gateway",
+              "kind": "gateway",
+              "label": "API Gateway",
+              "detail": "Validates auth tokens and rate limits before forwarding to backend."
+            },
+            {
+              "id": "queue",
+              "kind": "queue",
+              "label": "Upload Queue",
+              "detail": "Buffers incoming upload requests to decouple ingestion from processing."
+            },
+            {
+              "id": "server",
+              "kind": "server",
+              "label": "Ingestion Server",
+              "detail": "Accepts multipart uploads and stores raw chunks to object storage."
+            },
+            {
+              "id": "worker",
+              "kind": "worker",
+              "label": "Transcoding Worker",
+              "detail": "Pulls jobs from queue, transcodes to multiple resolutions and formats."
+            },
+            {
+              "id": "storage",
+              "kind": "storage",
+              "label": "Object Storage",
+              "detail": "Stores original and transcoded video files (e.g., S3/GCS)."
+            },
+            {
+              "id": "cdn",
+              "kind": "cdn",
+              "label": "CDN Edge",
+              "detail": "Caches and serves transcoded segments to end users globally."
+            },
+            {
+              "id": "database",
+              "kind": "database",
+              "label": "Metadata DB",
+              "detail": "Tracks video metadata, user info, and processing status."
+            }
+          ],
+          "edges": [
+            {
+              "from": "client",
+              "to": "gateway",
+              "label": "HTTPS Upload",
+              "animated": true
+            },
+            {
+              "from": "gateway",
+              "to": "queue",
+              "label": "Enqueue Upload",
+              "animated": true
+            },
+            {
+              "from": "queue",
+              "to": "server",
+              "label": "Dequeue & Process",
+              "animated": false
+            },
+            {
+              "from": "server",
+              "to": "storage",
+              "label": "Store Raw",
+              "animated": true
+            },
+            {
+              "from": "storage",
+              "to": "worker",
+              "label": "Trigger Transcode",
+              "animated": false
+            },
+            {
+              "from": "worker",
+              "to": "storage",
+              "label": "Store Transcoded",
+              "animated": true
+            },
+            {
+              "from": "worker",
+              "to": "database",
+              "label": "Update Status",
+              "animated": true
+            },
+            {
+              "from": "cdn",
+              "to": "client",
+              "label": "Stream Video",
+              "animated": true
+            },
+            {
+              "from": "database",
+              "to": "cdn",
+              "label": "Fetch Metadata",
+              "animated": false
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "client",
+              "caption": "Step 1: The user selects a video file on the client and initiates an upload request."
+            },
+            {
+              "activeNodeId": "gateway",
+              "caption": "Step 2: The API Gateway authenticates the user and enforces rate limits before accepting the request."
+            },
+            {
+              "activeNodeId": "queue",
+              "caption": "Step 3: The upload request is enqueued to decouple ingestion from downstream processing."
+            },
+            {
+              "activeNodeId": "server",
+              "caption": "Step 4: The ingestion server receives the request, validates chunks, and stores the raw video to object storage."
+            },
+            {
+              "activeNodeId": "worker",
+              "caption": "Step 5: Transcoding workers pull jobs from the queue, convert the video to multiple resolutions and formats, and store the results back to storage."
+            },
+            {
+              "activeNodeId": "cdn",
+              "caption": "Step 6: The CDN edge caches and streams the transcoded video segments to end users globally."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": null,
+        "mcq": {
+          "question": "Which architectural choice best ensures that a sudden spike in upload traffic does not overwhelm the ingestion servers and cause dropped uploads?",
+          "options": [
+            {
+              "id": "A",
+              "label": "Using a single monolithic ingestion server with synchronous processing to minimize latency.",
+              "feedback": "This would concentrate load and increase the risk of dropped uploads during traffic spikes."
+            },
+            {
+              "id": "B",
+              "label": "Placing an upload queue between the gateway and ingestion servers to buffer requests.",
+              "feedback": "Correct: A queue buffers requests so ingestion servers can process at their own pace without being overwhelmed."
+            },
+            {
+              "id": "C",
+              "label": "Storing all raw videos directly in the database to ensure fast retrieval.",
+              "feedback": "Storing large binaries in a database creates bottlenecks and is not scalable for video workloads."
+            },
+            {
+              "id": "D",
+              "label": "Disabling CDN caching to force every request to hit the origin server.",
+              "feedback": "This increases origin load and latency rather than protecting ingestion servers from spikes. "
+            }
+          ],
+          "correctOptionId": "B",
+          "hint": "Think about decoupling ingestion from processing to absorb traffic bursts."
+        },
+        "socraticQuestion": "What happens to the queue depth and end-to-step latency if the number of transcoding workers is reduced during peak upload hours?"
+      }
+    },
+    {
+      "id": "sys-url-lld",
+      "domain": "System Design LLD",
+      "prompt": "Explain a URL Shortener Low-Level Design flow from client request through API gateway, cache hit/miss check, hash generator service, and database.",
+      "locale": "en",
+      "expectedKind": "interactive-flow",
+      "actualKind": "interactive-flow",
+      "routedCorrectly": true,
+      "schemaValid": true,
+      "semanticValid": true,
+      "issues": [],
+      "ms": 2468,
+      "usage": {
+        "inputTokens": 1028,
+        "cachedInputTokens": 992,
+        "outputTokens": 913
+      },
+      "estimatedInr": 0.06046,
+      "lesson": {
+        "title": "URL Shortener LLD",
+        "subject": "System Design",
+        "summary": "A URL shortener takes a long URL and returns a short unique identifier.",
+        "keyTakeaway": "Efficient routing and storage require careful separation of concerns between caching, hashing, and persistence layers.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "client",
+              "kind": "client",
+              "label": "User / Browser",
+              "detail": "Enters long URL and requests short link."
+            },
+            {
+              "id": "gateway",
+              "kind": "gateway",
+              "label": "API Gateway",
+              "detail": "Receives request, validates format, and routes to backend."
+            },
+            {
+              "id": "cache",
+              "kind": "cache",
+              "label": "Cache (Redis)",
+              "detail": "Checks if short URL already exists for fast lookup."
+            },
+            {
+              "id": "decision",
+              "kind": "decision",
+              "label": "Cache Hit or Miss?",
+              "detail": "Branches based on whether the short code exists."
+            },
+            {
+              "id": "hash",
+              "kind": "service",
+              "label": "Hash Generator Service",
+              "detail": "Generates a unique short code if missing."
+            },
+            {
+              "id": "database",
+              "kind": "database",
+              "label": "Database (PostgreSQL)",
+              "detail": "Persists the mapping between long URL and short code."
+            },
+            {
+              "id": "client2",
+              "kind": "client",
+              "label": "Client",
+              "detail": "Receives the short URL or error response."
+            }
+          ],
+          "edges": [
+            {
+              "from": "client",
+              "to": "gateway",
+              "label": "POST /shorten",
+              "animated": true
+            },
+            {
+              "from": "gateway",
+              "to": "cache",
+              "label": "Lookup short code",
+              "animated": true
+            },
+            {
+              "from": "cache",
+              "to": "decision",
+              "label": "exists?",
+              "animated": true
+            },
+            {
+              "from": "decision",
+              "to": "cache",
+              "label": "hit",
+              "animated": true
+            },
+            {
+              "from": "decision",
+              "to": "hash",
+              "label": "miss",
+              "animated": true
+            },
+            {
+              "from": "hash",
+              "to": "database",
+              "label": "INSERT mapping",
+              "animated": true
+            },
+            {
+              "from": "database",
+              "to": "cache",
+              "label": "write-through",
+              "animated": true
+            },
+            {
+              "from": "cache",
+              "to": "client2",
+              "label": "return short URL",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "client",
+              "caption": "User submits a long URL via the browser."
+            },
+            {
+              "activeNodeId": "gateway",
+              "caption": "API Gateway validates and forwards the request."
+            },
+            {
+              "activeNodeId": "cache",
+              "caption": "Redis checks for an existing short code."
+            },
+            {
+              "activeNodeId": "decision",
+              "caption": "System decides whether to use the cached code or generate a new one."
+            },
+            {
+              "activeNodeId": "hash",
+              "caption": "Hash Generator Service creates a unique short identifier."
+            },
+            {
+              "activeNodeId": "database",
+              "caption": "The mapping is stored in PostgreSQL for persistence."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": null,
+        "mcq": {
+          "question": "In a URL shortener, why is a cache-first strategy generally preferred over querying the database for every request?",
+          "options": [
+            {
+              "id": "A",
+              "label": "Databases are always slower than caches for any workload.",
+              "feedback": "Correct: Cache hits avoid disk I/O and reduce latency for frequent short URLs."
+            },
+            {
+              "id": "B",
+              "label": "Caching eliminates the need for a database entirely.",
+              "feedback": "Correct: Caching reduces database load but cannot replace persistent storage for mappings."
+            },
+            {
+              "id": "C",
+              "label": "Cache memory is cheaper than database storage.",
+              "feedback": "Correct: Caches use faster memory but cost more per byte than disk storage."
+            },
+            {
+              "id": "D",
+              "label": "API gateways cannot connect directly to databases.",
+              "feedback": "Correct: Gateways route traffic but do not remove the need for backend persistence layers."
+            }
+          ],
+          "correctOptionId": "A",
+          "hint": "Consider the latency difference between in-memory lookups and disk-based queries."
+        },
+        "socraticQuestion": "What happens to the short URL mapping if the cache is cleared but the database still contains the record?"
+      }
+    },
+    {
+      "id": "bio-photosynthesis",
+      "domain": "Biology / Chemistry Process",
+      "prompt": "Explain photosynthesis step by step with sunlight, water, CO2, chloroplast, glucose, oxygen, and its balanced chemical equation.",
+      "locale": "en",
+      "expectedKind": "interactive-flow",
+      "actualKind": "interactive-flow",
+      "routedCorrectly": true,
+      "schemaValid": true,
+      "semanticValid": true,
+      "issues": [],
+      "ms": 3365,
+      "usage": {
+        "inputTokens": 1023,
+        "cachedInputTokens": 992,
+        "outputTokens": 1240
+      },
+      "estimatedInr": 0.07998,
+      "lesson": {
+        "title": "Photosynthesis",
+        "subject": "Biology",
+        "summary": "Photosynthesis is the process by which plants, algae, and some bacteria convert light energy into chemical energy stored in glucose.",
+        "keyTakeaway": "Light-dependent reactions capture solar energy in the thylakoid membranes to produce ATP and NADPH, which then drive the Calvin cycle in the stroma to fix CO2 into glucose and release O2.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "n1",
+              "kind": "input",
+              "label": "Sunlight",
+              "detail": "Solar radiation provides the energy needed to excite electrons in photosystem II."
+            },
+            {
+              "id": "n2",
+              "kind": "process",
+              "label": "Water Splitting",
+              "detail": "Photolysis of water in the thylakoid lumen releases electrons, protons, and oxygen."
+            },
+            {
+              "id": "n3",
+              "kind": "process",
+              "label": "Light Reactions",
+              "detail": "Energy from sunlight drives electron transport chains to generate ATP and NADPH."
+            },
+            {
+              "id": "n4",
+              "kind": "stage",
+              "label": "Calvin Cycle",
+              "detail": "In the stroma, ATP and NADPH power the fixation of CO2 into organic molecules."
+            },
+            {
+              "id": "n5",
+              "kind": "input",
+              "label": "CO2",
+              "detail": "Carbon dioxide enters the leaf through stomata and diffuses into the chloroplast."
+            },
+            {
+              "id": "n6",
+              "kind": "output",
+              "label": "Glucose",
+              "detail": "Three-carbon intermediates are reduced to produce one net glucose molecule per three CO2 fixed."
+            },
+            {
+              "id": "n7",
+              "kind": "output",
+              "label": "Oxygen",
+              "detail": "Molecular oxygen is released as a by-product of water splitting."
+            }
+          ],
+          "edges": [
+            {
+              "from": "n1",
+              "to": "n3",
+              "label": "drives",
+              "animated": true
+            },
+            {
+              "from": "n2",
+              "to": "n3",
+              "label": "feeds",
+              "animated": true
+            },
+            {
+              "from": "n5",
+              "to": "n4",
+              "label": "enters",
+              "animated": true
+            },
+            {
+              "from": "n3",
+              "to": "n4",
+              "label": "powers",
+              "animated": true
+            },
+            {
+              "from": "n4",
+              "to": "n6",
+              "label": "produces",
+              "animated": true
+            },
+            {
+              "from": "n4",
+              "to": "n7",
+              "label": "releases",
+              "animated": false
+            },
+            {
+              "from": "n2",
+              "to": "n7",
+              "label": "source",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "n1",
+              "caption": "Sunlight strikes the chlorophyll in the thylakoid membranes, initiating the light-dependent reactions."
+            },
+            {
+              "activeNodeId": "n3",
+              "caption": "The light reactions generate ATP and NADPH while splitting water to release oxygen."
+            },
+            {
+              "activeNodeId": "n4",
+              "caption": "The Calvin cycle uses the ATP and NADPH to fix CO2 into glucose in the stroma."
+            },
+            {
+              "activeNodeId": "n6",
+              "caption": "Glucose is produced as the stable chemical energy store for the plant."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": "6CO2 + 6H2O -> C6H12O6 + 6O2",
+        "mcq": {
+          "question": "Which statement best explains why oxygen is released during photosynthesis?",
+          "options": [
+            {
+              "id": "A",
+              "label": "Oxygen is produced when CO2 is broken down in the Calvin cycle.",
+              "feedback": "Incorrect, CO2 fixation in the Calvin cycle does not release oxygen; oxygen comes from water splitting."
+            },
+            {
+              "id": "B",
+              "label": "Correct: Oxygen is released as a by-product when water molecules are split during the light-dependent reactions.",
+              "feedback": "Correct, photolysis of water in photosystem II liberates O2, protons, and electrons."
+            },
+            {
+              "id": "C",
+              "label": "Oxygen diffuses into the leaf from the atmosphere and is simply expelled.",
+              "feedback": "Incorrect, atmospheric oxygen is not the source; it is generated internally from water."
+            },
+            {
+              "id": "D",
+              "label": "Oxygen forms when glucose is oxidized back to CO2 in the mitochondria.",
+              "feedback": "Incorrect, that describes cellular respiration, not photosynthesis."
+            }
+          ],
+          "correctOptionId": "B",
+          "hint": "Recall that water is the source of electrons and protons in the light reactions."
+        },
+        "socraticQuestion": "What would happen to the rate of glucose production if the stomata closed and CO2 entry stopped while light remained available?"
+      }
+    },
+    {
+      "id": "net-https",
+      "domain": "Computer Networks",
+      "prompt": "How does an HTTPS web request travel from a browser via DNS, TLS handshake, Load Balancer, and Web Server?",
+      "locale": "en",
+      "expectedKind": "interactive-flow",
+      "actualKind": "interactive-flow",
+      "routedCorrectly": true,
+      "schemaValid": true,
+      "semanticValid": true,
+      "issues": [],
+      "ms": 2762,
+      "usage": {
+        "inputTokens": 1022,
+        "cachedInputTokens": 992,
+        "outputTokens": 1123
+      },
+      "estimatedInr": 0.07294,
+      "lesson": {
+        "title": "HTTPS Web Request Journey",
+        "subject": "Computer Networks",
+        "summary": "How does an HTTPS web request travel from a browser via DNS, TLS handshake, Load Balancer, and Web Server?",
+        "keyTakeaway": "An HTTPS request traverses DNS resolution, TLS handshake for encryption, load balancing for distribution, and finally the web server.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "browser",
+              "kind": "client",
+              "label": "Browser (Client)",
+              "detail": "Initiates HTTP request to hostname"
+            },
+            {
+              "id": "dns",
+              "kind": "gateway",
+              "label": "DNS Resolver",
+              "detail": "Resolves domain to IP address"
+            },
+            {
+              "id": "tls",
+              "kind": "process",
+              "label": "TLS Handshake",
+              "detail": "Establishes encrypted session"
+            },
+            {
+              "id": "balancer",
+              "kind": "balancer",
+              "label": "Load Balancer",
+              "detail": "Distributes traffic across servers"
+            },
+            {
+              "id": "server",
+              "kind": "server",
+              "label": "Web Server",
+              "detail": "Processes request and returns response"
+            },
+            {
+              "id": "response",
+              "kind": "output",
+              "label": "Response to Browser",
+              "detail": "Encrypted response travels back"
+            },
+            {
+              "id": "tls2",
+              "kind": "process",
+              "label": "TLS Decryption",
+              "detail": "Decrypts response before sending to browser"
+            }
+          ],
+          "edges": [
+            {
+              "from": "browser",
+              "to": "dns",
+              "label": "1. DNS Query",
+              "animated": true
+            },
+            {
+              "from": "dns",
+              "to": "tls",
+              "label": "2. IP + TCP",
+              "animated": true
+            },
+            {
+              "from": "tls",
+              "to": "balancer",
+              "label": "3. TLS Handshake",
+              "animated": true
+            },
+            {
+              "from": "browser",
+              "to": "balancer",
+              "label": "4. HTTPS Request",
+              "animated": true
+            },
+            {
+              "from": "balancer",
+              "to": "server",
+              "label": "5. Forward Request",
+              "animated": true
+            },
+            {
+              "from": "server",
+              "to": "tls2",
+              "label": "6. Process & Encrypt",
+              "animated": true
+            },
+            {
+              "from": "tls2",
+              "to": "response",
+              "label": "7. Encrypted Response",
+              "animated": true
+            },
+            {
+              "from": "response",
+              "to": "browser",
+              "label": "8. Return Trip",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "browser",
+              "caption": "User types https://example.com in the browser and presses Enter. The browser sends a DNS query to resolve the hostname to an IP address."
+            },
+            {
+              "activeNodeId": "dns",
+              "caption": "The DNS resolver returns the IP address. The browser opens a TCP connection to that IP on port 443 and initiates the TLS handshake to establish a secure session"
+            },
+            {
+              "activeNodeId": "tls",
+              "caption": "The TLS handshake completes with key exchange and certificate validation. The browser now sends the actual HTTPS request through the load balancer"
+            },
+            {
+              "activeNodeId": "balancer",
+              "caption": "The load balancer receives the HTTPS request and distributes it to an available web server instance based on its algorithm"
+            },
+            {
+              "activeNodeId": "server",
+              "caption": "The web server processes the request, generates the response, and encrypts it using the session keys established during the TLS handshake"
+            },
+            {
+              "activeNodeId": "tls2",
+              "caption": "The encrypted response passes back through the TLS layer on the return path where it is decrypted before being forwarded to the browser"
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": null,
+        "mcq": {
+          "question": "Why does the browser wait for the TLS handshake to complete before sending the actual HTTP request inside an HTTPS connection?",
+          "options": [
+            {
+              "id": "A",
+              "label": "Because the HTTP request must be encrypted using the session keys established during the handshake",
+              "feedback": "Correct: The TLS handshake negotiates symmetric session keys that are required to encrypt the HTTP request, so the browser must wait for completion."
+            },
+            {
+              "id": "B",
+              "label": "Because DNS resolution only works after encryption is established",
+              "feedback": "DNS resolution occurs independently of TLS and completes earlier in the journey, so this is not the reason for the wait."
+            },
+            {
+              "id": "C",
+              "label": "Because the load balancer cannot forward unencrypted traffic to the web server",
+              "feedback": "The load balancer can forward both encrypted and unencrypted traffic depending on architecture, but the browser waits for session keys, not balancer policy."
+            },
+            {
+              "id": "D",
+              "label": "Because the web server requires a TCP connection before it can accept any requests",
+              "feedback": "A TCP connection is established during the TCP three-way handshake which happens before the TLS handshake, so this is not the reason for the specific wait."
+            }
+          ],
+          "correctOptionId": "A",
+          "hint": "Think about what the TLS handshake produces that the HTTP request needs to use."
+        },
+        "socraticQuestion": "What would happen if the load balancer terminated TLS and forwarded unencrypted traffic to the web server, and how would that change the security model?"
+      }
+    },
+    {
+      "id": "dsa-binary-search",
+      "domain": "DSA / Algorithms",
+      "prompt": "Teach me how Binary Search finds a target in a sorted array step by step (compute mid, compare, discard half).",
+      "locale": "en",
+      "expectedKind": "interactive-flow",
+      "actualKind": "interactive-flow",
+      "routedCorrectly": true,
+      "schemaValid": true,
+      "semanticValid": true,
+      "issues": [],
+      "ms": 2870,
+      "usage": {
+        "inputTokens": 1022,
+        "cachedInputTokens": 992,
+        "outputTokens": 1343
+      },
+      "estimatedInr": 0.08614,
+      "lesson": {
+        "title": "Binary Search in a Sorted Array",
+        "subject": "DSA",
+        "summary": "Binary search efficiently locates a target value in a sorted array by repeatedly dividing the search interval in half.",
+        "keyTakeaway": "Divide the search space in half each iteration based on the comparison with the middle element.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "start",
+              "kind": "input",
+              "label": "Sorted Array & Target",
+              "detail": "The array is sorted in ascending order and the target value to find is given."
+            },
+            {
+              "id": "computeMid",
+              "kind": "process",
+              "label": "Compute Mid Index",
+              "detail": "Calculate the middle index using low + (high - low) / 2 to avoid overflow."
+            },
+            {
+              "id": "compare",
+              "kind": "decision",
+              "label": "Compare Target with Mid Element",
+              "detail": "Check if target equals, is less than, or greater than the element at mid index."
+            },
+            {
+              "id": "discardLeft",
+              "kind": "process",
+              "label": "Discard Left Half",
+              "detail": "If target is smaller, move the high pointer to mid - 1 and repeat."
+            },
+            {
+              "id": "discardRight",
+              "kind": "process",
+              "label": "Discard Right Half",
+              "detail": "If target is larger, move the low pointer to mid + 1 and repeat."
+            },
+            {
+              "id": "found",
+              "kind": "output",
+              "label": "Target Found",
+              "detail": "Return the index when the target matches the mid element."
+            },
+            {
+              "id": "notFound",
+              "kind": "output",
+              "label": "Target Not Found",
+              "detail": "Return -1 when low exceeds high indicating the target is absent."
+            }
+          ],
+          "edges": [
+            {
+              "from": "start",
+              "to": "computeMid",
+              "label": "begin",
+              "animated": true
+            },
+            {
+              "from": "computeMid",
+              "to": "compare",
+              "label": "mid computed",
+              "animated": true
+            },
+            {
+              "from": "compare",
+              "to": "discardLeft",
+              "label": "target < mid",
+              "animated": true
+            },
+            {
+              "from": "compare",
+              "to": "discardRight",
+              "label": "target > mid",
+              "animated": true
+            },
+            {
+              "from": "discardLeft",
+              "to": "computeMid",
+              "label": "repeat",
+              "animated": true
+            },
+            {
+              "from": "discardRight",
+              "to": "computeMid",
+              "label": "repeat",
+              "animated": true
+            },
+            {
+              "from": "compare",
+              "to": "found",
+              "label": "target == mid",
+              "animated": true
+            },
+            {
+              "from": "compare",
+              "to": "notFound",
+              "label": "low > high",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "start",
+              "caption": "Initialize low and high pointers at the array boundaries."
+            },
+            {
+              "activeNodeId": "computeMid",
+              "caption": "Compute the middle index to split the current search interval."
+            },
+            {
+              "activeNodeId": "compare",
+              "caption": "Compare the target value with the element at the computed mid index."
+            },
+            {
+              "activeNodeId": "discardLeft",
+              "caption": "If the target is smaller, discard the right half by moving the high pointer."
+            },
+            {
+              "activeNodeId": "discardRight",
+              "caption": "If the target is larger, discard the left half by moving the low pointer."
+            },
+            {
+              "activeNodeId": "found",
+              "caption": "When the target equals the mid element, return the index."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": null,
+        "mcq": {
+          "question": "Which of the following best explains why binary search requires the input array to be sorted?",
+          "options": [
+            {
+              "id": "A",
+              "label": "Because unsorted arrays cannot be indexed by position.",
+              "feedback": "Unsorted arrays can still be indexed, but the half-discard logic would be invalid."
+            },
+            {
+              "id": "B",
+              "label": "Because the comparison with the middle element only guarantees which half to discard if order is known.",
+              "feedback": "Correct: In a sorted array, knowing whether the target is less than or greater than the mid element reliably tells us which half cannot contain the target."
+            },
+            {
+              "id": "C",
+              "label": "Because sorting reduces the memory footprint of the algorithm.",
+              "feedback": "Sorting does not reduce memory footprint; it enables the divide-and-conquer logic."
+            },
+            {
+              "id": "D",
+              "label": "Because the mid index calculation only works on sorted data.",
+              "feedback": "The mid index formula works for any array; the sorted order is what makes the comparison meaningful."
+            }
+          ],
+          "correctOptionId": "B",
+          "hint": "Think about what information the comparison with the middle element gives you about the other half."
+        },
+        "socraticQuestion": "What would happen if you applied binary search to an unsorted array and the target happened to be smaller than the mid element?"
+      }
+    },
+    {
+      "id": "math-fraction-hi",
+      "domain": "Maths (Hindi)",
+      "prompt": "2/3 को 6 बराबर हिस्सों में बाँटकर समतुल्य भिन्न (equivalent fraction) समझाओ।",
+      "locale": "hi",
+      "expectedKind": "fraction",
+      "actualKind": "fraction",
+      "routedCorrectly": true,
+      "schemaValid": true,
+      "semanticValid": true,
+      "issues": [],
+      "ms": 1340,
+      "usage": {
+        "inputTokens": 1045,
+        "cachedInputTokens": 960,
+        "outputTokens": 539
+      },
+      "estimatedInr": 0.03884,
+      "lesson": {
+        "title": "2/3 को 6 बराबर हिस्सों में बाँटना",
+        "subject": "Math",
+        "summary": "2/3 को 6 बराबर हिस्सों में बाँटकर equivalent fraction 4/6 बनाना।",
+        "keyTakeaway": "जब हम 2/3 को 6 बराबर हिस्सों में बाँटते हैं, तो हर (denominator) 3 से 6 हो जाता है, इसलिए splitFactor 2 है।",
+        "visualKind": "fraction",
+        "flow": null,
+        "skillParams": {
+          "numerator": 2,
+          "denominator": 3,
+          "splitFactor": 2,
+          "base": 3,
+          "height": 3,
+          "speed": null,
+          "unit": null,
+          "durationSeconds": null,
+          "selectedOrganelle": null,
+          "principalInr": null,
+          "annualRatePercent": null,
+          "years": null,
+          "taxableIncomeInr": null,
+          "reactionId": null,
+          "moleculeId": null
+        },
+        "equationLatex": null,
+        "mcq": {
+          "question": "जब 2/3 को 6 बराबर हिस्सों में बाँटा जाता है, तो splitFactor 2 क्यों होता है और 6 क्यों नहीं?",
+          "options": [
+            {
+              "id": "A",
+              "label": "Correct: splitFactor denominator को target denominator से भाग देने पर मिलता है, इसलिए 6 ÷ 3 = 2।",
+              "feedback": "यह सही है क्योंकि splitFactor हमेशा multiplier होता है जो original denominator को target denominator में बदलता है।"
+            },
+            {
+              "id": "B",
+              "label": "क्योंकि 6 बराबर हिस्से हैं इसलिए splitFactor 6 होना चाहिए।",
+              "feedback": "गलत है क्योंकि splitFactor गिनती नहीं बल्कि multiplier है जो हर (denominator) को 3 से 6 में बदलता है।"
+            },
+            {
+              "id": "C",
+              "label": "क्योंकि numerator 2 है और denominator 3 है।",
+              "feedback": "गलत है क्योंकि numerator और denominator की values splitFactor तय नहीं करतीं, target denominator और original denominator का ratio तय करता है।"
+            },
+            {
+              "id": "D",
+              "label": "क्योंकि 2/3 को 6 से गुणा करना पड़ता है।",
+              "feedback": "गलत है क्योंकि 2/3 को 6 से गुणा नहीं किया जाता, बल्कि हर (denominator) 3 को 2 से गुणा किया जाता है।"
+            }
+          ],
+          "correctOptionId": "A",
+          "hint": "splitFactor = targetDenominator / denominator"
+        },
+        "socraticQuestion": "अगर target denominator 9 हो और original denominator 3 हो, तो splitFactor क्या होगा और numerator कैसे बदलेगा?"
+      }
+    },
+    {
+      "id": "chem-balance-iron",
+      "domain": "Chemistry Balancing",
+      "prompt": "Help me balance the iron rusting equation Fe + O2 -> Fe2O3 without changing subscripts.",
+      "locale": "en",
+      "expectedKind": "balance",
+      "actualKind": "balance",
+      "routedCorrectly": true,
+      "schemaValid": true,
+      "semanticValid": true,
+      "issues": [],
+      "ms": 1750,
+      "usage": {
+        "inputTokens": 1018,
+        "cachedInputTokens": 992,
+        "outputTokens": 624
+      },
+      "estimatedInr": 0.04292,
+      "lesson": {
+        "title": "Balancing the Iron Rusting Equation",
+        "subject": "Chemistry",
+        "summary": "Learn to balance the chemical equation for iron rusting without changing subscripts.",
+        "keyTakeaway": "Balancing ensures the law of conservation of mass by adjusting coefficients, not subscripts.",
+        "visualKind": "balance",
+        "flow": null,
+        "skillParams": {
+          "numerator": 2,
+          "denominator": 3,
+          "splitFactor": 2,
+          "base": 1,
+          "height": 1,
+          "speed": 10,
+          "unit": "m/s",
+          "durationSeconds": 10,
+          "selectedOrganelle": "mitochondrion",
+          "principalInr": 10000,
+          "annualRatePercent": 5,
+          "years": 5,
+          "taxableIncomeInr": 500000,
+          "reactionId": "iron-oxide",
+          "moleculeId": "ethanol"
+        },
+        "equationLatex": null,
+        "mcq": {
+          "question": "Why must coefficients be adjusted instead of subscripts when balancing Fe + O2 -> Fe2O3?",
+          "options": [
+            {
+              "id": "A",
+              "label": "Subscripts define the identity of the compound, so changing them creates a different substance.",
+              "feedback": "Correct: Subscripts define the chemical identity of each compound, and altering them would change iron oxide into a different molecule entirely."
+            },
+            {
+              "id": "B",
+              "label": "Coefficients are easier to calculate than subscripts.",
+              "feedback": "Coefficients are not inherently easier; the reason is chemical identity, not arithmetic convenience."
+            },
+            {
+              "id": "C",
+              "label": "Subscripts only apply to gases, not solids.",
+              "feedback": "Subscripts apply to all compounds regardless of phase, so this is a misconception."
+            },
+            {
+              "id": "D",
+              "label": "The equation is already balanced as written.",
+              "feedback": "The atom counts on both sides are unequal, so the equation is not balanced as written."
+            }
+          ],
+          "correctOptionId": "A",
+          "hint": "Remember that subscripts represent the fixed number of atoms in a molecule, while coefficients represent the number of molecules or formula units involved in the reaction."
+        },
+        "socraticQuestion": "What would happen to the chemical identity of the product if you changed the subscript of oxygen from 3 to 2 in Fe2O3?"
+      }
+    },
+    {
+      "id": "chem-molecule-acetic",
+      "domain": "Chemistry Molecule",
+      "prompt": "Show me the 2D molecular bond structure of ethanoic acid (vinegar) and explain its carboxyl group.",
+      "locale": "en",
+      "expectedKind": "molecule",
+      "actualKind": "molecule",
+      "routedCorrectly": true,
+      "schemaValid": true,
+      "semanticValid": false,
+      "issues": [
+        "Expected moleculeId acetic-acid, got ethanol"
+      ],
+      "ms": 1533,
+      "usage": {
+        "inputTokens": 1021,
+        "cachedInputTokens": 992,
+        "outputTokens": 507
+      },
+      "estimatedInr": 0.03596,
+      "lesson": {
+        "title": "Ethanoic Acid (Acetic Acid)",
+        "subject": "Chemistry",
+        "summary": "Ethanoic acid, also known as acetic acid, is a simple carboxylic acid with the molecular formula C2H4O2. It has a methyl group attached to a carboxyl group (-COOH). The carboxyl group consists of a carbonyl (C=O) and a hydroxyl (-OH) bonded to the same carbon. This molecule is a ",
+        "keyTakeaway": "The carboxyl group makes ethanoic acid acidic because the hydroxyl proton can dissociate, and the carbonyl oxygen can stabilize the resulting conjugate base through resonance.",
+        "visualKind": "molecule",
+        "flow": null,
+        "skillParams": {
+          "numerator": 2,
+          "denominator": 3,
+          "splitFactor": 2,
+          "base": 3,
+          "height": 4,
+          "speed": 5,
+          "unit": "m/s",
+          "durationSeconds": 10,
+          "selectedOrganelle": "mitochondrion",
+          "principalInr": 10000,
+          "annualRatePercent": 5,
+          "years": 5,
+          "taxableIncomeInr": 250000,
+          "reactionId": "water",
+          "moleculeId": "ethanol"
+        },
+        "equationLatex": null,
+        "mcq": {
+          "question": "Which of the following best describes the carboxyl group in ethanoic acid?",
+          "options": [
+            {
+              "id": "A",
+              "label": "The carboxyl group consists of a carbonyl and a hydroxyl bonded to the same carbon, making the molecule acidic.",
+              "feedback": "Correct: The carbonyl and hydroxyl are attached to the same carbon, and the hydroxyl proton can dissociate to give acidity."
+            },
+            {
+              "id": "B",
+              "label": "The carboxyl group is a separate methyl group attached to the end of the chain.",
+              "feedback": "This is incorrect because the methyl group is CH3, not part of the carboxyl group."
+            },
+            {
+              "id": "C",
+              "label": "The carboxyl group contains only a double bond to oxygen and no hydroxyl group.",
+              "feedback": "This is incorrect because the carbonyl alone does not account for the acidity; the hydroxyl proton is essential."
+            },
+            {
+              "id": "D",
+              "label": "The carboxyl group is formed by two hydroxyl groups on adjacent carbons.",
+              "feedback": "This is incorrect because two hydroxyls on adjacent carbons describe a diol, not a carboxyl group."
+            }
+          ],
+          "correctOptionId": "A",
+          "hint": "Recall that the carboxyl group is -COOH, where the same carbon is bonded to both a carbonyl and a hydroxyl."
+        },
+        "socraticQuestion": "How would the acidity of ethanoic acid change if the methyl group were replaced by a chlorine atom?"
+      }
+    },
+    {
+      "id": "fin-compound",
+      "domain": "Finance",
+      "prompt": "Explain compound interest if I invest ₹10,000 at 10% annually for 3 years.",
+      "locale": "en",
+      "expectedKind": "growth",
+      "actualKind": "growth",
+      "routedCorrectly": true,
+      "schemaValid": true,
+      "semanticValid": true,
+      "issues": [],
+      "ms": 1203,
+      "usage": {
+        "inputTokens": 1022,
+        "cachedInputTokens": 992,
+        "outputTokens": 437
+      },
+      "estimatedInr": 0.03178,
+      "lesson": {
+        "title": "Compound Interest in INR",
+        "subject": "Math",
+        "summary": "Calculate compound interest with principal 10000, rate 10%, years 3.",
+        "keyTakeaway": "Compounding grows faster than simple interest because interest earns interest.",
+        "visualKind": "growth",
+        "flow": null,
+        "skillParams": {
+          "numerator": null,
+          "denominator": null,
+          "splitFactor": null,
+          "base": null,
+          "height": null,
+          "speed": null,
+          "unit": null,
+          "durationSeconds": null,
+          "selectedOrganelle": null,
+          "principalInr": 10000,
+          "annualRatePercent": 10,
+          "years": 3,
+          "taxableIncomeInr": null,
+          "reactionId": null,
+          "moleculeId": null
+        },
+        "equationLatex": null,
+        "mcq": {
+          "question": "Why does the final amount exceed the simple interest total for the same principal, rate, and years?",
+          "options": [
+            {
+              "id": "A",
+              "label": "Interest is calculated on the original principal only each year.",
+              "feedback": "This describes simple interest, not compound interest."
+            },
+            {
+              "id": "B",
+              "label": "Correct: Each year's interest is added to the principal so the next year's interest is earned on a larger base.",
+              "feedback": "Correct because compounding means interest is calculated on the accumulated amount including prior interest."
+            },
+            {
+              "id": "C",
+              "label": "The bank applies a flat bonus unrelated to the principal.",
+              "feedback": "Banks do not give random bonuses; growth comes from reinvested interest."
+            },
+            {
+              "id": "D",
+              "label": "Inflation increases the nominal value of the deposit.",
+              "feedback": "Inflation erodes purchasing power and does not increase the deposited amount."
+            }
+          ],
+          "correctOptionId": "B",
+          "hint": "Think about what happens to the base amount after the first year's interest is credited."
+        },
+        "socraticQuestion": "What would happen to the final amount if the interest were compounded monthly instead of annually, and why?"
+      }
+    },
+    {
+      "id": "tax-india-14l",
+      "domain": "Taxation (India)",
+      "prompt": "How do India AY 2026-27 new-regime tax slabs calculate slab tax on ₹14 lakh taxable income?",
+      "locale": "en",
+      "expectedKind": "slab",
+      "actualKind": "slab",
+      "routedCorrectly": true,
+      "schemaValid": true,
+      "semanticValid": true,
+      "issues": [],
+      "ms": 1559,
+      "usage": {
+        "inputTokens": 1027,
+        "cachedInputTokens": 992,
+        "outputTokens": 568
+      },
+      "estimatedInr": 0.03974,
+      "lesson": {
+        "title": "India AY 2026-27 New-Regime Tax Slabs",
+        "subject": "Taxation",
+        "summary": "Learn how India's new tax regime for AY 2026-27 computes tax on a ₹14 lakh taxable income.",
+        "keyTakeaway": "Tax is calculated progressively across slabs, not on the full amount at the highest rate.",
+        "visualKind": "slab",
+        "flow": null,
+        "skillParams": {
+          "numerator": null,
+          "denominator": null,
+          "splitFactor": null,
+          "base": null,
+          "height": null,
+          "speed": null,
+          "unit": null,
+          "durationSeconds": null,
+          "selectedOrganelle": null,
+          "principalInr": null,
+          "annualRatePercent": null,
+          "years": null,
+          "taxableIncomeInr": 1400000,
+          "reactionId": null,
+          "moleculeId": null
+        },
+        "equationLatex": null,
+        "mcq": {
+          "question": "Why does the effective tax rate on ₹14 lakh appear lower than the marginal 30% slab rate?",
+          "options": [
+            {
+              "id": "A",
+              "label": "Because the 30% rate applies only to income above ₹15 lakh, not the entire ₹14 lakh.",
+              "feedback": "Correct: only the portion above each lower slab threshold is taxed at the marginal rate, so the average effective rate is lower than the top bracket."
+            },
+            {
+              "id": "B",
+              "label": "Because deductions reduce the taxable income below the 30% slab.",
+              "feedback": "Deductions are already excluded in the new regime taxable income figure, so they do not further lower the rate applied."
+            },
+            {
+              "id": "C",
+              "label": "Because the government applies a flat 5% rebate on all new-regime income.",
+              "feedback": "A flat rebate does not exist; the lower effective rate arises solely from progressive slab application, not a uniform discount."
+            },
+            {
+              "id": "D",
+              "label": "Because income up to ₹15 lakh is fully exempt under the new regime.",
+              "feedback": "No blanket exemption exists up to ₹15 lakh; income is taxed progressively starting from ₹0, with only certain lower slabs having lower rates."
+            }
+          ],
+          "correctOptionId": "A",
+          "hint": "Recall that new-regime tax is computed progressively across slabs, with each bracket taxing only the income within its range."
+        },
+        "socraticQuestion": "What would happen to the total tax if the taxable income increased from ₹14 lakh to ₹15.1 lakh, and which slab's marginal rate would then apply to the additional ₹10,000?"
+      }
+    }
+  ],
+  "socraticResult": {
+    "ok": true,
+    "evaluation": {
+      "verdict": "misconception",
+      "diagnosis": "The learner claims that the Transcode Queue handles all traffic, but in a typical YouTube HLD the Transcode Queue only processes new or updated video content into multiple resolutions and formats. Already-published videos are served from a separate storage/CDN",
+      "deltaHint": "Think of the Transcode Queue as a factory that prepares new products, while the CDN is the retail shelf where finished products are displayed to customers.",
+      "followUpQuestion": "What specific component would continue to serve existing video files if the Transcode Queue became unavailable?"
+    },
+    "usage": {
+      "inputTokens": 171,
+      "cachedInputTokens": 160,
+      "outputTokens": 135
+    },
+    "estimatedInr": 0.00912,
+    "ms": 550,
+    "caughtMisconception": true
+  },
+  "mermaidResults": [
+    {
+      "id": "sys-youtube-hld",
+      "valid": true,
+      "issues": [],
+      "ms": 267,
+      "usage": {
+        "inputTokens": 69,
+        "cachedInputTokens": 64,
+        "outputTokens": 65
+      },
+      "estimatedInr": 0.00432,
+      "mermaid": "graph LR\n    A[User] --> B[Upload API]\n    B --> C[Object Storage]\n    C --> D[Queue]\n    D --> E[Transcoding Workers]\n    E --> F[CDN Cache]\n    F --> G[Viewer]"
+    },
+    {
+      "id": "sys-url-lld",
+      "valid": true,
+      "issues": [],
+      "ms": 383,
+      "usage": {
+        "inputTokens": 73,
+        "cachedInputTokens": 64,
+        "outputTokens": 106
+      },
+      "estimatedInr": 0.00686,
+      "mermaid": "flowchart LR\n    A[Client Request] --> B[API Gateway]\n    B --> C{Cache Hit?}\n    C -->|Yes| D[Return Cached URL]\n    C -->|No| E[Hash Generator Service]\n    E --> F[Database]\n    F --> G[Store Mapping]\n    G --> H[Return Short URL]\n    D --> I[End]\n    H --> I[End]"
+    },
+    {
+      "id": "bio-photosynthesis",
+      "valid": true,
+      "issues": [],
+      "ms": 402,
+      "usage": {
+        "inputTokens": 68,
+        "cachedInputTokens": 64,
+        "outputTokens": 105
+      },
+      "estimatedInr": 0.0067,
+      "mermaid": "flowchart LR\n    A[Sunlight] --> B[Chloroplast]\n    C[Water] --> B\n    D[CO2] --> B\n    B --> E[Glucose]\n    B --> F[Oxygen]\n    B --> G[Balanced Chemical Equation]\n    G --> H[6CO2 + 6H2O + Light Energy → C6H12O6 + 6O2]"
+    },
+    {
+      "id": "net-https",
+      "valid": true,
+      "issues": [],
+      "ms": 381,
+      "usage": {
+        "inputTokens": 67,
+        "cachedInputTokens": 64,
+        "outputTokens": 106
+      },
+      "estimatedInr": 0.00674,
+      "mermaid": "sequenceDiagram\n    participant Browser\n    participant DNS\n    participant LB\n    participant WS\n    Browser->>DNS: Resolve domain name\n    DNS-->>Browser: Return IP address\n    Browser->>LB: TCP connection to IP\n    LB->>WS: Forward to web server\n    Browser->>LB: TLS handshake\n    LB->>WS: Encrypted request\n    WS-->>Browser: Response\n"
+    }
+  ]
+}

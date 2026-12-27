@@ -1,0 +1,542 @@
+{
+  "timestamp": "2026-12-27T15:08:53.264Z",
+  "total": 4,
+  "routePass": 3,
+  "verifierPass": 2,
+  "fullPass": 1,
+  "avgLatencyMs": 5548,
+  "totalEstimatedInr": 0.6158,
+  "records": [
+    {
+      "id": "tc-04-noncatalog-balance",
+      "category": "outer-domain",
+      "domain": "Chemistry · Non-Catalog Balancing (Methane)",
+      "prompt": "Balance the combustion of methane: CH4 + O2 -> CO2 + H2O and verify atom counts on both sides.",
+      "expectedKinds": [
+        "interactive-flow",
+        "concept-only"
+      ],
+      "actualKind": "interactive-flow",
+      "effectiveLanguage": "en",
+      "retried": true,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [
+        "Missing 2 O2 / 2 H2O coefficients"
+      ],
+      "allOk": false,
+      "ms": 6636,
+      "usage": {
+        "inputTokens": 2451,
+        "cachedInputTokens": 2368,
+        "outputTokens": 2956
+      },
+      "estimatedInr": 0.19086,
+      "lesson": {
+        "title": "Balancing Chemical Equations",
+        "subject": "Chemistry",
+        "summary": "Balancing chemical equations ensures mass conservation by equalizing atoms on both sides.",
+        "keyTakeaway": "Balancing a chemical equation requires equal numbers of each type of atom on both sides of the equation.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "start",
+              "kind": "note",
+              "label": "Start with the unbalanced equation.",
+              "detail": "Write down the reactants and products."
+            },
+            {
+              "id": "count",
+              "kind": "process",
+              "label": "Count atoms on each side.",
+              "detail": " tally the number of each atom in reactants and products."
+            },
+            {
+              "id": "balance",
+              "kind": "process",
+              "label": "Balance carbon and hydrogen first.",
+              "detail": "Place coefficients to match atoms."
+            },
+            {
+              "id": "oxygen",
+              "kind": "process",
+              "label": "Balance oxygen last.",
+              "detail": "Adjust the coefficient of O2 to match oxygen atoms."
+            },
+            {
+              "id": "verify",
+              "kind": "output",
+              "label": "Verify atom counts.",
+              "detail": "Confirm equal atoms on both sides."
+            },
+            {
+              "id": "end",
+              "kind": "note",
+              "label": "Equation is balanced.",
+              "detail": "Final balanced equation."
+            }
+          ],
+          "edges": [
+            {
+              "from": "start",
+              "to": "count",
+              "label": "Proceed",
+              "animated": true
+            },
+            {
+              "from": "count",
+              "to": "balance",
+              "label": "Counts done",
+              "animated": true
+            },
+            {
+              "from": "balance",
+              "to": "oxygen",
+              "label": "C and H balanced",
+              "animated": true
+            },
+            {
+              "from": "oxygen",
+              "to": "verify",
+              "label": "O balanced",
+              "animated": true
+            },
+            {
+              "from": "verify",
+              "to": "end",
+              "label": "Verified",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "start",
+              "caption": "Begin with the unbalanced reaction."
+            },
+            {
+              "activeNodeId": "count",
+              "caption": "Count atoms on both sides."
+            },
+            {
+              "activeNodeId": "balance",
+              "caption": "Balance carbon and hydrogen first."
+            },
+            {
+              "activeNodeId": "oxygen",
+              "caption": "Balance oxygen last."
+            },
+            {
+              "activeNodeId": "verify",
+              "caption": "Verify atom counts."
+            },
+            {
+              "activeNodeId": "end",
+              "caption": "Equation is balanced."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": "CH_4 + O_2 -> CO_2 + H_2O",
+        "mcq": {
+          "question": "What is the primary principle that must be satisfied when balancing a chemical equation?",
+          "correctConcept": "The total number of atoms of each element must be equal on both sides of the equation to satisfy the law of conservation of mass.",
+          "correctOptionId": "A",
+          "options": [
+            {
+              "id": "A",
+              "label": "The total number of atoms of each element must be equal on both sides.",
+              "feedback": "This reflects the law of conservation of mass."
+            },
+            {
+              "id": "B",
+              "label": "The coefficients must all be even numbers.",
+              "feedback": "Coefficients can be any integers; evenness is not required."
+            },
+            {
+              "id": "C",
+              "label": "The reactants must always have larger coefficients than the products.",
+              "feedback": "Coefficient sizes depend on the stoichiometry, not reactant dominance."
+            },
+            {
+              "id": "D",
+              "label": "The number of molecules must be the same on both sides.",
+              "feedback": "Molecule counts can differ; only atom counts must match."
+            }
+          ],
+          "hint": "Consider the law of conservation of mass."
+        },
+        "socraticQuestion": "What would happen to the atom counts if you changed the coefficient of CH4 without adjusting the other coefficients?"
+      }
+    },
+    {
+      "id": "tc-07-hinglish-sysdesign",
+      "category": "hinglish",
+      "domain": "System Design · Hinglish Redis/Kafka Failure",
+      "prompt": "Agar production mein Redis cache down ho jaaye aur Kafka consumer lag spike kar raha ho, toh checkout service kaise bachayein?",
+      "expectedKinds": [
+        "interactive-flow"
+      ],
+      "actualKind": "interactive-flow",
+      "effectiveLanguage": "hinglish",
+      "retried": false,
+      "routeOk": true,
+      "verifierValid": true,
+      "extraIssues": [],
+      "allOk": true,
+      "ms": 3782,
+      "usage": {
+        "inputTokens": 1415,
+        "cachedInputTokens": 1408,
+        "outputTokens": 1438
+      },
+      "estimatedInr": 0.09346,
+      "lesson": {
+        "title": "Production Incident: Redis Cache Down + Kafka Consumer Lag Spike",
+        "subject": "System Design / Incident Response",
+        "summary": "Yeh scenario mein hum dekhenge ki kaise checkout service ko bachaya jaaye jab Redis cache down ho aur Kafka consumer lag spike kar raha ho. Isme hum load balancer, API gateway, cache fallback, aur queue based architecture ka use karenge.",
+        "keyTakeaway": "Jab Redis cache down ho aur Kafka consumer lag spike kare, toh checkout service ko bachane ke liye API Gateway pe circuit breaker aur rate limiting lagao, Load Balancer se traffic distribute karo, aur Kafka messages ko dead-letter queue mein bhejo taaki consumer recover kar sake.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "n1",
+              "kind": "gateway",
+              "label": "API Gateway",
+              "detail": "API Gateway incoming requests ko receive karta hai aur pehle circuit breaker check karta hai. Agar Redis down hai toh fallback cache use karta hai."
+            },
+            {
+              "id": "n2",
+              "kind": "balancer",
+              "label": "Load Balancer",
+              "detail": "Load Balancer healthy checkout instances par traffic distribute karta hai aur overloaded nodes ko drop karta."
+            },
+            {
+              "id": "n3",
+              "kind": "server",
+              "label": "Checkout Service",
+              "detail": "Checkout Service inventory aur pricing data ko Redis se fetch karta hai, fallback mein local cache ya DB read karta hai."
+            },
+            {
+              "id": "n4",
+              "kind": "queue",
+              "label": "Kafka Queue",
+              "detail": "Kafka Queue order events ko hold karta hai jab consumer lag high ho, dead-letter queue se recover hota hai."
+            },
+            {
+              "id": "n5",
+              "kind": "worker",
+              "label": "Kafka Consumer / Worker",
+              "detail": "Kafka Consumer messages process karta hai, lag spike ke time backpressure apply karta hai aur retry logic use karta."
+            },
+            {
+              "id": "n6",
+              "kind": "cache",
+              "label": "Local Cache / Fallback",
+              "detail": "Local Cache ya read-through cache fallback ke taur par use hota hai jab Redis cluster unavailable ho."
+            },
+            {
+              "id": "n7",
+              "kind": "database",
+              "label": "Database",
+              "detail": "Database final source of truth hai, checkout service direct read karta hai agar cache miss ho."
+            },
+            {
+              "id": "n8",
+              "kind": "note",
+              "label": "Dead-Letter Queue (DLQ)",
+              "detail": "Dead-Letter Queue mein problematic messages store hote hain taaki consumer recover hone par replay kar sake."
+            }
+          ],
+          "edges": [
+            {
+              "from": "n1",
+              "to": "n2",
+              "label": "traffic routing",
+              "animated": true
+            },
+            {
+              "from": "n2",
+              "to": "n3",
+              "label": "instance selection",
+              "animated": true
+            },
+            {
+              "from": "n3",
+              "to": "n6",
+              "label": "cache fallback",
+              "animated": true
+            },
+            {
+              "from": "n3",
+              "to": "n7",
+              "label": "direct DB read",
+              "animated": true
+            },
+            {
+              "from": "n3",
+              "to": "n4",
+              "label": "enqueue order event",
+              "animated": true
+            },
+            {
+              "from": "n4",
+              "to": "n5",
+              "label": "consume messages",
+              "animated": true
+            },
+            {
+              "from": "n5",
+              "to": "n8",
+              "label": "move to DLQ on failure",
+              "animated": true
+            },
+            {
+              "from": "n8",
+              "to": "n5",
+              "label": "replay after recovery",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "n1",
+              "caption": "API Gateway pe circuit breaker aur rate limiting enable karo taaki Redis down hone par bhi traffic control mein rahe."
+            },
+            {
+              "activeNodeId": "n2",
+              "caption": "Load Balancer healthy checkout instances par traffic distribute kare aur overloaded nodes ko drop kare."
+            },
+            {
+              "activeNodeId": "n3",
+              "caption": "Checkout Service Redis se data fetch kare, agar down ho toh local cache ya direct DB read par fallback kare."
+            },
+            {
+              "activeNodeId": "n4",
+              "caption": "Order events ko Kafka Queue mein enqueue karo taaki consumer lag spike ke time bhi messages safe rahein."
+            },
+            {
+              "activeNodeId": "n6",
+              "caption": "Local Cache fallback activate karo taaki checkout response time degrade na ho."
+            },
+            {
+              "activeNodeId": "n7",
+              "caption": "Database direct read final source of truth ke taur par use ho agar cache miss ho."
+            },
+            {
+              "activeNodeId": "n5",
+              "caption": "Kafka Consumer backpressure apply kare aur retry logic use kare, fail messages ko DLQ mein bheje."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": null,
+        "mcq": {
+          "question": "Agar Redis cache down ho aur Kafka consumer lag spike kar raha ho, toh checkout service ko bachane ka sabse effective immediate step kya hai?",
+          "correctConcept": "API Gateway pe circuit breaker aur rate limiting lagana taaki traffic control mein rahe aur backend overload na ho.",
+          "correctOptionId": "A",
+          "options": [
+            {
+              "id": "A",
+              "label": "API Gateway pe circuit breaker aur rate limiting enable karna taaki traffic control mein rahe aur backend overload na ho.",
+              "feedback": "Yeh sahi hai kyunki circuit breaker aur rate limiting se incoming traffic manage hota hai aur backend services par sudden load nahi aata."
+            },
+            {
+              "id": "B",
+              "label": "Sabhi checkout instances ko immediately restart karna taaki consumer lag clear ho jaye.",
+              "feedback": "Restart karne se consumer lag temporarily clear ho sakta hai par root cause fix nahi hota aur data loss ka risk rehta hai."
+            },
+            {
+              "id": "C",
+              "label": "Redis cluster ko immediately scale up karna bina kisi fallback ke.",
+              "feedback": "Redis scale up karne se cache recover ho sakta hai par agar consumer lag already high hai toh backend par direct DB load badh jayega bina protection ke."
+            },
+            {
+              "id": "D",
+              "label": "Kafka topics ko delete karke naye topics create karna taaki lag reset ho jaye.",
+              "feedback": "Topics delete karne se messages permanently lost ho sakte hain aur order data integrity compromise ho sakti hai."
+            }
+          ],
+          "hint": "Circuit breaker aur rate limiting se API Gateway pe traffic shaping hota hai, jo Redis down aur consumer lag dono scenarios mein backend ko protect karta hai. DLQ aur fallback cache secondary measures hain jo recovery ke baad kaam aate hain. Isliye pehla steph"
+        },
+        "socraticQuestion": "Agar aapke paas Redis cache down hone ka alert hai aur Kafka consumer lag spike 10,000 messages ka hai, toh aap pehle kaunsa metric monitor karenge — consumer lag count, error rate, ya DB connection pool exhaustion? Kyun?"
+      }
+    },
+    {
+      "id": "tc-09-hi-right-triangle",
+      "domain": "Geometry · Right Triangle (Devanagari)",
+      "category": "in-domain",
+      "ok": false,
+      "error": "Response truncated at max_tokens",
+      "ms": 5848,
+      "estimatedInr": 0.19006
+    },
+    {
+      "id": "tc-14-linalg-determinant",
+      "category": "outer-domain",
+      "domain": "College Linear Algebra · 2x2 Determinant",
+      "prompt": "What is the geometric meaning of the determinant of the 2x2 matrix [[3, 1], [0, 2]], and when does a matrix stop being invertible?",
+      "expectedKinds": [
+        "interactive-flow",
+        "concept-only"
+      ],
+      "actualKind": "interactive-flow",
+      "effectiveLanguage": "en",
+      "retried": true,
+      "routeOk": true,
+      "verifierValid": false,
+      "extraIssues": [],
+      "allOk": false,
+      "ms": 5924,
+      "usage": {
+        "inputTokens": 2475,
+        "cachedInputTokens": 2336,
+        "outputTokens": 2116
+      },
+      "estimatedInr": 0.14142,
+      "lesson": {
+        "title": "Determinant and Invertibility of a 2×2 Matrix",
+        "subject": "Mathematics",
+        "summary": "Explore the geometric meaning of the determinant and the condition for invertibility of a 2×2 matrix.",
+        "keyTakeaway": "The determinant measures the signed area scaling factor of the unit square, and a matrix is invertible precisely when its determinant is non-zero.",
+        "visualKind": "interactive-flow",
+        "flow": {
+          "nodes": [
+            {
+              "id": "A",
+              "kind": "entity",
+              "label": "Unit square in R^2",
+              "detail": "Vertices at (0,0), (1,0), (0,1), (1,1)."
+            },
+            {
+              "id": "B",
+              "kind": "process",
+              "label": "Apply matrix [[3,1],[0,2]]",
+              "detail": "Transforms each vertex via linear mapping."
+            },
+            {
+              "id": "C",
+              "kind": "output",
+              "label": "Image parallelogram",
+              "detail": "Vertices become (0,0), (3,0), (1,2), (4,2)."
+            },
+            {
+              "id": "D",
+              "kind": "decision",
+              "label": "Compute determinant",
+              "detail": "det = 3*2 - 1*0 = 6."
+            },
+            {
+              "id": "E",
+              "kind": "note",
+              "label": "Geometric meaning",
+              "detail": "Signed area scales by factor 6."
+            },
+            {
+              "id": "F",
+              "kind": "decision",
+              "label": "Check invertibility",
+              "detail": "det != 0 so invertible."
+            },
+            {
+              "id": "G",
+              "kind": "note",
+              "label": "Singular case",
+              "detail": "If det = 0, area collapses and no inverse exists."
+            }
+          ],
+          "edges": [
+            {
+              "from": "A",
+              "to": "B",
+              "label": "maps to",
+              "animated": true
+            },
+            {
+              "from": "B",
+              "to": "C",
+              "label": "produces",
+              "animated": true
+            },
+            {
+              "from": "C",
+              "to": "D",
+              "label": "then",
+              "animated": false
+            },
+            {
+              "from": "D",
+              "to": "E",
+              "label": "gives",
+              "animated": true
+            },
+            {
+              "from": "E",
+              "to": "F",
+              "label": "leads to",
+              "animated": true
+            },
+            {
+              "from": "F",
+              "to": "G",
+              "label": "contrasts with",
+              "animated": true
+            }
+          ],
+          "steps": [
+            {
+              "activeNodeId": "A",
+              "caption": "Start with the unit square."
+            },
+            {
+              "activeNodeId": "B",
+              "caption": "Apply the matrix transformation."
+            },
+            {
+              "activeNodeId": "C, D",
+              "caption": "Observe the image parallelogram and compute its area via determinant."
+            },
+            {
+              "activeNodeId": "E",
+              "caption": "The determinant equals the signed area scaling factor."
+            },
+            {
+              "activeNodeId": "F",
+              "caption": "A non-zero determinant means the matrix is invertible."
+            },
+            {
+              "activeNodeId": "G",
+              "caption": "If the determinant were zero, the matrix would be singular."
+            }
+          ]
+        },
+        "skillParams": null,
+        "equationLatex": "det = 3(2) - 1(0) = 6",
+        "mcq": {
+          "question": "What does a zero determinant imply about the linear transformation represented by a 2×2 matrix?",
+          "correctConcept": "A zero determinant means the transformation collapses area to zero, so the matrix is singular and has no inverse.",
+          "correctOptionId": "A",
+          "options": [
+            {
+              "id": "A",
+              "label": "The transformation collapses all area to a line or point, making the matrix singular.",
+              "feedback": "That is correct: a zero determinant indicates the area scaling factor is zero, so the matrix is not invertible."
+            },
+            {
+              "id": "B",
+              "label": "The transformation preserves area but rotates the plane by 180 degrees.",
+              "feedback": "This describes a determinant of -1, not zero, so it does not capture the singularity condition."
+            },
+            {
+              "id": "C",
+              "label": "The matrix becomes diagonal with equal entries on the diagonal.",
+              "feedback": "Being diagonal with equal entries does not imply a zero determinant; invertibility depends on the product of diagonal entries being non-zero."
+            }
+          ],
+          "hint": "Think about what happens to the unit square's area when the determinant is zero."
+        },
+        "socraticQuestion": "If the second row of the matrix were changed to [0, 0], what would happen to the determinant and the invertibility of the matrix?"
+      }
+    }
+  ]
+}
