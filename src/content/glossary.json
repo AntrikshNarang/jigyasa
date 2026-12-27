@@ -1,0 +1,14 @@
+{
+  "courseId": "system-design-lb",
+  "revision": 1,
+  "dictRevision": "lb-dict-v1",
+  "terms": [
+    { "canonical": "Server A", "lessonIds": ["lb-health"], "variants": ["सर्वर ए", "server ए"], "spokenHi": "सर्वर ए", "pronunciationReviewed": false },
+    { "canonical": "Server B", "lessonIds": ["lb-health"], "variants": ["सर्वर बी", "server बी"], "spokenHi": "सर्वर बी", "pronunciationReviewed": false },
+    { "canonical": "load balancer", "lessonIds": ["lb-health"], "variants": ["लोड बैलेंसर", "loadbalancer"], "spokenHi": "लोड बैलेंसर", "pronunciationReviewed": false },
+    { "canonical": "health check", "lessonIds": ["lb-health"], "variants": ["हेल्थ चेक", "healthcheck"], "spokenHi": "हेल्थ चेक", "pronunciationReviewed": false },
+    { "canonical": "round robin", "lessonIds": ["lb-health"], "variants": ["राउंड रॉबिन", "round-robin"], "spokenHi": "राउंड रॉबिन", "pronunciationReviewed": false },
+    { "canonical": "VPS", "lessonIds": ["lb-health"], "variants": ["वीपीएस"], "spokenHi": "वी पी एस", "pronunciationReviewed": false },
+    { "canonical": "DNS", "lessonIds": ["lb-health"], "variants": ["डीएनएस"], "spokenHi": "डी एन एस", "pronunciationReviewed": false }
+  ]
+}
