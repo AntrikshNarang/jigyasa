@@ -1,0 +1,478 @@
+{
+  "schemaVersion": 1,
+  "id": "lb-health",
+  "revision": 1,
+  "courseId": "system-design-lb",
+  "activityId": "network-failover",
+  "title": {
+    "en": "Load balancing & failover",
+    "hi": "लोड बैलेंसिंग और फेलओवर"
+  },
+  "goal": {
+    "en": "Predict how a load balancer responds when a server fails, then add and connect a backup server.",
+    "hi": "अगर एक सर्वर बंद हो जाए, तो Load balancer क्या करेगा? पहले सोचें, फिर एक बैकअप सर्वर जोड़कर उसे Load balancer से कनेक्ट करें।"
+  },
+  "assumptions": {
+    "en": "The load balancer takes turns between available servers. It learns about failures only during a health check. Failed requests are not retried.",
+    "hi": "Load balancer बारी-बारी से उन सर्वरों को रिक्वेस्ट भेजता है जो उसकी लिस्ट में हैं। अगर कोई सर्वर बंद हो जाए, तो इसका पता अगले health check में चलता है। अगर कोई रिक्वेस्ट फेल हो जाए, तो Load balancer उसे दोबारा नहीं भेजता।"
+  },
+  "nodeLabels": {
+    "client": {
+      "en": "Client",
+      "hi": "क्लाइंट"
+    },
+    "lb": {
+      "en": "Load balancer",
+      "hi": "Load balancer"
+    },
+    "A": {
+      "en": "Server A",
+      "hi": "Server A"
+    },
+    "B": {
+      "en": "Server B",
+      "hi": "Server B"
+    }
+  },
+  "terms": [
+    "load balancer",
+    "Server A",
+    "Server B",
+    "health check",
+    "round robin"
+  ],
+  "steps": [
+    {
+      "id": "learn-failover",
+      "mode": "learn",
+      "title": {
+        "en": "Follow a request",
+        "hi": "रिक्वेस्ट का रास्ता देखें"
+      },
+      "instruction": {
+        "en": "Send a request from the client. Follow the highlighted path through the load balancer.",
+        "hi": "क्लाइंट से एक रिक्वेस्ट भेजें। डायग्राम में देखें कि रिक्वेस्ट Load balancer से किस सर्वर तक जाती है।"
+      },
+      "initialScene": {
+        "activityId": "network-failover",
+        "activityVersion": 1,
+        "mode": "learn",
+        "revision": 0,
+        "cursor": 0,
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "labelKey": "client",
+            "present": true,
+            "position": {
+              "x": 60,
+              "y": 150
+            }
+          },
+          {
+            "id": "lb",
+            "kind": "balancer",
+            "labelKey": "lb",
+            "present": true,
+            "position": {
+              "x": 260,
+              "y": 150
+            }
+          },
+          {
+            "id": "A",
+            "kind": "server",
+            "labelKey": "A",
+            "present": true,
+            "position": {
+              "x": 480,
+              "y": 70
+            }
+          },
+          {
+            "id": "B",
+            "kind": "server",
+            "labelKey": "B",
+            "present": true,
+            "position": {
+              "x": 480,
+              "y": 230
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "client>lb",
+            "from": "client",
+            "to": "lb",
+            "sourcePort": "out",
+            "targetPort": "in"
+          },
+          {
+            "id": "lb>A",
+            "from": "lb",
+            "to": "A",
+            "sourcePort": "out",
+            "targetPort": "in"
+          },
+          {
+            "id": "lb>B",
+            "from": "lb",
+            "to": "B",
+            "sourcePort": "out",
+            "targetPort": "in"
+          }
+        ],
+        "online": {
+          "A": true,
+          "B": true
+        },
+        "eligible": {
+          "A": true,
+          "B": true
+        },
+        "counts": {
+          "A": 0,
+          "B": 0
+        },
+        "lastRoutedTo": null,
+        "lastRequestFailed": false
+      },
+      "allowedIntents": [
+        "sendRequest",
+        "setAvailability",
+        "checkHealth",
+        "reset"
+      ],
+      "guidedPrompt": {
+        "en": "Send one more request. Does the load balancer choose the same server twice?",
+        "hi": "एक और रिक्वेस्ट भेजें। क्या Load balancer दोनों बार एक ही सर्वर चुनता है?"
+      },
+      "prediction": {
+        "id": "after-a-down",
+        "question": {
+          "en": "Where will the next request go after the health check?",
+          "hi": "health check के बाद अगली रिक्वेस्ट कहाँ जाएगी?"
+        },
+        "options": [
+          {
+            "id": "A",
+            "label": {
+              "en": "Server A",
+              "hi": "Server A"
+            }
+          },
+          {
+            "id": "B",
+            "label": {
+              "en": "Server B",
+              "hi": "Server B"
+            }
+          },
+          {
+            "id": "none",
+            "label": {
+              "en": "Neither",
+              "hi": "दोनों में से किसी को नहीं"
+            }
+          }
+        ],
+        "correct": "B",
+        "explanation": {
+          "en": "The health check removes Server A from rotation. Server B stays online and receives the next request.",
+          "hi": "health check में पता चला कि Server A ऑफ़लाइन है। इसलिए Load balancer ने अगली रिक्वेस्ट Server B को भेजी।"
+        }
+      },
+      "hints": [
+        {
+          "id": "learn-hint-1",
+          "level": "first_error",
+          "text": {
+            "en": "A server may still be in rotation before a check. Which servers will pass the check?",
+            "hi": "अगले health check तक बंद सर्वर भी लिस्ट में रह सकता है। सोचें, कौन सा सर्वर अभी भी ऑनलाइन है?"
+          }
+        },
+        {
+          "id": "learn-hint-2",
+          "level": "second_error",
+          "text": {
+            "en": "Watch the replay to see which server receives the request after the health check and why.",
+            "hi": "रीप्ले देखें। health check के बाद रिक्वेस्ट किस सर्वर तक पहुँची और क्यों?"
+          }
+        }
+      ]
+    },
+    {
+      "id": "draw-backup",
+      "mode": "draw",
+      "title": {
+        "en": "Add a backup server",
+        "hi": "बैकअप सर्वर जोड़ें"
+      },
+      "instruction": {
+        "en": "Drag Server B onto the diagram or use Add Server B. Connect the backup so either server can handle traffic alone.",
+        "hi": "Server B को खींचकर डायग्राम में रखें या “Server B जोड़ें” दबाएँ। उसे ऐसे कनेक्ट करें कि एक सर्वर बंद हो जाए तो दूसरा रिक्वेस्ट ले सके।"
+      },
+      "initialScene": {
+        "activityId": "network-failover",
+        "activityVersion": 1,
+        "mode": "draw",
+        "revision": 0,
+        "cursor": 0,
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "labelKey": "client",
+            "present": true,
+            "position": {
+              "x": 60,
+              "y": 150
+            }
+          },
+          {
+            "id": "lb",
+            "kind": "balancer",
+            "labelKey": "lb",
+            "present": true,
+            "position": {
+              "x": 260,
+              "y": 150
+            }
+          },
+          {
+            "id": "A",
+            "kind": "server",
+            "labelKey": "A",
+            "present": true,
+            "position": {
+              "x": 480,
+              "y": 70
+            }
+          },
+          {
+            "id": "B",
+            "kind": "server",
+            "labelKey": "B",
+            "present": false,
+            "position": {
+              "x": 480,
+              "y": 230
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "client>lb",
+            "from": "client",
+            "to": "lb",
+            "sourcePort": "out",
+            "targetPort": "in"
+          },
+          {
+            "id": "lb>A",
+            "from": "lb",
+            "to": "A",
+            "sourcePort": "out",
+            "targetPort": "in"
+          }
+        ],
+        "online": {
+          "A": true,
+          "B": true
+        },
+        "eligible": {
+          "A": true,
+          "B": false
+        },
+        "counts": {
+          "A": 0,
+          "B": 0
+        },
+        "lastRoutedTo": null,
+        "lastRequestFailed": false
+      },
+      "allowedIntents": [
+        "addNode",
+        "connectEdge",
+        "removeEdge",
+        "reverseEdge",
+        "sendRequest",
+        "checkHealth",
+        "reset",
+        "setAvailability"
+      ],
+      "hints": [
+        {
+          "id": "draw-hint-missing",
+          "level": "draw_missing_server",
+          "text": {
+            "en": "Drag Server B from the palette (or use Add Server B) so the load balancer has two backends.",
+            "hi": "Server B को खींचकर डायग्राम में रखें या “Server B जोड़ें” दबाएँ। अब उसे Load balancer से कनेक्ट करें।"
+          }
+        },
+        {
+          "id": "draw-hint-direction",
+          "level": "draw_direction",
+          "text": {
+            "en": "Traffic flows outward from the load balancer to the server (Load balancer → Server B).",
+            "hi": "तीर Load balancer से Server B की तरफ़ होना चाहिए। रिक्वेस्ट भी इसी रास्ते जाती है।"
+          }
+        }
+      ]
+    },
+    {
+      "id": "test-transfer",
+      "mode": "test",
+      "title": {
+        "en": "Restore service",
+        "hi": "सर्विस फिर से चालू करें"
+      },
+      "instruction": {
+        "en": "Server B is offline. Repair the missing connection, then run a health check.",
+        "hi": "Server B ऑफ़लाइन है। पहले कनेक्शन ठीक करें, फिर health check चलाएँ।"
+      },
+      "initialScene": {
+        "activityId": "network-failover",
+        "activityVersion": 1,
+        "mode": "test",
+        "revision": 0,
+        "cursor": 0,
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "labelKey": "client",
+            "present": true,
+            "position": {
+              "x": 60,
+              "y": 150
+            }
+          },
+          {
+            "id": "lb",
+            "kind": "balancer",
+            "labelKey": "lb",
+            "present": true,
+            "position": {
+              "x": 260,
+              "y": 150
+            }
+          },
+          {
+            "id": "A",
+            "kind": "server",
+            "labelKey": "A",
+            "present": true,
+            "position": {
+              "x": 480,
+              "y": 70
+            }
+          },
+          {
+            "id": "B",
+            "kind": "server",
+            "labelKey": "B",
+            "present": true,
+            "position": {
+              "x": 480,
+              "y": 230
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "client>lb",
+            "from": "client",
+            "to": "lb",
+            "sourcePort": "out",
+            "targetPort": "in"
+          },
+          {
+            "id": "lb>B",
+            "from": "lb",
+            "to": "B",
+            "sourcePort": "out",
+            "targetPort": "in"
+          }
+        ],
+        "online": {
+          "A": true,
+          "B": false
+        },
+        "eligible": {
+          "A": false,
+          "B": true
+        },
+        "counts": {
+          "A": 0,
+          "B": 0
+        },
+        "lastRoutedTo": null,
+        "lastRequestFailed": false
+      },
+      "allowedIntents": [
+        "connectEdge",
+        "removeEdge",
+        "reverseEdge",
+        "checkHealth",
+        "sendRequest",
+        "reset"
+      ],
+      "prediction": {
+        "id": "after-b-down-repair",
+        "question": {
+          "en": "Which server gets the next request?",
+          "hi": "अगली रिक्वेस्ट किस सर्वर को मिलेगी?"
+        },
+        "options": [
+          {
+            "id": "A",
+            "label": {
+              "en": "Server A",
+              "hi": "Server A"
+            }
+          },
+          {
+            "id": "B",
+            "label": {
+              "en": "Server B",
+              "hi": "Server B"
+            }
+          },
+          {
+            "id": "none",
+            "label": {
+              "en": "Neither",
+              "hi": "दोनों में से किसी को नहीं"
+            }
+          }
+        ],
+        "correct": "A",
+        "explanation": {
+          "en": "Server B failed its health check. The repaired connection lets Server A receive the request.",
+          "hi": "health check में पता चला कि Server B ऑफ़लाइन है। आपने कनेक्शन ठीक किया, इसलिए रिक्वेस्ट Server A तक पहुँच गई।"
+        }
+      },
+      "hints": [
+        {
+          "id": "test-hint-1",
+          "level": "first_error",
+          "text": {
+            "en": "A working route needs both a link and a server that passed the health check.",
+            "hi": "किस सर्वर का कनेक्शन ठीक है? क्या उसने health check भी पास किया? रिक्वेस्ट लेने के लिए दोनों ज़रूरी हैं।"
+          }
+        },
+        {
+          "id": "test-hint-2",
+          "level": "second_error",
+          "text": {
+            "en": "Watch the replay to see which server receives the request after the health check and why.",
+            "hi": "रीप्ले देखें। health check के बाद रिक्वेस्ट किस सर्वर तक पहुँची और क्यों?"
+          }
+        }
+      ]
+    }
+  ]
+}
