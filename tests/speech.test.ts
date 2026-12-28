@@ -242,6 +242,9 @@ describe('synthesis and replay', () => {
     expect(good.fetchImpl).toHaveBeenCalledTimes(1)
 
     const bad = provider(() => new Response('', { status: 429 }))
+    // Learner-made courses have no glossary, but an unknown lesson is still refused.
+    expect(await synthesize(script({ lessonId: 'custom-course', text: 'Interest joins your balance.' }))).toMatchObject({ ok: true, dictRevision: 'none' })
+    expect(await synthesize(script({ lessonId: 'unknown' }))).toMatchObject({ ok: false, code: 'UNAVAILABLE' })
     const failing = createSynthesizer({ transport: bad.transport, policy: signedIn() })
     const failures = await Promise.all(['a', 'b'].map(idempotencyKey => failing(script({ idempotencyKey }))))
     expect(failures).toEqual(Array(2).fill({ ok: false, code: 'UNAVAILABLE', fallback: 'device_voice' }))
