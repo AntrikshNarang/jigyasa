@@ -40,10 +40,15 @@ Use a supported even-numbered Node release from 22.18 onward. Start in the folde
 2. Run `npm run dev` and open [localhost:3000](http://localhost:3000).
 3. Send two requests, take A offline, select a destination and check the prediction. Try again to reset.
 
+The planner offers bilingual offline samples for motion, chemical equations, fractions, cell biology, HTTP caching and public speaking. The separate personal finance example lives in `src/content/sample-plan.json`. It is free and needs no sign-in. Check the handwritten visual lessons at `/courses/plan/lessons`, then set `reviewed` to `true` in `src/content/visual-lessons.json` to approve one. Production ignores unapproved lessons.
+
+For real AI plans, set `SARVAM_KEY` in `.env` and run `PLANNER_DEV_LIVE=1 npm run dev`. It spends real credits, up to 40 calls or ₹5 per server run, and has no effect in a production build. The Listen button uses the same limit for Sarvam’s voice. Set `PLANNER_DEV_LIVE=0` to see what a guest sees.
+
 | Check | Command |
 | --- | --- |
 | Offline provider fixtures, no install or key required | `npm run test:smoke` |
 | TypeScript, lesson tests and production build | `npm run typecheck`, `npm test`, `npm run build` |
+| Real planner routes with offline samples (stop other Next dev servers for this checkout first) | `npm run test:e2e -- --config playwright.planner.config.ts` |
 | Browser checks at 360 and 1440 pixels | `npx playwright install chromium` once, then `npm run test:e2e` |
 | Opt-in live diagnostic, spends credits | See [verification notes](docs/VERIFICATION.md) before running |
 
