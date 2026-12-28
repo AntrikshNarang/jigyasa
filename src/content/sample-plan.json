@@ -1,0 +1,384 @@
+{
+  "en": {
+    "goal": "Personal finance for beginners",
+    "sections": [
+      {
+        "objective": {
+          "id": "section-1",
+          "title": "How compound interest works",
+          "estimatedMinutes": 3,
+          "exerciseType": "prediction_mcq",
+          "skippable": true,
+          "skipped": false,
+          "expanded": false
+        },
+        "content": {
+          "objectiveId": "section-1",
+          "locale": "en",
+          "title": "How compound interest works",
+          "instruction": "Interest is the money your savings earn. With simple interest, you earn only on the amount you started with. With compound interest, each year’s interest joins your balance and starts earning too. The chart shows ₹10,000 at 10% a year. Move the years slider and watch the two lines pull apart.",
+          "activityId": "concept-check",
+          "visual": {
+            "skillId": "growth",
+            "input": {
+              "principalInr": 10000,
+              "annualRatePercent": 10,
+              "years": 3
+            }
+          },
+          "formatLabel": "Lesson, interactive and one question",
+          "predictionQuestion": "You leave ₹10,000 in for three years at 10%. When does it earn the most interest?",
+          "options": [
+            {
+              "id": "option-1",
+              "label": "In the first year"
+            },
+            {
+              "id": "option-2",
+              "label": "In the last year"
+            },
+            {
+              "id": "option-3",
+              "label": "It earns the same every year"
+            }
+          ],
+          "correctOptionId": "option-2",
+          "hints": [
+            "Each year, the 10% is worked out on the new balance."
+          ],
+          "explanation": "The first year earns 10% of ₹10,000, which is ₹1,000. By the third year the balance is ₹12,100, so it earns ₹1,210."
+        }
+      },
+      {
+        "objective": {
+          "id": "section-2",
+          "title": "Why starting early matters",
+          "estimatedMinutes": 3,
+          "exerciseType": "prediction_mcq",
+          "skippable": false,
+          "skipped": false,
+          "expanded": false
+        },
+        "content": {
+          "objectiveId": "section-2",
+          "locale": "en",
+          "title": "Why starting early matters",
+          "instruction": "Compounding needs time. Early on, the interest is small. Later, it’s worked out on a much bigger balance, so the same rate adds more money each year. The chart starts with ₹10,000 at 8% for 5 years, which earns about ₹4,693.",
+          "activityId": "concept-check",
+          "visual": {
+            "skillId": "growth",
+            "input": {
+              "principalInr": 10000,
+              "annualRatePercent": 8,
+              "years": 5
+            }
+          },
+          "formatLabel": "Lesson, interactive and one question",
+          "predictionQuestion": "If you keep the money in for 10 years instead of 5, what happens to the interest?",
+          "options": [
+            {
+              "id": "option-1",
+              "label": "It doesn’t quite double"
+            },
+            {
+              "id": "option-2",
+              "label": "It exactly doubles"
+            },
+            {
+              "id": "option-3",
+              "label": "It more than doubles"
+            }
+          ],
+          "correctOptionId": "option-3",
+          "hints": [
+            "Make a guess, then move the years slider to 10."
+          ],
+          "explanation": "Ten years earns about ₹11,589, which is well over twice ₹4,693. The later years earn interest on a bigger balance."
+        }
+      },
+      {
+        "objective": {
+          "id": "section-3",
+          "title": "How income tax slabs work",
+          "estimatedMinutes": 3,
+          "exerciseType": "prediction_mcq",
+          "skippable": false,
+          "skipped": false,
+          "expanded": false
+        },
+        "content": {
+          "objectiveId": "section-3",
+          "locale": "en",
+          "title": "How income tax slabs work",
+          "instruction": "India’s income tax is worked out in slices called slabs. Each slab has its own rate, which applies only to the income inside that slab. The chart shows the new-regime slabs for AY 2026–27, before rebates and other charges. One slab runs from ₹16 lakh to ₹20 lakh, and its rate is 20%.",
+          "activityId": "concept-check",
+          "visual": {
+            "skillId": "slab",
+            "input": {
+              "taxableIncomeInr": 1700000
+            }
+          },
+          "formatLabel": "Lesson, interactive and one question",
+          "predictionQuestion": "Your taxable income is ₹17 lakh. How much of it is taxed at 20%?",
+          "options": [
+            {
+              "id": "option-1",
+              "label": "₹1 lakh"
+            },
+            {
+              "id": "option-2",
+              "label": "₹4 lakh"
+            },
+            {
+              "id": "option-3",
+              "label": "All ₹17 lakh"
+            }
+          ],
+          "correctOptionId": "option-1",
+          "hints": [
+            "How much of your income sits above ₹16 lakh?"
+          ],
+          "explanation": "Only the part above ₹16 lakh falls in the 20% slab, and that’s ₹1 lakh. The rest is taxed at lower rates or not at all."
+        }
+      },
+      {
+        "objective": {
+          "id": "section-4",
+          "title": "Comparing two savings plans",
+          "estimatedMinutes": 3,
+          "exerciseType": "prediction_mcq",
+          "skippable": false,
+          "skipped": false,
+          "expanded": false
+        },
+        "content": {
+          "objectiveId": "section-4",
+          "locale": "en",
+          "title": "Comparing two savings plans",
+          "instruction": "A higher rate doesn’t always leave you with more, because time matters too. To compare two plans, look at the ending balance of each one. Use the sliders to set the rate and years for the first plan, note the result, then do the same for the second.",
+          "activityId": "concept-check",
+          "visual": {
+            "skillId": "growth",
+            "input": {
+              "principalInr": 10000,
+              "annualRatePercent": 12,
+              "years": 3
+            }
+          },
+          "formatLabel": "Lesson, interactive and one question",
+          "predictionQuestion": "Plan A puts ₹10,000 at 12% for 3 years. Plan B puts ₹10,000 at 7% for 8 years. Which ends with more money?",
+          "options": [
+            {
+              "id": "option-1",
+              "label": "Plan A"
+            },
+            {
+              "id": "option-2",
+              "label": "Plan B"
+            },
+            {
+              "id": "option-3",
+              "label": "They end up equal"
+            }
+          ],
+          "correctOptionId": "option-2",
+          "hints": [
+            "The chart is already set to Plan A. Note its ending balance, then set up Plan B."
+          ],
+          "explanation": "Plan B ends with about ₹17,182 and Plan A with about ₹14,049. Plan B also ties up your money for five more years, so the better choice depends on when you need it."
+        }
+      }
+    ]
+  },
+  "hi": {
+    "goal": "पर्सनल फ़ाइनेंस: शुरुआती कोर्स",
+    "sections": [
+      {
+        "objective": {
+          "id": "section-1",
+          "title": "चक्रवृद्धि ब्याज कैसे काम करता है",
+          "estimatedMinutes": 3,
+          "exerciseType": "prediction_mcq",
+          "skippable": true,
+          "skipped": false,
+          "expanded": false
+        },
+        "content": {
+          "objectiveId": "section-1",
+          "locale": "hi",
+          "title": "चक्रवृद्धि ब्याज कैसे काम करता है",
+          "instruction": "ब्याज वह पैसा है जो आपकी बचत कमाती है। साधारण ब्याज केवल शुरुआती रकम पर मिलता है। चक्रवृद्धि ब्याज में हर साल का ब्याज आपकी रकम में जुड़ जाता है और फिर उस पर भी ब्याज मिलता है। चार्ट में ₹10,000 पर सालाना 10% ब्याज दिखाया गया है। साल वाला स्लाइडर चलाइए और देखिए कि दोनों रेखाएँ कैसे दूर होती जाती हैं।",
+          "activityId": "concept-check",
+          "visual": {
+            "skillId": "growth",
+            "input": {
+              "principalInr": 10000,
+              "annualRatePercent": 10,
+              "years": 3
+            }
+          },
+          "formatLabel": "पाठ, इंटरैक्टिव और एक सवाल",
+          "predictionQuestion": "आप ₹10,000 को 10% पर तीन साल के लिए छोड़ देते हैं। सबसे ज़्यादा ब्याज कब मिलता है?",
+          "options": [
+            {
+              "id": "option-1",
+              "label": "पहले साल में"
+            },
+            {
+              "id": "option-2",
+              "label": "आख़िरी साल में"
+            },
+            {
+              "id": "option-3",
+              "label": "हर साल बराबर मिलता है"
+            }
+          ],
+          "correctOptionId": "option-2",
+          "hints": [
+            "हर साल 10% का हिसाब नई रकम पर होता है।"
+          ],
+          "explanation": "पहले साल ₹10,000 का 10%, यानी ₹1,000 मिलते हैं। तीसरे साल तक रकम ₹12,100 हो जाती है, इसलिए ₹1,210 मिलते हैं।"
+        }
+      },
+      {
+        "objective": {
+          "id": "section-2",
+          "title": "जल्दी शुरू करना क्यों ज़रूरी है",
+          "estimatedMinutes": 3,
+          "exerciseType": "prediction_mcq",
+          "skippable": false,
+          "skipped": false,
+          "expanded": false
+        },
+        "content": {
+          "objectiveId": "section-2",
+          "locale": "hi",
+          "title": "जल्दी शुरू करना क्यों ज़रूरी है",
+          "instruction": "चक्रवृद्धि को समय चाहिए। शुरू में ब्याज कम होता है। बाद में उसका हिसाब कहीं बड़ी रकम पर होता है, इसलिए उसी दर पर हर साल ज़्यादा पैसा जुड़ता है। चार्ट ₹10,000 पर 8% की दर से 5 साल दिखाता है, जिसमें लगभग ₹4,693 ब्याज मिलता है।",
+          "activityId": "concept-check",
+          "visual": {
+            "skillId": "growth",
+            "input": {
+              "principalInr": 10000,
+              "annualRatePercent": 8,
+              "years": 5
+            }
+          },
+          "formatLabel": "पाठ, इंटरैक्टिव और एक सवाल",
+          "predictionQuestion": "अगर आप पैसा 5 की जगह 10 साल रखें, तो ब्याज का क्या होगा?",
+          "options": [
+            {
+              "id": "option-1",
+              "label": "दोगुने से कुछ कम होगा"
+            },
+            {
+              "id": "option-2",
+              "label": "ठीक दोगुना होगा"
+            },
+            {
+              "id": "option-3",
+              "label": "दोगुने से ज़्यादा होगा"
+            }
+          ],
+          "correctOptionId": "option-3",
+          "hints": [
+            "पहले अंदाज़ा लगाइए, फिर साल वाला स्लाइडर 10 पर ले जाइए।"
+          ],
+          "explanation": "दस साल में लगभग ₹11,589 ब्याज मिलता है, जो ₹4,693 के दोगुने से काफ़ी ज़्यादा है। बाद के सालों में ब्याज बड़ी रकम पर मिलता है।"
+        }
+      },
+      {
+        "objective": {
+          "id": "section-3",
+          "title": "इनकम टैक्स स्लैब कैसे काम करते हैं",
+          "estimatedMinutes": 3,
+          "exerciseType": "prediction_mcq",
+          "skippable": false,
+          "skipped": false,
+          "expanded": false
+        },
+        "content": {
+          "objectiveId": "section-3",
+          "locale": "hi",
+          "title": "इनकम टैक्स स्लैब कैसे काम करते हैं",
+          "instruction": "भारत में इनकम टैक्स का हिसाब आय के टुकड़ों पर होता है, जिन्हें स्लैब कहते हैं। हर स्लैब की अपनी दर होती है, जो केवल उसी स्लैब में आने वाली आय पर लगती है। चार्ट में AY 2026–27 की नई व्यवस्था के स्लैब हैं, जिनमें छूट और दूसरे शुल्क शामिल नहीं हैं। एक स्लैब ₹16 लाख से ₹20 लाख तक है और उसकी दर 20% है।",
+          "activityId": "concept-check",
+          "visual": {
+            "skillId": "slab",
+            "input": {
+              "taxableIncomeInr": 1700000
+            }
+          },
+          "formatLabel": "पाठ, इंटरैक्टिव और एक सवाल",
+          "predictionQuestion": "आपकी कर-योग्य आय ₹17 लाख है। इसमें से कितनी आय पर 20% टैक्स लगेगा?",
+          "options": [
+            {
+              "id": "option-1",
+              "label": "₹1 लाख"
+            },
+            {
+              "id": "option-2",
+              "label": "₹4 लाख"
+            },
+            {
+              "id": "option-3",
+              "label": "पूरे ₹17 लाख"
+            }
+          ],
+          "correctOptionId": "option-1",
+          "hints": [
+            "आपकी आय का कितना हिस्सा ₹16 लाख से ऊपर है?"
+          ],
+          "explanation": "केवल ₹16 लाख से ऊपर का हिस्सा 20% वाले स्लैब में आता है, यानी ₹1 लाख। बाकी आय पर कम दर से टैक्स लगता है या बिल्कुल नहीं लगता।"
+        }
+      },
+      {
+        "objective": {
+          "id": "section-4",
+          "title": "बचत के दो प्लान की तुलना करना",
+          "estimatedMinutes": 3,
+          "exerciseType": "prediction_mcq",
+          "skippable": false,
+          "skipped": false,
+          "expanded": false
+        },
+        "content": {
+          "objectiveId": "section-4",
+          "locale": "hi",
+          "title": "बचत के दो प्लान की तुलना करना",
+          "instruction": "ऊँची दर से हमेशा ज़्यादा पैसा नहीं मिलता, क्योंकि समय भी मायने रखता है। दो प्लान की तुलना करने के लिए दोनों की अंतिम राशि देखिए। स्लाइडर से पहले प्लान की दर और साल चुनिए, नतीजा लिख लीजिए और फिर दूसरे प्लान के लिए भी यही कीजिए।",
+          "activityId": "concept-check",
+          "visual": {
+            "skillId": "growth",
+            "input": {
+              "principalInr": 10000,
+              "annualRatePercent": 12,
+              "years": 3
+            }
+          },
+          "formatLabel": "पाठ, इंटरैक्टिव और एक सवाल",
+          "predictionQuestion": "प्लान A में ₹10,000 पर 3 साल तक 12% ब्याज है। प्लान B में ₹10,000 पर 8 साल तक 7% ब्याज है। आख़िर में किसमें ज़्यादा पैसा होगा?",
+          "options": [
+            {
+              "id": "option-1",
+              "label": "प्लान A"
+            },
+            {
+              "id": "option-2",
+              "label": "प्लान B"
+            },
+            {
+              "id": "option-3",
+              "label": "दोनों में बराबर"
+            }
+          ],
+          "correctOptionId": "option-2",
+          "hints": [
+            "चार्ट पहले से प्लान A पर है। उसकी अंतिम राशि लिख लीजिए, फिर प्लान B चुनिए।"
+          ],
+          "explanation": "प्लान B में लगभग ₹17,182 और प्लान A में लगभग ₹14,049 होते हैं। प्लान B में पैसा पाँच साल ज़्यादा बँधा रहता है, इसलिए सही चुनाव इस पर निर्भर है कि आपको पैसा कब चाहिए।"
+        }
+      }
+    ]
+  }
+}
