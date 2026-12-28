@@ -194,7 +194,14 @@ export const SECTION_FAILURE: Record<FailureCode, Failure> = {
   PAID_DISABLED: paused,
   QUOTA_EXCEEDED: quota,
   INVALID_PLAN: sectionFailed,
-  ANSWER_LEAK_DETECTED: sectionFailed,
+  SECTION_REJECTED: {
+    en: 'We couldn’t verify this lesson and its answer. Your plan is safe. Try again or open another section.',
+    hi: 'हम इस लेसन और उसके जवाब की पुष्टि नहीं कर पाए। आपका प्लान सुरक्षित है। फिर कोशिश करें या दूसरा भाग खोलें।',
+  },
+  ANSWER_LEAK_DETECTED: {
+    en: 'This question gave away the answer. Your plan is safe. Try a new question or open another section.',
+    hi: 'इस सवाल में जवाब पहले से दिख रहा था। आपका प्लान सुरक्षित है। नया सवाल आज़माएँ या दूसरा भाग खोलें।',
+  },
   TRANSLATION_INTEGRITY_FAILED: sectionFailed,
   UNAVAILABLE: sectionFailed,
 }
@@ -210,6 +217,7 @@ export const PLAN_FAILURE: Record<FailureCode, Failure> = {
     en: 'We couldn’t turn that into a plan. Try describing one topic or skill in a little more detail.',
     hi: 'इससे प्लान नहीं बन पाया। किसी एक विषय या कौशल के बारे में थोड़ा और लिखकर देखें।',
   },
+  SECTION_REJECTED: planFailed,
   ANSWER_LEAK_DETECTED: planFailed,
   TRANSLATION_INTEGRITY_FAILED: planFailed,
   UNAVAILABLE: planFailed,

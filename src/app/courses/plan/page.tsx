@@ -21,7 +21,6 @@ export default async function Page() {
       {NOTICE[mode]} <Link href="/courses/plan/lessons" className="font-semibold underline">Review lessons</Link>
     </p>}
     <PlannerPage courses={courses} session={session} offline={mode === 'course-json'}
-      aiVoice={session.status === 'authenticated' && mode !== 'course-json'}
-      draftLessons={process.env.NODE_ENV === 'development'} />
+      aiVoice={session.status === 'authenticated' && mode !== 'course-json'} />
   </>
 }

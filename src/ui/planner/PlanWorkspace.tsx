@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, CircleAlert } from 'lucide-react'
 import type { Course, PlannedObjective } from '../../learning/contracts/course'
 import { activeObjectives, totalMinutes } from '../../learning/planner'
-import { findVisualLesson, lessonSection, visualLessons } from '../../learning/visualLessons'
+import { visualLessons } from '../../learning/visualLessons'
 import { cn } from '../cn'
 import { applyExpansion, requestSection, type FailureCode } from './api'
 import { COPY, SECTION_FAILURE } from './copy'
@@ -22,11 +22,10 @@ const isDone = (plan: Plan, id: string) => {
   return last != null && last === plan.sections[id]?.correctOptionId
 }
 
-export function PlanWorkspace({ plan, reviewedCourses, aiVoice, draftLessons, update, onChangeGoal }: {
+export function PlanWorkspace({ plan, reviewedCourses, aiVoice, update, onChangeGoal }: {
   plan: Plan
   reviewedCourses: readonly Course[]
   aiVoice: boolean
-  draftLessons: boolean
   update: (change: (plan: Plan) => Plan) => void
   onChangeGoal: () => void
 }) {
@@ -60,12 +59,6 @@ export function PlanWorkspace({ plan, reviewedCourses, aiVoice, draftLessons, up
   async function open(item: PlannedObjective) {
     show(item.id)
     if (item.skipped || plan.sections[item.id] || busy.current.has(item.id)) return
-    // A handwritten lesson is free and already checked, so it comes before AI.
-    const lesson = plan.source === 'generated' ? findVisualLesson(item.title, Object.values(plan.sections), draftLessons) : null
-    if (lesson) {
-      const section = lessonSection(lesson, item.id, plan.locale, item.title)
-      return update(now => ({ ...now, sections: { ...now.sections, [item.id]: section } }))
-    }
     const requestId = newId()
     busy.current.set(item.id, requestId)
     setLoading(now => ({ ...now, [item.id]: { status: 'loading' } }))

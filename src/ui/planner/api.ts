@@ -6,18 +6,18 @@ import type { PlannedObjective } from '../../learning/contracts/course'
 import type { Plan } from './storage'
 import { API_ROUTES } from '../../learning/contracts/registry'
 
-export type FailureCode = Extract<PlanCourseResponse | ExpandSectionResponse, { ok: false }>['code']
+export type FailureCode = 'SECTION_REJECTED' | Extract<PlanCourseResponse | ExpandSectionResponse, { ok: false }>['code']
 
-async function post(url: string, body: object): Promise<unknown> {
+async function post(url: string, body: object) {
   try {
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-      // Expansion makes two sequential calls. Allow time for both and HTTP overhead.
-      signal: AbortSignal.timeout(url === API_ROUTES.courseExpand ? 100_000 : 55_000),
+      // Expansion makes two sequential calls, or four after a quick rejection. Allow time for them and HTTP overhead.
+      signal: AbortSignal.timeout(url === API_ROUTES.courseExpand ? 110_000 : 55_000),
     })
-    return await response.json()
+    return { status: response.status, body: await response.json() as unknown }
   } catch {
     return null
   }
@@ -26,12 +26,16 @@ async function post(url: string, body: object): Promise<unknown> {
 const unavailable = { ok: false, code: 'UNAVAILABLE' } as const
 
 export async function requestPlan(request: PlanCourseRequest) {
-  return PlanCourseResponseSchema.safeParse(await post(API_ROUTES.coursePlan, request)).data ?? unavailable
+  return PlanCourseResponseSchema.safeParse((await post(API_ROUTES.coursePlan, request))?.body).data ?? unavailable
 }
 
 /** Rejects a reply for a different section or language instead of showing it in the wrong place. */
 export async function requestSection(request: ExpandSectionRequest) {
-  const response = ExpandSectionResponseSchema.safeParse(await post(API_ROUTES.courseExpand, request)).data ?? unavailable
+  const reply = await post(API_ROUTES.courseExpand, request)
+  const response = ExpandSectionResponseSchema.safeParse(reply?.body).data
+  if (!response) return unavailable
+  if (!response.ok && response.code === 'UNAVAILABLE' && reply?.status === 422)
+    return { ok: false, code: 'SECTION_REJECTED' } as const
   if (response.ok && (response.section.objectiveId !== request.objectiveId || response.section.locale !== request.locale)) return unavailable
   return response
 }

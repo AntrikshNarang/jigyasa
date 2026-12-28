@@ -308,7 +308,7 @@ for (const width of [360, 1440]) test(`every handwritten lesson works in both la
   }
 })
 
-test('a matching section in an AI plan uses the handwritten lesson without a request', async ({ page }) => {
+test('a visual topic still uses the personalised expansion request', async ({ page }) => {
   const calls = await signIn(page)
   await page.route('**/api/courses/plan', route => route.fulfill({ json: {
     ...plan, outline: objectives.map((item, index) => index === 0 ? { ...item, title: 'Learning compound interest' } : item) } }))
@@ -316,11 +316,8 @@ test('a matching section in an AI plan uses the handwritten lesson without a req
   await page.getByLabel('What you want to learn').fill('Personal finance')
   await page.getByRole('button', { name: 'Create my plan' }).click()
   await page.getByRole('button', { name: 'Start learning' }).click()
-  await expect(page.getByTestId('growth-ending')).toHaveText('₹13,310')
-  expect(calls).toHaveLength(0)
-  await page.getByRole('button', { name: /How lenses focus/ }).click()
-  await expect(page.getByText('You go from f/8 to f/4.', { exact: false })).toBeVisible()
-  expect(calls.map(call => call.path)).toEqual(['/api/courses/expand'])
+  await expect(page.getByRole('radio', { name: 'Brighter' })).toBeVisible()
+  expect(calls[0].body).toMatchObject({ goal: 'Personal finance', objectiveTitle: 'Learning compound interest' })
 })
 
 for (const width of [360, 1440]) test(`offline physics keeps progress after a reorder at ${width}px`, async ({ page }) => {
@@ -543,3 +540,24 @@ for (const width of [360, 1440]) {
     expect(calls).toHaveLength(1)
   })
 }
+
+test('a saved networking objective requests generation once and reuses the result on refresh', async ({ page }) => {
+  const calls = await signIn(page)
+  await page.addInitScript(() => {
+    if (localStorage.getItem('jigyasa.plan.v1')) return
+    localStorage.setItem('jigyasa.plan.v1', JSON.stringify({
+      version: 1, id: 'p', source: 'generated', goal: 'Distributed systems', minutes: 10,
+      locale: 'en', experience: 'Beginner', progress: {}, sections: {},
+      outline: ['Review basic networking concepts', 'Understand the components of a distributed system', 'Replication'].map(
+        (title, i) => ({ id: 'section-' + i, title, estimatedMinutes: 3, exerciseType: 'concept_check',
+          skippable: i === 0, skipped: false, expanded: i === 0 })),
+    }))
+  })
+  await page.goto('/courses/plan')
+  await page.getByRole('button', { name: 'Start learning' }).click()
+  await expect(page.getByRole('radio', { name: 'Brighter' })).toBeVisible()
+  expect(calls[0].body).toMatchObject({ goal: 'Distributed systems', objectiveTitle: 'Review basic networking concepts' })
+  await page.reload()
+  await expect(page.getByRole('radio', { name: 'Brighter' })).toBeVisible()
+  expect(calls).toHaveLength(1)
+})

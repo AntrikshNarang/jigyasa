@@ -22,8 +22,8 @@ const sameGoal = (goal: LearningGoal, plan: Plan) =>
   goal.goal.trim() === plan.goal && goal.minutes === plan.minutes && goal.locale === plan.locale &&
   (goal.experience.trim() || 'Not specified') === plan.experience
 
-export function CoursePlanner({ reviewedCourses, defaultLocale, session, offline = false, signInAvailable = false, aiVoice = false, draftLessons = false, onOpenReviewedCourse, onRequireAuth }:
-  CoursePlannerProps & { offline?: boolean, signInAvailable?: boolean, aiVoice?: boolean, draftLessons?: boolean }) {
+export function CoursePlanner({ reviewedCourses, defaultLocale, session, offline = false, signInAvailable = false, aiVoice = false, onOpenReviewedCourse, onRequireAuth }:
+  CoursePlannerProps & { offline?: boolean, signInAvailable?: boolean, aiVoice?: boolean }) {
   const openGoal = useSearchParams().get('intent') === 'goal'
   const [stage, setStage] = useState<Stage>('loading')
   const [goal, setGoal] = useState<LearningGoal>({ ...emptyGoal, locale: defaultLocale })
@@ -133,7 +133,7 @@ export function CoursePlanner({ reviewedCourses, defaultLocale, session, offline
   if (stage === 'loading') return <div className="min-h-[70vh]" />
   if (stage === 'plan' && plan) return <div ref={page}>
     {saveFailed && <p role="status" className="bg-surface-selected px-5 py-3 text-center text-sm">{COPY[plan.locale].notSaved}</p>}
-    <PlanWorkspace key={plan.id} plan={plan} reviewedCourses={reviewedCourses} aiVoice={aiVoice} draftLessons={draftLessons} onChangeGoal={leavePlan}
+    <PlanWorkspace key={plan.id} plan={plan} reviewedCourses={reviewedCourses} aiVoice={aiVoice} onChangeGoal={leavePlan}
       update={change => setPlan(now => now && now.id === plan.id ? change(now) : now)} />
   </div>
 

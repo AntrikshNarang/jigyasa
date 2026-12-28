@@ -7,11 +7,11 @@ import { APP_ROUTES } from '../../learning/contracts/registry'
 import { CoursePlanner } from './CoursePlanner'
 
 /** Connects the planner to navigation. #10 supplies the real session and sign-in here. */
-export function PlannerPage({ courses, session, offline, aiVoice, draftLessons }: {
-  courses: Course[], session: AuthSession, offline: boolean, aiVoice: boolean, draftLessons: boolean
+export function PlannerPage({ courses, session, offline, aiVoice }: {
+  courses: Course[], session: AuthSession, offline: boolean, aiVoice: boolean
 }) {
   const router = useRouter()
-  return <CoursePlanner reviewedCourses={courses} defaultLocale="en" session={session} offline={offline} aiVoice={aiVoice} draftLessons={draftLessons}
+  return <CoursePlanner reviewedCourses={courses} defaultLocale="en" session={session} offline={offline} aiVoice={aiVoice}
     onOpenReviewedCourse={(_, lessonId) => router.push(APP_ROUTES.lesson(lessonId))}
     onRequireAuth={() => router.push(APP_ROUTES.home)} />
 }
