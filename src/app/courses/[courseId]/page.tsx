@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { PLANNER_ROUTE } from '../../../ui/planner/storage'
 import { APP_ROUTES } from '../../../learning/contracts/registry'
 import { content } from '../../../ui/shell/content'
 import { Affordability, Breadcrumbs, Details, Unavailable } from '../../../ui/shell/Entry'
@@ -27,6 +28,6 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
       </Link>
     </li>)}</ol>
     <Affordability />
-    <section id="planner"><Link className="inline-flex min-h-11 items-center text-accent" href={`${APP_ROUTES.home}#goal`}>Set a learning goal →</Link></section>
+    <section id="planner"><Link className="inline-flex min-h-11 items-center text-accent" href={`${PLANNER_ROUTE}?intent=goal`}>Set a learning goal →</Link></section>
   </main></>
 }

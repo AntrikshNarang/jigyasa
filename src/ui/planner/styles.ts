@@ -1,0 +1,5 @@
+export const primary = 'inline-flex min-h-12 items-center justify-center rounded-control bg-signal px-6 font-semibold text-ink hover:bg-[var(--signal-hover)] disabled:cursor-default disabled:bg-surface-muted disabled:text-ink-muted'
+export const secondary = 'inline-flex min-h-12 items-center justify-center rounded-control border border-[#8c8279] bg-surface px-5 font-semibold text-ink hover:bg-surface-muted'
+export const quiet = 'inline-flex min-h-11 items-center text-sm font-medium text-ink-muted hover:text-ink hover:underline'
+export const field = 'w-full rounded-control border border-[#8c8279] bg-surface text-ink'
+export const heading = 'font-display text-[32px] font-medium leading-tight tracking-tight text-balance outline-none sm:text-[42px] [&:lang(hi)]:leading-snug [&:lang(hi)]:tracking-normal'

@@ -1,0 +1,454 @@
+{
+  "schemaVersion": 1,
+  "lessons": [
+    {
+      "visualId": "network-failover",
+      "revision": 1,
+      "reviewed": false,
+      "titles": [
+        "health check",
+        "health checks",
+        "failover",
+        "हेल्थ चेक",
+        "फेलओवर"
+      ],
+      "exceptTitles": [],
+      "visualInput": {
+        "mode": "learn"
+      },
+      "correctOption": 2,
+      "en": {
+        "title": "How health checks protect an app",
+        "instruction": "A load balancer shares requests between servers, taking turns. It regularly runs a health check to see which servers respond, and it uses only the ones that passed. Between checks, it relies on the last result. In the simulator, send a few requests, take Server A offline and watch what changes.",
+        "question": "Server A goes offline just after passing a health check. What can happen to the next request meant for Server A?",
+        "options": [
+          "It moves to Server B by itself",
+          "It can fail",
+          "It waits until Server A is back"
+        ],
+        "hints": [
+          "Which result is the load balancer still relying on?"
+        ],
+        "explanation": "In this setup, the load balancer still believes Server A is healthy, so it sends the request there and it fails. The next health check finds the problem, and new requests then go to Server B."
+      },
+      "hi": {
+        "title": "हेल्थ चेक ऐप को कैसे बचाता है",
+        "instruction": "लोड बैलेंसर रिक्वेस्ट को बारी-बारी से सर्वरों में बाँटता है। वह समय-समय पर हेल्थ चेक करके देखता है कि कौन-से सर्वर जवाब दे रहे हैं, और केवल उन्हीं का इस्तेमाल करता है। दो जाँचों के बीच वह पिछले नतीजे पर भरोसा करता है। सिम्युलेटर में कुछ रिक्वेस्ट भेजिए, Server A को ऑफ़लाइन कीजिए और देखिए कि क्या बदलता है।",
+        "question": "Server A हेल्थ चेक पास करने के तुरंत बाद ऑफ़लाइन हो जाता है। उसके लिए आई अगली रिक्वेस्ट का क्या हो सकता है?",
+        "options": [
+          "वह अपने-आप Server B पर चली जाएगी",
+          "वह फ़ेल हो सकती है",
+          "वह Server A के लौटने तक रुकी रहेगी"
+        ],
+        "hints": [
+          "लोड बैलेंसर अब भी किस नतीजे पर भरोसा कर रहा है?"
+        ],
+        "explanation": "इस सेटअप में लोड बैलेंसर अब भी Server A को ठीक मानता है, इसलिए रिक्वेस्ट वहीं जाती है और फ़ेल हो जाती है। अगला हेल्थ चेक गड़बड़ी पकड़ लेता है और नई रिक्वेस्ट Server B पर जाती हैं।"
+      }
+    },
+    {
+      "visualId": "fraction",
+      "revision": 1,
+      "reviewed": false,
+      "titles": [
+        "equivalent fractions",
+        "equivalent fraction",
+        "equal fractions",
+        "समतुल्य भिन्न",
+        "समतुल्य भिन्नों"
+      ],
+      "exceptTitles": [],
+      "visualInput": {
+        "numerator": 1,
+        "denominator": 2,
+        "splitFactor": 2
+      },
+      "correctOption": 3,
+      "en": {
+        "title": "Equivalent fractions",
+        "instruction": "Two fractions are equal when they cover the same amount. Cut every piece of a bar in two and you get twice as many pieces, each half the size. The shaded amount stays the same. That’s why 1/2 and 2/4 are equal. In the activity, split the bar and shade pieces until both bars match.",
+        "question": "A bar has 3 equal pieces and 2 of them are shaded. You cut every piece into 4. How many of the 12 smaller pieces are shaded?",
+        "options": [
+          "2",
+          "6",
+          "8"
+        ],
+        "hints": [
+          "Each shaded piece turns into 4 smaller shaded pieces."
+        ],
+        "explanation": "Each of the 2 shaded pieces becomes 4 smaller ones, and 2 × 4 = 8. So 2/3 and 8/12 are equal."
+      },
+      "hi": {
+        "title": "समतुल्य भिन्न",
+        "instruction": "दो भिन्न बराबर होते हैं जब वे एक जितना हिस्सा दिखाते हैं। पट्टी के हर टुकड़े को दो बराबर हिस्सों में काटिए, तो टुकड़े दोगुने हो जाते हैं और हर टुकड़ा आधा रह जाता है। रंगा हुआ हिस्सा उतना ही रहता है। इसीलिए 1/2 और 2/4 बराबर हैं। नीचे पट्टी को बाँटिए और टुकड़े तब तक रंगिए जब तक दोनों पट्टियाँ मेल न खाएँ।",
+        "question": "एक पट्टी में 3 बराबर टुकड़े हैं और 2 रंगे हुए हैं। आप हर टुकड़े को 4 हिस्सों में काटते हैं। 12 छोटे टुकड़ों में से कितने रंगे हुए होंगे?",
+        "options": [
+          "2",
+          "6",
+          "8"
+        ],
+        "hints": [
+          "हर रंगा हुआ टुकड़ा 4 छोटे रंगे हुए टुकड़ों में बदल जाता है।"
+        ],
+        "explanation": "2 रंगे हुए टुकड़ों में से हर एक के 4 छोटे टुकड़े बनते हैं, और 2 × 4 = 8। इसलिए 2/3 और 8/12 बराबर हैं।"
+      }
+    },
+    {
+      "visualId": "triangle",
+      "revision": 1,
+      "reviewed": false,
+      "titles": [
+        "pythagoras",
+        "pythagorean",
+        "hypotenuse",
+        "पाइथागोरस",
+        "कर्ण"
+      ],
+      "exceptTitles": [],
+      "visualInput": {
+        "base": 4,
+        "height": 3
+      },
+      "correctOption": 2,
+      "en": {
+        "title": "Finding the longest side of a right triangle",
+        "instruction": "In a right triangle, the longest side is opposite the right angle. It’s called the hypotenuse. Pythagoras’ theorem says base² + height² = hypotenuse². With a base of 4 cm and a height of 3 cm, 16 + 9 = 25, so the hypotenuse is 5 cm. Try other lengths in the activity.",
+        "question": "A ladder stands on flat ground with its foot 5 m from a straight wall. Its top touches the wall 12 m up. How long is the ladder?",
+        "options": [
+          "17 m",
+          "13 m",
+          "15 m"
+        ],
+        "hints": [
+          "The ladder is the hypotenuse. Square the other two sides first."
+        ],
+        "explanation": "5² + 12² = 25 + 144 = 169, and 13 × 13 = 169. So the ladder is 13 m long. Just adding 5 and 12 would give the distance along the ground and up the wall."
+      },
+      "hi": {
+        "title": "समकोण त्रिभुज की सबसे लंबी भुजा निकालना",
+        "instruction": "समकोण त्रिभुज में सबसे लंबी भुजा समकोण के सामने होती है। उसे कर्ण कहते हैं। पाइथागोरस प्रमेय के अनुसार आधार² + ऊँचाई² = कर्ण²। आधार 4 cm और ऊँचाई 3 cm हो, तो 16 + 9 = 25, इसलिए कर्ण 5 cm है। नीचे दूसरी लंबाइयाँ आज़माइए।",
+        "question": "एक सीढ़ी समतल ज़मीन पर खड़ी है और उसका निचला सिरा सीधी दीवार से 5 m दूर है। ऊपरी सिरा दीवार को 12 m की ऊँचाई पर छूता है। सीढ़ी कितनी लंबी है?",
+        "options": [
+          "17 m",
+          "13 m",
+          "15 m"
+        ],
+        "hints": [
+          "सीढ़ी ही कर्ण है। पहले बाकी दोनों भुजाओं का वर्ग निकालिए।"
+        ],
+        "explanation": "5² + 12² = 25 + 144 = 169, और 13 × 13 = 169। इसलिए सीढ़ी 13 m लंबी है। 5 और 12 को सीधे जोड़ने से ज़मीन और दीवार के रास्ते की दूरी मिलती है।"
+      }
+    },
+    {
+      "visualId": "motion",
+      "revision": 1,
+      "reviewed": false,
+      "titles": [
+        "speed distance and time",
+        "speed distance time",
+        "speed and distance",
+        "distance from speed",
+        "चाल दूरी और समय",
+        "चाल और दूरी",
+        "चाल से दूरी"
+      ],
+      "exceptTitles": [],
+      "visualInput": {
+        "speed": 10,
+        "unit": "m/s",
+        "durationSeconds": 5
+      },
+      "correctOption": 2,
+      "en": {
+        "title": "Working out distance from speed",
+        "instruction": "At a constant speed, you cover the same distance every second. So distance = speed × time. A cyclist at 10 m/s covers 50 m in 5 seconds. The units must match, so change km/h to m/s first by dividing by 3.6. In the activity, change the speed and time, then press Play motion.",
+        "question": "A car moves at a constant 36 km/h. How far does it go in 8 seconds?",
+        "options": [
+          "288 m",
+          "80 m",
+          "4.5 m"
+        ],
+        "hints": [
+          "First, divide 36 by 3.6 to get the speed in m/s."
+        ],
+        "explanation": "36 ÷ 3.6 = 10, so the car moves at 10 m/s. In 8 seconds it covers 10 × 8 = 80 m. Multiplying 36 by 8 mixes hours with seconds."
+      },
+      "hi": {
+        "title": "चाल से दूरी निकालना",
+        "instruction": "एकसमान चाल में हर सेकंड बराबर दूरी तय होती है। इसलिए दूरी = चाल × समय। 10 m/s की चाल से साइकिल 5 सेकंड में 50 m जाती है। इकाइयाँ मेल खानी चाहिए, इसलिए km/h को पहले 3.6 से भाग देकर m/s में बदलिए। नीचे चाल और समय बदलिए, फिर “यात्रा चलाएँ” दबाइए।",
+        "question": "एक कार 36 km/h की एकसमान चाल से चल रही है। वह 8 सेकंड में कितनी दूर जाएगी?",
+        "options": [
+          "288 m",
+          "80 m",
+          "4.5 m"
+        ],
+        "hints": [
+          "m/s में चाल पाने के लिए पहले 36 को 3.6 से भाग दीजिए।"
+        ],
+        "explanation": "36 ÷ 3.6 = 10, इसलिए कार की चाल 10 m/s है। 8 सेकंड में वह 10 × 8 = 80 m जाती है। 36 को सीधे 8 से गुणा करने पर घंटे और सेकंड आपस में मिल जाते हैं।"
+      }
+    },
+    {
+      "visualId": "cell",
+      "revision": 1,
+      "reviewed": false,
+      "titles": [
+        "parts of a cell",
+        "parts of an animal cell",
+        "cell structure",
+        "cell organelles",
+        "organelles",
+        "कोशिका के भाग",
+        "कोशिका की संरचना",
+        "कोशिकांग"
+      ],
+      "exceptTitles": [],
+      "visualInput": {
+        "selectedOrganelle": "nucleus"
+      },
+      "correctOption": 1,
+      "en": {
+        "title": "The main parts of an animal cell",
+        "instruction": "Each part of a cell has its own job. In this animal cell, the nucleus stores most of the DNA. Mitochondria release energy that the cell can use. Ribosomes build proteins. The cell membrane controls what goes in and out. Select each part in the diagram to see its job, then try the quiz.",
+        "question": "Suppose all the ribosomes in a cell stopped working. Which job would stop first?",
+        "options": [
+          "Making new proteins",
+          "Releasing energy from food",
+          "Keeping the DNA in one place"
+        ],
+        "hints": [
+          "Look at the job of the ribosomes in the diagram."
+        ],
+        "explanation": "Ribosomes build proteins, so the cell couldn’t make new ones. Other jobs would suffer later, because they need proteins too."
+      },
+      "hi": {
+        "title": "पशु कोशिका के मुख्य भाग",
+        "instruction": "कोशिका के हर भाग का अपना काम होता है। इस जंतु कोशिका में ज़्यादातर DNA केंद्रक में होता है। माइटोकॉन्ड्रिया ऐसी ऊर्जा देता है जिसे कोशिका इस्तेमाल कर सके। राइबोसोम प्रोटीन बनाते हैं। कोशिका झिल्ली तय करती है कि क्या अंदर आएगा और क्या बाहर जाएगा। चित्र में हर भाग चुनकर उसका काम देखिए, फिर क्विज़ आज़माइए।",
+        "question": "मान लीजिए किसी कोशिका के सारे राइबोसोम काम करना बंद कर दें। सबसे पहले कौन-सा काम रुकेगा?",
+        "options": [
+          "नए प्रोटीन बनना",
+          "भोजन से ऊर्जा निकलना",
+          "DNA का एक जगह रहना"
+        ],
+        "hints": [
+          "चित्र में देखिए कि राइबोसोम का काम क्या है।"
+        ],
+        "explanation": "प्रोटीन राइबोसोम ही बनाते हैं, इसलिए कोशिका नए प्रोटीन नहीं बना पाएगी। बाकी कामों पर असर बाद में पड़ेगा, क्योंकि उन्हें भी प्रोटीन चाहिए।"
+      }
+    },
+    {
+      "visualId": "growth",
+      "revision": 1,
+      "reviewed": false,
+      "titles": [
+        "compound interest",
+        "चक्रवृद्धि ब्याज"
+      ],
+      "exceptTitles": [
+        "loan",
+        "loans",
+        "debt",
+        "credit",
+        "emi",
+        "inflation",
+        "लोन",
+        "कर्ज़",
+        "उधार",
+        "महँगाई"
+      ],
+      "visualInput": {
+        "principalInr": 10000,
+        "annualRatePercent": 10,
+        "years": 3
+      },
+      "correctOption": 2,
+      "en": {
+        "title": "How compound interest works",
+        "instruction": "Interest is the money your savings earn. With simple interest, you earn only on the amount you started with. With compound interest, each year’s interest joins your balance and starts earning too. The chart shows ₹10,000 at 10% a year. Move the years slider and watch the two lines pull apart.",
+        "question": "You leave ₹10,000 for three years at 10% interest compounded annually. Which year earns the most interest?",
+        "options": [
+          "In the first year",
+          "In the last year",
+          "It earns the same every year"
+        ],
+        "hints": [
+          "Each year, the 10% is worked out on the new balance."
+        ],
+        "explanation": "The first year earns 10% of ₹10,000, which is ₹1,000. At the start of the third year the balance is ₹12,100, so it earns ₹1,210."
+      },
+      "hi": {
+        "title": "चक्रवृद्धि ब्याज कैसे काम करता है",
+        "instruction": "ब्याज वह पैसा है जो आपकी बचत कमाती है। साधारण ब्याज केवल शुरुआती रकम पर मिलता है। चक्रवृद्धि ब्याज में हर साल का ब्याज आपकी रकम में जुड़ जाता है और फिर उस पर भी ब्याज मिलता है। चार्ट में ₹10,000 पर सालाना 10% ब्याज दिखाया गया है। साल वाला स्लाइडर चलाइए और देखिए कि दोनों रेखाएँ कैसे दूर होती जाती हैं।",
+        "question": "आप ₹10,000 तीन साल के लिए जमा करते हैं। हर साल 10% ब्याज रकम में जुड़ता है। किस साल सबसे ज़्यादा ब्याज मिलेगा?",
+        "options": [
+          "पहले साल में",
+          "आख़िरी साल में",
+          "हर साल बराबर मिलता है"
+        ],
+        "hints": [
+          "हर साल 10% का हिसाब नई रकम पर होता है।"
+        ],
+        "explanation": "पहले साल ₹10,000 का 10%, यानी ₹1,000 मिलते हैं। तीसरे साल की शुरुआत में रकम ₹12,100 हो जाती है, इसलिए ₹1,210 मिलते हैं।"
+      }
+    },
+    {
+      "visualId": "slab",
+      "revision": 1,
+      "reviewed": false,
+      "titles": [
+        "income tax slab",
+        "income tax slabs",
+        "tax slab",
+        "tax slabs",
+        "टैक्स स्लैब",
+        "आयकर स्लैब",
+        "कर स्लैब"
+      ],
+      "exceptTitles": [
+        "deduction",
+        "deductions",
+        "exemption",
+        "exemptions",
+        "rebate",
+        "rebates",
+        "refund",
+        "refunds",
+        "old regime",
+        "surcharge",
+        "cess",
+        "कटौती",
+        "छूट",
+        "रिफ़ंड",
+        "वापसी",
+        "समायोजन",
+        "पुरानी व्यवस्था",
+        "सेस"
+      ],
+      "visualInput": {
+        "taxableIncomeInr": 1700000
+      },
+      "correctOption": 1,
+      "en": {
+        "title": "How income tax slabs work",
+        "instruction": "India’s income tax is worked out in slices called slabs. Each slab has its own rate, which applies only to the income inside that slab. The chart shows the new-regime slabs for AY 2026–27, before rebates and other charges. One slab runs from ₹16 lakh to ₹20 lakh, and its rate is 20%.",
+        "question": "Your taxable income is ₹17 lakh. How much of it is taxed at 20%?",
+        "options": [
+          "₹1 lakh",
+          "₹4 lakh",
+          "All ₹17 lakh"
+        ],
+        "hints": [
+          "How much of your income sits above ₹16 lakh?"
+        ],
+        "explanation": "Only the part above ₹16 lakh falls in the 20% slab, and that’s ₹1 lakh. The rest is taxed at lower rates or not at all."
+      },
+      "hi": {
+        "title": "इनकम टैक्स स्लैब कैसे काम करते हैं",
+        "instruction": "भारत में इनकम टैक्स का हिसाब आय के टुकड़ों पर होता है, जिन्हें स्लैब कहते हैं। हर स्लैब की अपनी दर होती है, जो केवल उसी स्लैब में आने वाली आय पर लगती है। चार्ट में AY 2026–27 की नई व्यवस्था के स्लैब हैं, जिनमें छूट और दूसरे शुल्क शामिल नहीं हैं। एक स्लैब ₹16 लाख से ₹20 लाख तक है और उसकी दर 20% है।",
+        "question": "आपकी कर-योग्य आय ₹17 लाख है। इसमें से कितनी आय पर 20% टैक्स लगेगा?",
+        "options": [
+          "₹1 लाख",
+          "₹4 लाख",
+          "पूरे ₹17 लाख"
+        ],
+        "hints": [
+          "आपकी आय का कितना हिस्सा ₹16 लाख से ऊपर है?"
+        ],
+        "explanation": "केवल ₹16 लाख से ऊपर का हिस्सा 20% वाले स्लैब में आता है, यानी ₹1 लाख। बाकी आय पर कम दर से टैक्स लगता है या बिल्कुल नहीं लगता।"
+      }
+    },
+    {
+      "visualId": "balance",
+      "revision": 1,
+      "reviewed": false,
+      "titles": [
+        "balancing chemical equations",
+        "balance chemical equations",
+        "balancing a chemical equation",
+        "balance a chemical equation",
+        "रासायनिक समीकरण संतुलित",
+        "रासायनिक समीकरणों को संतुलित",
+        "रासायनिक समीकरण को संतुलित"
+      ],
+      "exceptTitles": [],
+      "visualInput": {
+        "reactionId": "water"
+      },
+      "correctOption": 2,
+      "en": {
+        "title": "Balancing a chemical equation",
+        "instruction": "Atoms aren’t created or destroyed in a chemical reaction. So a balanced equation has the same number of each kind of atom on both sides. You can change the number in front of a formula, but not the small numbers inside it. That would turn it into a different substance. In the activity, balance hydrogen and oxygen making water.",
+        "question": "Nitrogen and hydrogen react to make ammonia. Which equation is balanced?",
+        "options": [
+          "N₂ + H₂ → 2NH₃",
+          "N₂ + 3H₂ → 2NH₃",
+          "N₂ + 3H₂ → NH₃"
+        ],
+        "hints": [
+          "Count the nitrogen atoms first, then the hydrogen atoms."
+        ],
+        "explanation": "Each side has 2 nitrogen atoms and 6 hydrogen atoms. In the other two equations, at least one kind of atom doesn’t match."
+      },
+      "hi": {
+        "title": "रासायनिक समीकरण को संतुलित करना",
+        "instruction": "रासायनिक अभिक्रिया में परमाणु न बनते हैं, न नष्ट होते हैं। इसलिए संतुलित समीकरण में दोनों ओर हर तरह के परमाणु बराबर होते हैं। आप सूत्र के आगे की संख्या बदल सकते हैं, पर उसके अंदर की छोटी संख्याएँ नहीं। उन्हें बदलने से पदार्थ ही बदल जाएगा। नीचे हाइड्रोजन और ऑक्सीजन से पानी बनने का समीकरण संतुलित कीजिए।",
+        "question": "नाइट्रोजन और हाइड्रोजन से अमोनिया बनता है। इनमें से कौन-सा समीकरण संतुलित है?",
+        "options": [
+          "N₂ + H₂ → 2NH₃",
+          "N₂ + 3H₂ → 2NH₃",
+          "N₂ + 3H₂ → NH₃"
+        ],
+        "hints": [
+          "पहले नाइट्रोजन के परमाणु गिनिए, फिर हाइड्रोजन के।"
+        ],
+        "explanation": "दोनों ओर नाइट्रोजन के 2 और हाइड्रोजन के 6 परमाणु हैं। बाकी दोनों समीकरणों में कम से कम एक तरह के परमाणु बराबर नहीं हैं।"
+      }
+    },
+    {
+      "visualId": "molecule",
+      "revision": 1,
+      "reviewed": false,
+      "titles": [
+        "skeletal formula",
+        "skeletal formulas",
+        "skeletal structure",
+        "skeletal structures",
+        "कंकाल सूत्र",
+        "कंकाल संरचना"
+      ],
+      "exceptTitles": [],
+      "visualInput": {
+        "moleculeId": "propane"
+      },
+      "correctOption": 2,
+      "en": {
+        "title": "Reading skeletal formulas",
+        "instruction": "Chemists often draw carbon molecules as plain zigzag lines. Every corner and every line end is a carbon atom, unless another atom is written there. Hydrogen atoms joined to carbon are left out, because each carbon makes four bonds. The activity shows propane. Switch between all the carbon labels and the skeletal view to compare them.",
+        "question": "A skeletal drawing is a zigzag of three single lines joined end to end, with no letters. How many carbon atoms does it show?",
+        "options": [
+          "3",
+          "4",
+          "6"
+        ],
+        "hints": [
+          "Count the corners and the two loose ends, not the lines."
+        ],
+        "explanation": "Three joined lines have two ends and two corners, so there are 4 carbon atoms. This molecule is butane."
+      },
+      "hi": {
+        "title": "कंकाल सूत्र पढ़ना",
+        "instruction": "रसायनशास्त्री कार्बन वाले अणुओं को अक्सर सादी टेढ़ी-मेढ़ी रेखाओं से दिखाते हैं। हर कोना और रेखा का हर सिरा एक कार्बन परमाणु है, जब तक वहाँ कोई दूसरा परमाणु न लिखा हो। कार्बन से जुड़े हाइड्रोजन नहीं दिखाए जाते, क्योंकि हर कार्बन चार बंध बनाता है। नीचे प्रोपेन है। सभी कार्बन वाले रूप और कंकाल रूप को बदल-बदलकर तुलना कीजिए।",
+        "question": "एक कंकाल सूत्र में तीन एकल रेखाएँ सिरे से सिरा जोड़कर टेढ़ी-मेढ़ी बनी हैं और कोई अक्षर नहीं लिखा है। इसमें कितने कार्बन परमाणु हैं?",
+        "options": [
+          "3",
+          "4",
+          "6"
+        ],
+        "hints": [
+          "रेखाएँ नहीं, कोने और दोनों खुले सिरे गिनिए।"
+        ],
+        "explanation": "तीन जुड़ी हुई रेखाओं में दो सिरे और दो कोने होते हैं, इसलिए 4 कार्बन परमाणु हैं। यह अणु ब्यूटेन है।"
+      }
+    }
+  ]
+}

@@ -435,3 +435,12 @@ input { accent-color:var(--green) }
   .actions {padding-top:16px}
 }
 }
+
+/* Visuals are laid out for the full-width lab. Inside a course section they need one column. */
+.course-visual [class~="lg:grid-cols-2"] { grid-template-columns: minmax(0, 1fr) }
+@media (max-width: 640px) {
+  .course-visual { margin-inline: -20px }
+  .course-visual h3 { margin-inline: 20px }
+  .course-visual section { border-inline: 0; border-radius: 0 }
+  .course-visual .p-5 { padding: 16px 12px }
+}

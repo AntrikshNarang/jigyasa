@@ -1,39 +1,62 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Atom, Sigma, Orbit, ArrowRight, ChevronDown, Clock3, Globe, Network, Play, RotateCcw } from 'lucide-react'
 import { APP_ROUTES } from '../../learning/contracts/registry'
 import { cn } from '../cn'
+import { emptyGoal, MAX_GOAL, PLANNER_ROUTE, readGoal, STUDY_TIMES, writeGoal } from '../planner/storage'
 
-const storageKey = 'jigyasa.goal.v1'
-const allowedLanguages = new Set(['English', 'Hindi'])
-const allowedTimes = new Set(['10', '20', '30', '45', '60'])
+// Each of these topics can use an interactive visual. See src/learning/visuals.ts.
+const examples = [
+  'personal finance for beginners',
+  'system design for beginners',
+  'how income tax works in India',
+  'speed, distance and time',
+  'balancing chemical equations',
+  'cell biology basics',
+  'fractions made visual',
+]
+const EXAMPLE_KEY = 'jigyasa.example.v1'
+
+/** Moves to the next example on every visit, so a refresh never repeats the last one. */
+function nextExample() {
+  try {
+    const next = (Number(localStorage.getItem(EXAMPLE_KEY) ?? -1) + 1) % examples.length || 0
+    localStorage.setItem(EXAMPLE_KEY, String(next))
+    return examples[next]
+  } catch {
+    return examples[Math.floor(Math.random() * examples.length)]
+  }
+}
+
+// A refresh of this page starts a new goal. Coming back from the planner keeps the submitted one.
+let submitted = false
+const isRefresh = () => {
+  const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+  return !submitted && entry?.type === 'reload' && new URL(entry.name).pathname === APP_ROUTES.home
+}
 
 export function Goal() {
+  const router = useRouter()
   const [message, setMessage] = useState('')
-  const [goal, setGoal] = useState({ topic: '', language: 'English', time: '20' })
+  const [goal, setGoal] = useState(emptyGoal)
+  const [example, setExample] = useState('')
+  const ready = example !== ''
+  const box = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-      if (
-        typeof saved?.topic === 'string' &&
-        typeof saved?.language === 'string' &&
-        typeof saved?.time === 'string' &&
-        allowedLanguages.has(saved.language) &&
-        allowedTimes.has(saved.time)
-      ) {
-        setGoal({ topic: saved.topic, language: saved.language, time: saved.time })
-      }
-    } catch {
-      setMessage('Saved goal unavailable. You can still explore lessons.')
-    }
+    const saved = readGoal() ?? emptyGoal
+    // On a slow connection, learners can type before this runs. Their text always wins.
+    const typed = box.current?.value
+    setGoal(typed || isRefresh() ? { ...saved, goal: typed ?? '', experience: '' } : saved)
+    setExample(nextExample())
   }, [])
   return <section id="goal">
     <div className="goal-heading">
       <div>
         <h1>What do you want to learn?</h1>
-        <p>Save a learning goal on this device or try a guided lesson.</p>
+        <p>Describe a goal to get a short learning plan, or try a guided lesson.</p>
       </div>
       <div className="study-cards" aria-hidden="true">
         <span><Sigma /></span><span><Orbit /></span><span><Atom /></span>
@@ -41,26 +64,24 @@ export function Goal() {
     </div>
     <form className="composer" onChange={() => setMessage('')} onSubmit={event => {
       event.preventDefault()
-      if (!goal.topic.trim()) return setMessage('Enter a topic or skill.')
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(goal))
-        setMessage('Goal saved on this device.')
-      } catch {
-        setMessage('Unable to save on this device. Your draft is still here.')
-      }
+      if (!goal.goal.trim()) return setMessage('Enter a topic or skill.')
+      if (!writeGoal(goal)) return setMessage('Unable to save on this device. Your draft is still here.')
+      submitted = true
+      router.push(PLANNER_ROUTE)
     }}>
-      <textarea aria-label="Learning goal" placeholder="Describe a skill or topic, like how cameras work…" required
-        value={goal.topic} onChange={e => setGoal({ ...goal, topic: e.target.value })} />
+      <textarea ref={box} aria-label="Learning goal" autoComplete="off" required
+        placeholder={example && `Describe a skill or topic, like ${example}…`} maxLength={MAX_GOAL}
+        value={goal.goal} onChange={e => setGoal({ ...goal, goal: e.target.value, experience: '' })} />
       <div className="options">
-        <label><Globe aria-hidden="true" /><select aria-label="Preferred language" value={goal.language}
-          onChange={e => setGoal({ ...goal, language: e.target.value })}>
-          <option>English</option><option>Hindi</option>
+        <label><Globe aria-hidden="true" /><select disabled={!ready} aria-label="Preferred language" value={goal.locale}
+          onChange={e => setGoal({ ...goal, locale: e.target.value === 'hi' ? 'hi' : 'en' })}>
+          <option value="en">English</option><option value="hi">Hindi</option>
         </select><ChevronDown aria-hidden="true" /></label>
-        <label><Clock3 aria-hidden="true" /><select aria-label="Study time" value={goal.time}
-          onChange={e => setGoal({ ...goal, time: e.target.value })}>
-          {[10, 20, 30, 45, 60].map(time => <option key={time} value={time}>{time} min</option>)}
+        <label><Clock3 aria-hidden="true" /><select disabled={!ready} aria-label="Study time" value={goal.minutes}
+          onChange={e => setGoal({ ...goal, minutes: Number(e.target.value) })}>
+          {STUDY_TIMES.map(time => <option key={time} value={time}>{time} min</option>)}
         </select><ChevronDown aria-hidden="true" /></label>
-        <button>Save goal <ArrowRight aria-hidden="true" /></button>
+        <button disabled={!ready}>Create learning plan <ArrowRight aria-hidden="true" /></button>
       </div>
       <div role="status" className="text-sm text-ink-muted empty:hidden mt-3">{message}</div>
     </form>

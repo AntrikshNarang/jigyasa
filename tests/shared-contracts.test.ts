@@ -104,6 +104,8 @@ describe('C0 (S0.5) shared contracts, messages, repository & fixtures', () => {
     expect(PlanCourseResponseSchema.parse(freshPlanResponseFixture).ok).toBe(true)
 
     expect(ExpandSectionRequestSchema.parse(expandSectionRequestFixture).objectiveId).toBe('obj-cache-hit')
+    const { objectiveTitle: _title, ...withoutTitle } = expandSectionRequestFixture
+    expect(ExpandSectionRequestSchema.safeParse(withoutTitle).success).toBe(false)
     const expanded = ExpandSectionResponseSchema.parse(expandSectionResponseFixture)
     expect(expanded.ok).toBe(true)
     if (expanded.ok) {
