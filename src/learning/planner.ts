@@ -127,7 +127,10 @@ export function leaksAnswer(section: Pick<ExpandedSection, 'instruction' | 'pred
   const correct = section.options.find(option => option.id === section.correctOptionId)
   if (!correct) return true
   const wrong = section.options.filter(option => option !== correct)
-  if (hasPhrase(section.instruction, correct.label)) return true
+  // A lesson that compares TCP with UDP has to name both. Naming only the answer, or stating its number, gives it away.
+  const isAmount = /^[₹$]?\s*[\d.,]+(?:\s*\S+)?$/u.test(correct.label.trim())
+  if (hasPhrase(section.instruction, correct.label) &&
+    (isAmount || !wrong.some(option => hasPhrase(section.instruction, option.label)))) return true
   // A question may name its choices, as in “Which is wider, f/4 or f/8?”
   if (hasPhrase(section.predictionQuestion, correct.label) &&
     !wrong.some(option => hasPhrase(section.predictionQuestion, option.label))) return true

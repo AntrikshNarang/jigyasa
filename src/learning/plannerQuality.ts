@@ -95,7 +95,9 @@ export function invalidAnswer(section: ExpandedSection) {
 }
 
 export function repeatsInputs(lesson: string, question: string) {
-  const values = (s: string) => new Set(normal(s).match(/\d+(?:\.\d+)?/g))
+  // Addresses, versions and names such as “Server 1” are not arithmetic inputs.
+  const values = (s: string) => new Set(normal(s).replace(/\b\d+(?:\.\d+){2,}\b/g, ' ')
+    .replace(/(?<!\p{L})(?:server|node|client|router|computer|device|replica|step|सर्वर|नोड|क्लाइंट|राउटर|कंप्यूटर|डिवाइस|चरण)\s*\d+(?![\d.])/gu, ' ').match(/\d+(?:\.\d+)?/g))
   const example = values(lesson)
   const inputs = values(question)
   return inputs.size >= 2 && [...inputs].every(n => example.has(n))

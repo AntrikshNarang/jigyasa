@@ -1,3 +1,4 @@
+import { plannerTrace } from './diagnostics.ts'
 import type { z } from 'zod'
 import { createSarvamTransport } from '../sarvam/transport.ts'
 import { readBody } from '../speech/http.ts'
@@ -32,7 +33,17 @@ export function plannerRoute<TRequest, TResponse extends { ok: true } | { ok: fa
     }
     const parsed = schema.safeParse(json)
     if (!parsed.success) return reply({ ok: false, code: 'UNAVAILABLE', fallbackCourseId: FALLBACK_COURSE_ID }, 400)
-    const response = await handle(service, parsed.data)
-    return reply(response, response.ok ? 200 : STATUS[response.code] ?? 503)
+    return plannerTrace.run({}, async () => {
+      const response = await handle(service, parsed.data)
+      if (response.ok) return reply(response, 200)
+      const reason = plannerTrace.getStore()?.rejection
+      const status = reason && reason !== 'invalid_checker_reply' && reason !== 'invalid_draft'
+        ? 422 : STATUS[response.code] ?? 503
+      const result = reply(response, status)
+      const id = crypto.randomUUID()
+      result.headers.set('x-request-id', id)
+      console.error('planner request rejected', { id, status, code: response.code, reason })
+      return result
+    })
   }
 }

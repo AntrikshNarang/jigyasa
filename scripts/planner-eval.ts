@@ -26,8 +26,8 @@ const transport: SarvamTransport = {
     return response
   },
 }
-// Each section uses two calls: one to write it and one to check it.
-const policy = createDevEvalPolicy({ maxCalls: 6, maxInr: 1 })
+// Each section uses two calls, or up to four when it is rewritten once.
+const policy = createDevEvalPolicy({ maxCalls: 10, maxInr: 1 })
 const service = createPlannerService({ transport, policy })
 
 await Promise.all(CASES.map(async (request, index) => {

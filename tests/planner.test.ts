@@ -1,3 +1,4 @@
+import { repeatsInputs } from '../src/learning/plannerQuality'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { POST as expandRoute } from '../src/app/api/courses/expand/route'
 import { POST as planRoute } from '../src/app/api/courses/plan/route'
@@ -47,7 +48,9 @@ const hindiDraft = {
 
 /** A provider that never leaves the test and counts every request it receives. */
 let verdict: object = {}
-afterEach(() => { verdict = {} })
+/** How many checks get the verdict above. Later ones pass. */
+let badChecks = Infinity
+afterEach(() => { verdict = {}; badChecks = Infinity })
 function provider(...replies: unknown[]) {
   const checks: { lesson: string, question: string, options: { id: string, label: string }[] }[] = []
   const bodies: { max_tokens: number, messages: { content: string }[], response_format: { json_schema: { strict: boolean, schema: object } } }[] = []
@@ -58,7 +61,7 @@ function provider(...replies: unknown[]) {
       const asked = JSON.parse(body.messages[1].content)
       checks.push(asked)
       const right = asked.options.find((option: { label: string }) => option.label === sectionDraft.correctAnswer)
-      reply = { working: 'The saved copy is 120 seconds old, which is under 300.', answer: right.id, isAboutTitle: true, lessonIsCorrect: true, defensibleOptions: [right.id], answerDisclosed: false, ...verdict }
+      reply = { working: 'The saved copy is 120 seconds old, which is under 300.', answer: right.id, isAboutTitle: true, lessonIsCorrect: true, defensibleOptions: [right.id], answerDisclosed: false, ...checks.length <= badChecks && verdict }
     } else {
       bodies.push(body)
       reply = replies[Math.min(bodies.length, replies.length) - 1]
@@ -156,6 +159,13 @@ describe('section quality checks', () => {
       'Photo becomes brighter, opening wider', ['Nothing changes', 'It gets darker']))).toBe(true)
   })
 
+  test('keeps lessons that compare the choices, and still catches a stated answer', () => {
+    const compare = 'TCP resends lost packets. UDP does not resend, so it is faster but can lose data.'
+    expect(leaksAnswer(section(compare, 'A transfer must arrive complete. Which fits?', 'TCP', ['UDP', 'Neither']))).toBe(false)
+    expect(leaksAnswer(section('TCP resends lost packets.', 'A transfer must arrive complete. Which fits?', 'TCP', ['UDP', 'Neither']))).toBe(true)
+    expect(leaksAnswer(section('Going 4 m for 3 seconds gives 12 m, not 7 m.', 'How far?', '12 m', ['7 m', '1 m']))).toBe(true)
+  })
+
   test('allows a question to name its own choices, and every authored section', () => {
     expect(leaksAnswer(section('A smaller f-number is a wider opening.', 'Which is wider, f/4 or f/8?', 'f/4', ['f/8', 'They match']))).toBe(false)
     expect(leaksAnswer(section('There were 12 parts.', 'How many are left?', '2', ['4', '1']))).toBe(false)
@@ -237,8 +247,8 @@ describe('section quality checks', () => {
     const request = { objectiveId: 'section-1', objectiveTitle: 'चाल से दूरी', locale: 'hi' as const }
     expect(reviewSection(hindiDraft, request)).toMatchObject({ ok: true, value: { visual: { skillId: 'motion', input: {} } } })
     const broken = { ...hindiDraft, question: hindiDraft.question.replace('m/s', 'm/u') }
-    expect(reviewSection(broken, request)).toEqual({ ok: false, code: 'TRANSLATION_INTEGRITY_FAILED' })
-    expect(reviewSection(sectionDraft, request)).toEqual({ ok: false, code: 'TRANSLATION_INTEGRITY_FAILED' })
+    expect(reviewSection(broken, request)).toEqual({ ok: false, code: 'TRANSLATION_INTEGRITY_FAILED', reason: 'wrong_language' })
+    expect(reviewSection(sectionDraft, request)).toEqual({ ok: false, code: 'TRANSLATION_INTEGRITY_FAILED', reason: 'wrong_language' })
   })
 
   test('keeps the key on the right option and drops hints that reveal it', () => {
@@ -256,8 +266,8 @@ describe('section quality checks', () => {
       positions.add(correctOptionId)
     }
     expect(positions.size).toBe(3)
-    expect(reviewSection({ ...sectionDraft, wrongAnswers: ['Same', 'same'] }, request)).toEqual({ ok: false, code: 'UNAVAILABLE' })
-    expect(reviewSection({ ...sectionDraft, script: 'x' }, request)).toEqual({ ok: false, code: 'UNAVAILABLE' })
+    expect(reviewSection({ ...sectionDraft, wrongAnswers: ['Same', 'same'] }, request)).toEqual({ ok: false, code: 'UNAVAILABLE', reason: 'duplicate_options' })
+    expect(reviewSection({ ...sectionDraft, script: 'x' }, request)).toEqual({ ok: false, code: 'UNAVAILABLE', reason: 'invalid_draft' })
   })
 })
 
@@ -320,14 +330,51 @@ describe('planner service', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
-  test('counts rejected content as spent, does not retry by itself and does not save it', async () => {
-    const { fetchImpl, transport } = provider({ ...sectionDraft, lesson: 'The logo comes from the saved copy in the browser, every time.' }, sectionDraft)
+  const leaky = { ...sectionDraft, lesson: 'The logo comes from the saved copy in the browser, every time.' }
+
+  test('stops after one rewrite, counts rejected content as spent and does not save it', async () => {
+    const { fetchImpl, transport } = provider(leaky, leaky, sectionDraft)
     const spending = policy()
     const service = createPlannerService({ transport, policy: spending })
     expect(await service.expand(expandRequest)).toMatchObject({ ok: false, code: 'ANSWER_LEAK_DETECTED' })
-    expect(fetchImpl).toHaveBeenCalledTimes(1)
-    expect(spending.stats()).toMatchObject({ calls: 1, settled: 1, failed: 0 })
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(spending.stats()).toMatchObject({ calls: 2, settled: 2, failed: 0 })
     expect(await service.expand({ ...expandRequest, idempotencyKey: 'retry' })).toMatchObject({ ok: true, paidCalls: 2 })
+  })
+
+  test('rewrites a leaked question once, with the reason, and counts all three calls', async () => {
+    const { bodies, transport } = provider(leaky, sectionDraft)
+    const spending = policy()
+    const service = createPlannerService({ transport, policy: spending })
+    expect(await service.expand(expandRequest)).toMatchObject({ ok: true, paidCalls: 3, section: { instruction: sectionDraft.lesson } })
+    expect(spending.stats()).toMatchObject({ calls: 3, settled: 3 })
+    expect(bodies[0].messages[0].content).not.toContain('An earlier attempt was rejected')
+    expect(bodies[1].messages[0].content).toContain('already contained the correct answer')
+    expect(JSON.parse(bodies[1].messages[1].content)).toMatchObject({ rejectedQuestion: leaky.question })
+    expect(await service.expand({ ...expandRequest, idempotencyKey: 'later' })).toMatchObject({ ok: true, paidCalls: 0 })
+  })
+
+  test('rewrites a section that fails its check, and checks the new one too', async () => {
+    verdict = { answer: 'unclear' }
+    badChecks = 1
+    const { bodies, checks, transport } = provider(sectionDraft)
+    const spending = policy()
+    expect(await createPlannerService({ transport, policy: spending }).expand(expandRequest)).toMatchObject({ ok: true, paidCalls: 4 })
+    expect(spending.stats()).toMatchObject({ calls: 4, settled: 4 })
+    expect(checks).toHaveLength(2)
+    expect(JSON.parse(bodies[1].messages[1].content).reviewerNotes).toContain('120 seconds')
+  })
+
+  test('starts no rewrite when the first attempt was slow or the budget is spent', async () => {
+    const slow = provider(leaky, sectionDraft)
+    const clock = vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValue(10_001)
+    expect(await createPlannerService({ transport: slow.transport, policy: policy() }).expand(expandRequest)).toMatchObject({ ok: false, code: 'ANSWER_LEAK_DETECTED' })
+    clock.mockRestore()
+    expect(slow.bodies).toHaveLength(1)
+    const capped = provider(leaky, sectionDraft)
+    const spending = createDevEvalPolicy({ maxCalls: 1, maxInr: 5, nodeEnv: 'test' })
+    expect(await createPlannerService({ transport: capped.transport, policy: spending }).expand(expandRequest)).toMatchObject({ ok: false, code: 'ANSWER_LEAK_DETECTED' })
+    expect(capped.fetchImpl).toHaveBeenCalledTimes(1)
   })
 
   test('checks each section without revealing the answer key, and counts both calls', async () => {
@@ -350,8 +397,11 @@ describe('planner service', () => {
     const { transport } = provider(sectionDraft)
     const spending = policy()
     const service = createPlannerService({ transport, policy: spending })
-    expect(await service.expand(expandRequest)).toMatchObject({ ok: false, code: 'UNAVAILABLE' })
-    expect(spending.stats().calls).toBe(2)
+    expect(await service.expand(expandRequest)).toMatchObject({
+      ok: false, code: 'answerDisclosed' in found ? 'ANSWER_LEAK_DETECTED' : 'UNAVAILABLE',
+    })
+    // Rejected content is rewritten once. A timeout is not a content problem.
+    expect(spending.stats().calls).toBe('timeout' in found ? 2 : 4)
     verdict = {}
     expect(await service.expand({ ...expandRequest, idempotencyKey: 'again' })).toMatchObject({ ok: true })
   })
@@ -512,6 +562,13 @@ describe('planner quality regressions', () => {
   })
 })
 
+test('distinguishes shared identifiers from copied worked examples', () => {
+  expect(repeatsInputs('The router uses 192.168.1.1.', 'What if 192.168.1.1 stops responding?')).toBe(false)
+  expect(repeatsInputs('Server 1 calls Server 2 and retries after 5 seconds.', 'Server 1 calls Server 2 but the reply is lost. What next?')).toBe(false)
+  expect(repeatsInputs('सर्वर 1 सर्वर 2 को संदेश भेजता है।', 'सर्वर 1 को सर्वर 2 से जवाब नहीं मिला। अब क्या होगा?')).toBe(false)
+  expect(repeatsInputs('Move at 3.5 m/s for 4 seconds.', 'How far in 4 seconds at 3.5 m/s?')).toBe(true)
+})
+
 test('checks calculator-backed questions and keeps simple formula tokens intact', async () => {
   const { invalidAnswer, invalidMath, protectTerms } = await import('../src/learning/plannerQuality')
   const example = lessonSection(visualLessons[0], 'q', 'en')
@@ -574,3 +631,25 @@ test.each(['AUTH_REQUIRED', 'QUOTA_EXCEEDED', 'UNAVAILABLE', 'timeout'] as const
     }
   },
 )
+
+test('rejected sections have traceable, private diagnostics and never include the answer key', async () => {
+  const { plannerRoute } = await import('../src/server/planner/http')
+  const { ExpandSectionRequestSchema } = await import('../src/learning/contracts/course')
+  verdict = { answerDisclosed: true }
+  for (const [draft, reason, code] of [
+    [{ ...sectionDraft, lesson: 'A response can come from the saved copy in the browser.' }, 'answer_in_prompt', 'ANSWER_LEAK_DETECTED'],
+    [sectionDraft, 'answer_disclosed', 'ANSWER_LEAK_DETECTED'],
+    [sectionDraft, 'ambiguous_options', 'UNAVAILABLE'],
+  ] as const) {
+    if (reason === 'ambiguous_options') verdict = { defensibleOptions: ['option-1', 'option-2'] }
+    const service = createPlannerService({ transport: provider(draft).transport, policy: policy() })
+    const handler = plannerRoute(ExpandSectionRequestSchema, (_, data) => service.expand(data))
+    const reply = await handler(new Request('http://localhost/api/courses/expand', { method: 'POST', body: JSON.stringify(expandRequest) }))
+    expect(reply.status).toBe(422)
+    const id = reply.headers.get('x-request-id')
+    expect(id).toBeTruthy()
+    expect(await reply.json()).toEqual({ ok: false, code, fallbackCourseId: 'system-design-lb' })
+    expect(console.error).toHaveBeenCalledWith('planner request rejected', { id, status: 422, code, reason })
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(expandRequest.goal)
+  }
+})

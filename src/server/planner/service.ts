@@ -1,3 +1,4 @@
+import { plannerTrace } from './diagnostics.ts'
 import type { PaidGateErrorCode, PaidOperation } from '../../learning/contracts/auth.ts'
 import type {
   ExpandSectionRequest, ExpandSectionResponse, PlanCourseRequest, PlanCourseResponse,
@@ -9,6 +10,8 @@ import { SarvamTransportError, type SarvamTransport } from '../sarvam/transport.
 
 export const FALLBACK_COURSE_ID = 'system-design-lb'
 const MAX_SAVED = 100
+/** Starts a rewrite only while two more calls can still finish before the browser stops waiting. */
+const REWRITE_WITHIN_MS = 10_000
 
 type AccessCode = 'AUTH_REQUIRED' | 'PAID_DISABLED' | 'QUOTA_EXCEEDED' | 'UNAVAILABLE'
 type Outcome<T, Code> = { ok: true, value: T, paidCalls: 0 | 1 } | { ok: false, code: Code | AccessCode }
@@ -103,26 +106,48 @@ export function createPlannerService(deps: { transport: SarvamTransport, policy:
     return outcome
   }
 
-  /** Writes a section, then has it checked. Each provider call has its own reservation, so both count towards the cap. */
-  async function writeAndCheck(request: ExpandSectionRequest): ReturnType<typeof generateSection> {
-    const written = await generateSection(deps.transport, request)
-    const { result } = written
-    if (!result.ok) return written
-    const rejected = { usage: written.usage, result: { ok: false, code: 'UNAVAILABLE' } } as const
-    try {
-      const check = await withPaidGate({
-        operation: 'section_expand',
-        idempotencyKey: `${request.idempotencyKey}-check`,
-        estimatedMaxInr: PLANNER_MAX_INR,
-        execute: () => checkSection(deps.transport, result.value, request.goal),
-      }, deps.policy)
-      if (check.ok && check.data.ok) return written
-      console.error(`planner section check: ${check.ok ? 'answer or lesson rejected' : check.code}`)
-    } catch (error) {
-      // The section itself was already billed, so settle it normally instead of throwing.
-      reportFailure('section_check', error)
+  /**
+   * Writes a section and has it checked. Rejected content is written again once, with the reason.
+   * Each provider call has its own reservation, so all of them count towards the cap: usually two, never more than four.
+   */
+  async function writeAndCheck(request: ExpandSectionRequest, onCall: () => void): ReturnType<typeof generateSection> {
+    const started = Date.now()
+    type Reply = Awaited<ReturnType<typeof generateSection>>
+    /** Null when the call was refused or failed. Its cause is not the content, so it never leads to a rewrite. */
+    async function reserved(step: string, execute: () => Promise<Reply>): Promise<Reply['result'] | null> {
+      try {
+        const gate = await withPaidGate({
+          operation: 'section_expand', idempotencyKey: `${request.idempotencyKey}-${step}`, estimatedMaxInr: PLANNER_MAX_INR,
+          execute: () => {
+            onCall()
+            return execute()
+          },
+        }, deps.policy)
+        if (gate.ok) return gate.data
+        console.error(`planner section ${step}: ${gate.code}`)
+      } catch (error) {
+        // The first call was already billed, so settle it normally instead of throwing.
+        reportFailure(`section_${step}`, error)
+      }
+      return null
     }
-    return rejected
+    const check = async (result: Reply['result'], step: string): Promise<Reply['result']> => result.ok
+      ? await reserved(step, () => checkSection(deps.transport, result.value, request.goal)) ?? { ok: false, code: 'UNAVAILABLE' }
+      : result
+
+    onCall()
+    const written = await generateSection(deps.transport, request)
+    const first = await check(written.result, 'check')
+    if (first.ok || !first.reason || Date.now() - started > REWRITE_WITHIN_MS) return { usage: written.usage, result: first }
+
+    const { reason, question, notes } = first
+    console.error(`planner section rewrite: ${reason}`)
+    const second = await reserved('rewrite', () => {
+      const trace = plannerTrace.getStore()
+      if (trace) delete trace.rejection
+      return generateSection(deps.transport, request, { reason, question, notes })
+    })
+    return { usage: written.usage, result: second ? await check(second, 'rewrite-check') : first }
   }
 
   return {
@@ -135,9 +160,10 @@ export function createPlannerService(deps: { transport: SarvamTransport, policy:
       }
     },
     async expand(request: ExpandSectionRequest): Promise<ExpandSectionResponse> {
-      const outcome = await metered('section_expand', request, () => writeAndCheck(request))
+      let calls = 0
+      const outcome = await metered('section_expand', request, () => writeAndCheck(request, () => { calls += 1 }))
       if (!outcome.ok) return { ok: false, code: outcome.code, fallbackCourseId: FALLBACK_COURSE_ID }
-      return { ok: true, source: 'generated', section: outcome.value, paidCalls: outcome.paidCalls && 2 }
+      return { ok: true, source: 'generated', section: outcome.value, paidCalls: outcome.paidCalls && calls }
     },
   }
 }
