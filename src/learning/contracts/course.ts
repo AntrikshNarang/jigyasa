@@ -87,9 +87,17 @@ export const PlanCourseResponseSchema = z.discriminatedUnion('ok', [
 ])
 export type PlanCourseResponse = z.infer<typeof PlanCourseResponseSchema>
 
+/**
+ * Outlines live on the learner's device until accounts store them (#10), so the
+ * request carries what the server needs to write a section, including renamed titles.
+ */
 export const ExpandSectionRequestSchema = z.strictObject({
   courseId: ShortIdSchema,
   objectiveId: ShortIdSchema,
+  goal: LongTextSchema,
+  experience: LabelSchema,
+  objectiveTitle: LabelSchema,
+  exerciseType: PlannedObjectiveSchema.shape.exerciseType,
   locale: LocaleSchema,
   idempotencyKey: ShortIdSchema,
 })
@@ -106,6 +114,11 @@ export const ExpandedSectionSchema = z.strictObject({
   title: LabelSchema,
   instruction: LongTextSchema,
   activityId: z.enum(['network-failover', 'concept-check']),
+  /** A registered interactive visual to explore before answering. The visual's own schema checks the input. */
+  visual: z.strictObject({
+    skillId: ShortIdSchema,
+    input: z.record(ShortIdSchema, z.union([z.string().max(64), z.number()])),
+  }).optional(),
   formatLabel: LabelSchema,
   predictionQuestion: LongTextSchema,
   options: z.array(z.strictObject({ id: ShortIdSchema, label: LabelSchema })).min(2).max(4),

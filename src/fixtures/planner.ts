@@ -98,6 +98,10 @@ export const freshPlanResponseFixture: PlanCourseResponse = {
 export const expandSectionRequestFixture: ExpandSectionRequest = {
   courseId: 'custom-http-caching',
   objectiveId: 'obj-cache-hit',
+  goal: 'Learn HTTP caching headers for web apps',
+  experience: 'Beginner web developer',
+  objectiveTitle: 'Cache hits vs misses',
+  exerciseType: 'prediction_mcq',
   locale: 'en',
   idempotencyKey: 'expand-cache-1',
 }
