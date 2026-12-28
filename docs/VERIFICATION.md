@@ -118,7 +118,22 @@ The diagnostic reserves ₹0.20 per short chat call and ₹0.50 per speech opera
 
 Run `npm test` for the planner rules and both POST handlers. Run `npm run test:e2e` for guest, error recovery, keyboard and mocked generation flows. Then run `npm run test:e2e -- --config playwright.planner.config.ts` separately with the Next dev server stopped. This launches an isolated fixture server on port 3151 and uses the actual HTTP routes without a provider. Each language covers six goals, three single-section expansions per goal, grading and a reload.
 
-The new numerical checks cover explicit single-operation equations and selected constant-speed, right-triangle and slab-tax question formats. They cannot prove arbitrary prose. Hindi generation uses protected tokens from the goal and objective title. These checks cannot verify every new fact introduced by the model. The stricter verification prompt and response schema have only been tested against offline responses. The nine visual lessons retain their original human-review flags.
+The new numerical checks cover explicit single-operation equations and selected constant-speed, right-triangle and slab-tax question formats. They cannot prove arbitrary prose. Hindi generation uses protected tokens from the goal and objective title. These checks cannot verify every new fact introduced by the model. The current prompts and response schema have had one small live run, described below. The nine visual lessons retain their original human-review flags.
+
+### Section rejection fix, 28 December 2026
+
+Valid lessons could be rejected when they named two compared options, such as TCP and UDP, or numbered names such as Server 1. The local rules now allow both. Each section has one question. Content rejected by the local rules or the AI check is rewritten once with the reason. That is usually two provider calls and never more than four, each with its own reservation.
+
+Two live rounds used five synthetic requests each: one outline and four sections, one of them in Hindi.
+
+| Design | Calls | Approximate cost | Sections accepted |
+| --- | --- | --- | --- |
+| Two questions per lesson | 7 | ₹0.19 | 2 of 4 |
+| One question, with one rewrite available | 9 | ₹0.17 | 4 of 4 |
+
+No rewrite was triggered in the second round, so that path is only tested with mocked replies. These are single small runs and do not establish a success rate.
+
+**Generated lessons are not ready for learners.** In the second round the AI check passed a Hindi lesson that said motion blurs when going from 1/250 s to 1/1000 s, which is backwards. It also passed a public speaking question that depends on opinion and uses unsourced figures, and a networking hint that gives away the answer.
 
 ### Planner entry, fallback and keyboard verification
 
