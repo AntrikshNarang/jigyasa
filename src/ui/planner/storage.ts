@@ -1,0 +1,83 @@
+// Everything the planner keeps on this device. Reads never throw and ignore anything malformed.
+import { z } from 'zod'
+import { LabelSchema, LocaleSchema, LongTextSchema, ShortIdSchema, type Locale } from '../../learning/contracts/common'
+import { ExpandedSectionSchema, PlannedObjectiveSchema } from '../../learning/contracts/course'
+
+export const PLANNER_ROUTE = '/courses/plan'
+export const STUDY_TIMES = [10, 20, 30, 45, 60] as const
+export const MAX_GOAL = 600
+
+const GOAL_KEY = 'jigyasa.goal.v1'
+const PLAN_KEY = 'jigyasa.plan.v1'
+
+export interface LearningGoal {
+  goal: string
+  experience: string
+  minutes: number
+  locale: Locale
+}
+export const emptyGoal: LearningGoal = { goal: '', experience: '', minutes: 20, locale: 'en' }
+
+const StoredGoalSchema = z.object({
+  topic: z.string(),
+  language: z.enum(['English', 'Hindi']),
+  time: z.enum(['10', '20', '30', '45', '60']),
+  experience: z.string().max(256).optional(),
+})
+
+export const ProgressSchema = z.strictObject({
+  choice: ShortIdSchema.nullable(),
+  /** The first submitted answer never changes, even after a retry. */
+  firstAttempt: ShortIdSchema.nullable(),
+  lastAttempt: ShortIdSchema.nullable(),
+  hintsShown: z.number().int().min(0).max(2),
+})
+export type Progress = z.infer<typeof ProgressSchema>
+export const noProgress: Progress = { choice: null, firstAttempt: null, lastAttempt: null, hintsShown: 0 }
+
+export const PlanSchema = z.strictObject({
+  version: z.literal(1),
+  id: ShortIdSchema,
+  source: z.enum(['generated', 'fixture', 'sample']),
+  goal: LongTextSchema,
+  experience: LabelSchema,
+  minutes: z.number().int().min(5).max(60),
+  locale: LocaleSchema,
+  outline: z.array(PlannedObjectiveSchema).min(3).max(5),
+  sections: z.record(z.string(), ExpandedSectionSchema),
+  progress: z.record(z.string(), ProgressSchema),
+})
+export type Plan = z.infer<typeof PlanSchema>
+
+function read(key: string): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+function write(key: string, value: unknown): boolean {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function readGoal(): LearningGoal | null {
+  const stored = StoredGoalSchema.safeParse(read(GOAL_KEY))
+  if (!stored.success) return null
+  const { topic, language, time, experience } = stored.data
+  return { goal: topic, experience: experience ?? '', minutes: Number(time), locale: language === 'Hindi' ? 'hi' : 'en' }
+}
+
+export const writeGoal = ({ goal, experience, minutes, locale }: LearningGoal) =>
+  write(GOAL_KEY, { topic: goal, language: locale === 'hi' ? 'Hindi' : 'English', time: String(minutes), experience })
+
+export const readPlan = (): Plan | null => PlanSchema.safeParse(read(PLAN_KEY)).data ?? null
+export const writePlan = (plan: Plan) => write(PLAN_KEY, plan)
+
+/** Unique per learner action. Works on plain HTTP, where crypto.randomUUID is missing. */
+export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
