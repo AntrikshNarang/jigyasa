@@ -25,6 +25,7 @@ import type {
   ProposedAction,
 } from '../../learning/contracts/index.ts'
 import { describeGraphScene } from '../../learning/simulation.ts'
+import { emitQuotaExceededToast } from '../canvas/FeedbackToast.tsx'
 import { cn } from '../cn.ts'
 
 interface GuidedChip {
@@ -195,8 +196,35 @@ export function MentorPanel({
   endpoint = '/api/mentor/turn',
   previewReply = null,
 }: ExtendedMentorPanelProps) {
+  const draftStorageKey = `jigyasa.mentor.draft.${lessonId}`
   const [draft, setDraft] = useState('')
   const [loading, setLoading] = useState(false)
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
+
+  // Restore any unsent draft preserved across Google OAuth redirect or cancellation (never auto-sends!)
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(draftStorageKey)
+      if (saved && saved.trim()) {
+        setDraft(prev => (prev ? prev : saved))
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }, [draftStorageKey])
+
+  const updateDraft = useCallback(
+    (value: string) => {
+      setDraft(value)
+      try {
+        if (value.trim()) sessionStorage.setItem(draftStorageKey, value)
+        else sessionStorage.removeItem(draftStorageKey)
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [draftStorageKey],
+  )
   const [thread, setThread] = useState<ActiveMentorReply[]>(() =>
     previewReply ? [{ id: 'preview-0', ...previewReply }] : [],
   )
@@ -207,9 +235,87 @@ export function MentorPanel({
   const threadRef = useRef<ActiveMentorReply[]>(thread)
   const handledIncomingTurnRef = useRef<string | null>(null)
   const scrollEndRef = useRef<HTMLDivElement | null>(null)
+  const isRealAuthenticated =
+    session.status === 'authenticated' && !session.userId.startsWith('local-dev')
 
   latestSceneRef.current = scene
   threadRef.current = thread
+
+  // Restore saved AI Mentor conversation for signed-in users (0 calls for guests!)
+  useEffect(() => {
+    if (!isRealAuthenticated || previewReply) return
+    let cancelled = false
+    async function loadThread() {
+      try {
+        const res = await fetch(
+          `/api/mentor/threads?surface=lesson&refId=${encodeURIComponent(lessonId)}`,
+        )
+        if (!res.ok || cancelled) return
+        const data = (await res.json()) as {
+          ok: boolean
+          thread?: {
+            messages: Array<{
+              id: string
+              userQuestion?: string
+              caption: string
+              explanation?: string | null
+              source?: 'guided' | 'fixture' | 'live'
+              applied?: boolean
+            }>
+          } | null
+        }
+        if (!data.ok || !data.thread || cancelled) return
+        if (threadRef.current.length > 0) return
+        const restored: ActiveMentorReply[] = data.thread.messages.slice(-8).map(m => ({
+          id: m.id,
+          userQuestion: m.userQuestion,
+          source: m.source ?? 'live',
+          sceneRevision: latestRevisionRef.current,
+          caption: m.caption,
+          blocks: m.explanation
+            ? [{ kind: 'explanation', text: m.explanation, referencedNode: null }]
+            : [],
+          proposedAction: null,
+          applied: Boolean(m.applied),
+        }))
+        if (restored.length > 0) setThread(restored)
+      } catch {
+        // Offline or pre-migration — keep clean local state
+      }
+    }
+    void loadThread()
+    return () => {
+      cancelled = true
+    }
+  }, [isRealAuthenticated, lessonId, previewReply])
+
+  const persistThreadToCloud = useCallback(
+    (entries: readonly ActiveMentorReply[]) => {
+      if (!isRealAuthenticated) return
+      const payload = {
+        surface: 'lesson' as const,
+        refId: lessonId,
+        title: `Lesson: ${lessonId}`,
+        messages: entries.slice(-20).map(e => {
+          const exp = e.blocks.find(b => b.kind === 'explanation')
+          return {
+            id: e.id,
+            ...(e.userQuestion ? { userQuestion: e.userQuestion.slice(0, 480) } : {}),
+            caption: e.caption.slice(0, 580),
+            explanation: exp && exp.kind === 'explanation' ? exp.text.slice(0, 880) : null,
+            source: e.source,
+            applied: Boolean(e.applied),
+          }
+        }),
+      }
+      void fetch('/api/mentor/threads', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => undefined)
+    },
+    [isRealAuthenticated, lessonId],
+  )
 
   // Clear stale unapplied proposals whenever scene.revision advances (e.g. Reset or canvas edit)
   useEffect(() => {
@@ -241,7 +347,7 @@ export function MentorPanel({
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [thread.length])
+  }, [thread.length, pendingQuestion])
 
   const submitQuestion = useCallback(
     async (questionText: string, explicitTurnId?: string) => {
@@ -249,7 +355,7 @@ export function MentorPanel({
       if (!trimmed || loading) return
 
       if (session.status !== 'authenticated') {
-        setDraft(trimmed)
+        updateDraft(trimmed)
         onRequireAuth(
           locale === 'hi'
             ? 'कस्टम प्रश्न पूछने के लिए साइन इन करें (गाइडेड उदाहरण मुफ़्त हैं)'
@@ -292,6 +398,7 @@ export function MentorPanel({
       }
 
       setLoading(true)
+      setPendingQuestion(trimmed)
       setFallbackNotice(null)
 
       try {
@@ -318,6 +425,8 @@ export function MentorPanel({
                 ? 'लाइव मेंटर के लिए साइन इन आवश्यक है'
                 : 'Sign in required for live mentor turns',
             )
+          } else if (data.code === 'QUOTA_EXCEEDED') {
+            emitQuotaExceededToast(locale)
           }
           setFallbackNotice(
             data.code === 'QUOTA_EXCEEDED'
@@ -345,7 +454,11 @@ export function MentorPanel({
           proposedAction: data.proposedAction,
           applied: false,
         }
-        setThread(prev => [...prev.slice(-5), nextEntry])
+        setThread(prev => {
+          const next = [...prev.slice(-5), nextEntry]
+          persistThreadToCloud(next)
+          return next
+        })
         const explanationBlock = data.blocks.find(
           (b): b is Extract<MentorBlock, { kind: 'explanation' }> =>
             b.kind === 'explanation' && b.referencedNode !== null,
@@ -354,7 +467,7 @@ export function MentorPanel({
           explanationBlock?.referencedNode ??
           (data.proposedAction?.type === 'setAvailability' ? data.proposedAction.target : null)
         onHighlightNode?.(refNode ?? null)
-        setDraft('')
+        updateDraft('')
       } catch {
         setFallbackNotice(
           locale === 'hi'
@@ -363,6 +476,7 @@ export function MentorPanel({
         )
       } finally {
         setLoading(false)
+        setPendingQuestion(null)
       }
     },
     [
@@ -374,9 +488,11 @@ export function MentorPanel({
       mode,
       onHighlightNode,
       onRequireAuth,
+      persistThreadToCloud,
       predictionPending,
       session.status,
       stepId,
+      updateDraft,
     ],
   )
 
@@ -562,7 +678,7 @@ export function MentorPanel({
         )}
 
         {/* Scrollable Chat Thread */}
-        {thread.length > 0 ? (
+        {thread.length > 0 || pendingQuestion ? (
           <div className="space-y-3" data-testid="mentor-thread">
             {thread.map(reply => (
               <div key={reply.id} className="space-y-2">
@@ -719,6 +835,21 @@ export function MentorPanel({
                 </div>
               </div>
             ))}
+            {pendingQuestion && (
+              <div className="space-y-2" role="status" data-testid="mentor-pending-turn">
+                <div className="flex justify-end">
+                  <p className="max-w-[88%] rounded-control bg-surface-muted px-3 py-2 text-xs font-medium text-ink">
+                    {pendingQuestion}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 rounded-control border border-border bg-page p-3.5 text-xs text-ink-muted">
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-mentor" aria-hidden="true" />
+                  <span>
+                    {locale === 'hi' ? 'मेंटर सोच रहा है…' : 'Mentor is thinking…'}
+                  </span>
+                </div>
+              </div>
+            )}
             <div ref={scrollEndRef} />
           </div>
         ) : (
@@ -745,7 +876,7 @@ export function MentorPanel({
             id="mentor-question-input"
             type="text"
             value={draft}
-            onChange={e => setDraft(e.target.value)}
+            onChange={e => updateDraft(e.target.value)}
             placeholder={
               locale === 'hi'
                 ? 'हिंदी, Hinglish या English में पूछें...'

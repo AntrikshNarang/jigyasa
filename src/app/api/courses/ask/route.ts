@@ -1,5 +1,12 @@
 import { SectionAskRequestSchema, type SectionAskResponse } from '../../../../learning/contracts/course.ts'
-import { resolveUnifiedDevPolicy } from '../../../../server/dev-access.ts'
+import { resolveApiRequestPolicy } from '../../../../server/auth/supabase.ts'
+import { recordActivityEvent } from '../../../../server/db/activity.ts'
+import { logApiRequest } from '../../../../server/observability/dev-log.ts'
+import {
+  enforceApiBurstLimit,
+  RATE_LIMIT_TIERS,
+  rateLimitedResponse,
+} from '../../../../server/policy/rate-limit.ts'
 import { createSectionMentorHandler } from '../../../../server/sarvam/section-mentor.ts'
 import { createSarvamTransport } from '../../../../server/sarvam/transport.ts'
 
@@ -27,6 +34,7 @@ function reply(body: SectionAskResponse, status?: number): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const started = Date.now()
   const contentLength = Number(request.headers.get('content-length'))
   if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
     return reply({ ok: false, code: 'UNAVAILABLE' }, 413)
@@ -54,8 +62,28 @@ export async function POST(request: Request): Promise<Response> {
     return reply({ ok: false, code: 'UNAVAILABLE' }, 400)
   }
 
-  const { response } = await sectionMentor(parsed.data, {
-    policy: resolveUnifiedDevPolicy(),
+  const { policy, session, hasAuthCookie } = await resolveApiRequestPolicy()
+  const burst = enforceApiBurstLimit(request, 'courses:ask', RATE_LIMIT_TIERS.paidAi, session)
+  if (!burst.ok) {
+    return rateLimitedResponse(burst.retryAfterSec)
+  }
+  const { response } = await sectionMentor(parsed.data, { policy })
+  const status = response.ok ? 200 : STATUS_BY_CODE[response.code]
+  logApiRequest({
+    route: '/api/courses/ask',
+    session,
+    hasAuthCookie,
+    statusCode: status,
+    outcomeCode: response.ok ? (response.isHint ? 'hint' : 'ok') : response.code,
+    ms: Date.now() - started,
   })
-  return reply(response)
+  if (response.ok && session.status === 'authenticated') {
+    void recordActivityEvent(session, {
+      eventType: 'section_tutor_turn',
+      surface: 'planner',
+      refId: parsed.data.sectionTitle.slice(0, 80),
+      meta: { isHint: response.isHint, locale: parsed.data.locale },
+    })
+  }
+  return reply(response, status)
 }

@@ -15,6 +15,13 @@ export const AuthSessionSchema = z.discriminatedUnion('status', [
     userId: ShortIdSchema,
     displayName: z.string().trim().min(1).max(120),
     provider: z.literal('google'),
+    avatarUrl: z
+      .string()
+      .trim()
+      .url()
+      .max(500)
+      .refine(u => u.startsWith('https://'), 'avatarUrl must use https')
+      .optional(),
   }),
 ])
 export type AuthSession = z.infer<typeof AuthSessionSchema>

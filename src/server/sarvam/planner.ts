@@ -18,6 +18,7 @@ import {
   type PlannedObjective,
 } from '../../learning/contracts/course.ts'
 import { rejectDraft, type Rejection } from '../planner/diagnostics.ts'
+import { normalizeKatex } from '../../learning/latex.ts'
 import {
   buildOutline,
   hasBrokenUnit,
@@ -44,9 +45,10 @@ const MODEL = 'sarvam-105b'
 const MAX_OUTLINE_TOKENS = 1100
 const MAX_ROUTER_TOKENS = 420
 const MAX_SECTION_TOKENS = 1400
+const MAX_MCQ_REPAIR_TOKENS = 900
 const MAX_FLOW_TOKENS = 1100
 const MAX_EQ_TOKENS = 900
-const MAX_CHECK_TOKENS = 1400
+const MAX_CHECK_TOKENS = 1800
 
 /** Uncached rates from docs/AFFORDABILITY.md with headroom for parallel split turns. */
 export const PLANNER_MAX_INR = (3000 * 20 + MAX_SECTION_TOKENS * 60) / 1_000_000
@@ -70,7 +72,15 @@ export type VisualRouteKind =
 export type Generated<T, Code> = {
   result:
     | { ok: true; value: T }
-    | { ok: false; code: Code; reason?: Rejection; question?: string; notes?: string; critique?: string }
+    | {
+        ok: false
+        code: Code
+        reason?: Rejection
+        question?: string
+        notes?: string
+        critique?: string
+        lessonValid?: boolean
+      }
   usage: SarvamUsage
   courseLanguage?: ReplyLanguage
 }
@@ -202,23 +212,41 @@ const EqOnlyParseSchema = z.object({
   equationSteps: z.array(EquationStepSchema).min(2).max(6),
 })
 
+const McqRepairSchema = z.strictObject({
+  question: z.string().min(8).max(280),
+  explanation: z.string().min(10).max(460),
+  correctAnswer: z.string().min(1).max(160),
+  wrongAnswers: z.array(z.string().min(1).max(160)).min(2).max(2),
+  hints: z.array(z.string().min(5).max(220)).min(2).max(2),
+})
+
+const McqRepairParseSchema = z.strictObject({
+  question: z.string().min(6),
+  explanation: z.string().min(8),
+  correctAnswer: z.string().min(1),
+  wrongAnswers: z.array(z.string().min(1)).min(2).max(2),
+  hints: z.array(z.string().min(3)).min(2).max(2),
+})
+
 const checkSchema = (ids: [string, ...string[]]) =>
   z.strictObject({
-    working: z.string().min(20).max(600),
+    working: z.string().min(20).max(950),
     isAboutTitle: z.boolean(),
     lessonIsCorrect: z.boolean(),
-    defensibleOptions: z.array(z.enum(ids)).max(ids.length),
-    answerDisclosed: z.boolean(),
+    disclosureKind: z.enum(['none', 'general_rule_only', 'exact_example_or_answer_given']),
+    competingOptionId: z.enum([...ids, 'none']),
     answer: z.enum([...ids, 'unclear']),
   })
 
 const checkParseSchema = (ids: [string, ...string[]]) =>
-  z.strictObject({
+  z.object({
     working: z.string().min(20),
     isAboutTitle: z.boolean(),
     lessonIsCorrect: z.boolean(),
-    defensibleOptions: z.array(z.enum(ids)),
-    answerDisclosed: z.boolean(),
+    disclosureKind: z.enum(['none', 'general_rule_only', 'exact_example_or_answer_given']).optional(),
+    competingOptionId: z.enum([...ids, 'none']).optional(),
+    defensibleOptions: z.array(z.enum(ids)).optional(),
+    answerDisclosed: z.boolean().optional(),
     answer: z.enum([...ids, 'unclear']),
   })
 
@@ -231,11 +259,11 @@ const SHARED =
 
 function languageDirective(lang: ReplyLanguage, useTokens = false): string {
   if (lang === 'hinglish') {
-    return 'LANGUAGE (ROMAN HINGLISH): Write every learner-facing string in natural conversational Hinglish (Roman-script Hindi grammar like hai, hota hai, mein, ko, ke, aur mixed with standard English technical terms). Write numbers as digits.'
+    return 'LANGUAGE (ROMAN HINGLISH): Write every learner-facing string in natural conversational Hinglish (Roman-script Hindi grammar like hai, hota hai, mein, ko, ke, aur mixed with standard English technical terms). Write 100% in Latin/Roman script with ZERO Devanagari characters. Write numbers as digits.'
   }
   if (lang === 'hi') {
     return (
-      'LANGUAGE (DEVANAGARI HINDI): Write every string in clear, natural Hindi (Devanagari script). Keep familiar technical names, formulas, numbers as digits, and units such as HTTP, ISO, f/4, km/h, m/s, and ₹ unchanged. Never reply only in English.' +
+      'LANGUAGE (DEVANAGARI HINDI): Write every string in clear, natural Hindi (Devanagari script). Use natural Hindi words throughout (never mix random English filler words like "end में" or "start करें"; keep only standard technical names, formulas, numbers as digits, and units such as HTTP, ISO, f/4, km/h, m/s, and ₹ unchanged). Never reply only in English.' +
       (useTokens
         ? ' Use each supplied [[T0]], [[T1]] etc. token verbatim wherever its value belongs. Never omit or invent tokens.'
         : '')
@@ -319,14 +347,14 @@ const SECTION_PROMPT = (
     SHARED,
     'Teach ONLY the objective named in `sectionTitle`, suited to `alreadyKnows`.',
     '- If `courseOutline` is supplied, stay strictly scoped to `sectionTitle` (`currentIndex + 1` of `titles`): build naturally on earlier sections without re-teaching them, and do NOT jump ahead into later sections.',
-    '- `lesson`: 3 to 4 concise sentences stating one clear rule/mechanism + 1 concrete worked example (numbers as digits). Leave out any number, date, or comparison you have not verified; use relative timeframes (e.g. "valid for 1 year") rather than assuming today’s calendar date.',
-    '- `question`: test that rule on a NEW scenario with different numbers/entities from the lesson. Teach a rule, then test its application — never ask a bare recall definition. Include every fact needed so EXACTLY ONE option follows unambiguously.',
-    '- `explanation`: work through the question step by step proving why `correctAnswer` is right.',
-    '- `correctAnswer`: concise answer reached by your explanation.',
-    '- `wrongAnswers`: two plausible mistakes, distinct and balanced in length.',
+    '- `lesson`: 3 to 4 concise sentences stating one clear rule/mechanism + 1 concrete worked example (numbers as digits). Leave out any number, date, or comparison you have not verified; use relative durations instead of assuming today’s calendar date.',
+    '- `question`: 1 to 2 crisp sentences (under 220 characters) testing that rule on a NEW scenario with different numbers/entities from the lesson. Teach a rule, then test its application — never ask a bare recall definition. NEVER embed inline A)/B)/C)/D) choice lists or a "Question:" prefix. Include every fact needed so EXACTLY ONE option follows unambiguously.',
+    '- `explanation`: concise step-by-step proof (under 420 characters) showing why `correctAnswer` is right.',
+    '- `correctAnswer`: concise answer (under 110 characters) reached by your explanation.',
+    '- `wrongAnswers`: two plausible mistakes (under 110 characters each), distinct and balanced in length. NEVER write self-confessing meta-labels like "wrong formula", "incorrect rate", or "गलत दर" — every distractor must look like a realistic learner error.',
     '- `hints`: two non-spoiling progressive hints pointing to the rule without naming the winning option.',
     hasCalcSkill
-      ? '- An interactive calculator widget renders beside this section, so ask a crisp conceptual or single-step application question whose arithmetic is simple and 100% transparent.'
+      ? '- Keep scenario numbers clean so the learner can verify every step transparently.'
       : '',
     factNote(facts),
     languageDirective(lang, useTokens),
@@ -357,7 +385,8 @@ const EQ_ONLY_PROMPT = (lang: ReplyLanguage) =>
     'You build ONE compact step-by-step KaTeX equation derivation for a Jigyasa course section. Return ONE strict JSON object.',
     SHARED,
     '- `equationSteps`: 3..5 crisp ordered steps (`operationLabel`, valid KaTeX `expressionLatex`, concise 1-sentence `explanation`).',
-    '- LATEX SYNTAX: Always use valid KaTeX commands (`\\frac{a}{b}`, `\\pm`, `\\sqrt{x}`, `\\cdot`, `^`, `_`). NEVER write raw ASCII fractions like `{a}/{b}` or `+-`.',
+    '- CONCRETE TRANSFORMATION: Work through a concrete example step by step so EVERY step has a distinct `expressionLatex` (NEVER repeat the same formula across two steps!).',
+    '- LATEX & ARITHMETIC ACCURACY: Always use valid KaTeX commands (`\\frac{a}{b}`, `\\pm`, `\\sqrt{x}`, `\\cdot`, `^`, `_`). NEVER write raw ASCII fractions like `{a}/{b}` or `+-`. Double-check every sign, square, and fraction across steps.',
     languageDirective(lang),
   ].join('\n')
 
@@ -366,12 +395,30 @@ const CHECK_PROMPT = (facts: string | null) =>
     'You are an independent blind verifier checking one lesson and question before a learner sees them. You do NOT see the answer key.',
     SHARED,
     factNote(facts),
-    '- `working`: in at most 90 English words, check the lesson against reviewed facts and solve the question step by step from scratch.',
+    '- `working`: in at most 140 English words, check the lesson against reviewed facts (using `priorSections` and `visualSummary` if supplied) and solve the question step by step from scratch.',
     '- `isAboutTitle`: true if the lesson and question teach `title` and support `goal`.',
     '- `lessonIsCorrect`: false ONLY if the lesson states a genuine factual error or calculation mistake. Otherwise true.',
-    '- `answerDisclosed`: true ONLY if the lesson solves the EXACT SAME numbers/scenario as the question or explicitly reveals the winning option. Teaching the general rule or naming compared options is good pedagogy (`answerDisclosed: false`).',
-    '- `defensibleOptions`: list every option ID logically defensible from the stated facts.',
-    '- `answer`: the single option ID your working proves, or `unclear` if a needed fact is missing, no option is right, or multiple options are equally valid.',
+    '- `disclosureKind`:',
+    '  • `exact_example_or_answer_given`: ONLY if the lesson solves the exact same numbers/scenario as the question or explicitly reveals the winning option.',
+    '  • `general_rule_only`: the lesson explains the general mechanism, principle, or compared terms (which lets a learner deduce the answer on a NEW scenario) — this is GOOD pedagogy.',
+    '  • `none`: no overlap at all.',
+    '- `answer`: the single option ID your working proves, or `unclear` ONLY if a needed fact is missing, no option is right, or two options are genuinely equally valid under the exact stated facts.',
+    '- `competingOptionId`: `none` unless another option ID is genuinely equally valid under the exact stated facts (do NOT flag a clearly inferior or unstated edge-case distractor).',
+  ]
+    .filter(Boolean)
+    .join('\n')
+
+const MCQ_REPAIR_PROMPT = (lang: ReplyLanguage, facts: string | null, critique: string) =>
+  [
+    'You repair ONLY the multiple-choice question for a verified Jigyasa lesson section. Keep alignment with the supplied `verifiedLesson`.',
+    SHARED,
+    '- Write a brand-new, crisp scenario question (1–2 sentences, under 220 characters) applying the rule taught in `verifiedLesson` to NEW entities/numbers (never reuse the lesson example). NEVER embed inline A)/B)/C)/D) choice lists or a "Question:" prefix.',
+    '- Include every concrete fact needed inside `question` so EXACTLY ONE option is unambiguously right.',
+    '- `correctAnswer` & `wrongAnswers`: concise (under 110 characters each), clearly distinct, plausible mistakes (never self-confessing labels like "wrong rate", balanced length).',
+    '- `hints`: two progressive hints pointing to the rule without naming the winning option.',
+    factNote(facts),
+    languageDirective(lang, false),
+    `WHY THE PREVIOUS QUESTION FAILED (FIX THIS COMPLETELY):\n${critique}`,
   ]
     .filter(Boolean)
     .join('\n')
@@ -416,6 +463,14 @@ async function ask(
 }
 
 const plain = (text: string) => text.replace(/\*\*|`/g, '').trim()
+
+const PROMPT_LEAK_RE =
+  /interactive calculator widget|renders beside this section|rejectedQuestion|reviewerNotes|sectionTitle|courseOutline|predictionQuestion|wrongAnswers|correctAnswer|response_format/i
+const INLINE_CHOICE_LIST_RE = /(?:^|\s)\(?[A-D]\)\s+.{1,80}(?:^|\s)\(?[B-D]\)\s+/
+
+function stripQuestionPrefix(text: string): string {
+  return plain(text).replace(/^(?:question|प्रश्न)\s*[:：\-–]\s*/i, '').trim()
+}
 
 function isValidFlowStructure(flow: InteractiveFlow): boolean {
   const ids = new Set(flow.nodes.map(n => n.id))
@@ -628,9 +683,26 @@ export function reviewSection(
         ? topicSupport(request.objectiveTitle, '').visualId
         : null
 
-  const answer = plain(draft.correctAnswer).slice(0, 160)
-  const labels = [answer, ...draft.wrongAnswers.map(w => plain(w).slice(0, 160))]
-  const shift = [...draft.question].reduce((sum, letter) => sum + letter.codePointAt(0)!, 0) % labels.length
+  const rawLesson = plain(draft.lesson)
+  const rawQuestion = stripQuestionPrefix(draft.question)
+  const rawExplanation = plain(draft.explanation)
+  const answer = plain(draft.correctAnswer)
+  const wrongLabels = draft.wrongAnswers.map(w => plain(w))
+  const labels = [answer, ...wrongLabels]
+
+  // Reject overlong fields instead of silently truncating mid-sentence, and reject inline A)/B)/C) lists or prompt leaks
+  if (
+    rawLesson.length > 940 ||
+    rawQuestion.length > 315 ||
+    rawExplanation.length > 590 ||
+    labels.some(l => l.length > 158) ||
+    INLINE_CHOICE_LIST_RE.test(rawQuestion) ||
+    [rawLesson, rawQuestion, rawExplanation, ...labels, ...draft.hints].some(s => PROMPT_LEAK_RE.test(s))
+  ) {
+    return rejectDraft('UNAVAILABLE', 'invalid_draft')
+  }
+
+  const shift = [...rawQuestion].reduce((sum, letter) => sum + letter.codePointAt(0)!, 0) % labels.length
   const options = labels.map((label, index) => ({
     id: `option-${((index + shift) % labels.length) + 1}`,
     label,
@@ -674,17 +746,17 @@ export function reviewSection(
     objectiveId: request.objectiveId,
     locale,
     title: request.objectiveTitle,
-    instruction: plain(draft.lesson).slice(0, 950),
+    instruction: rawLesson,
     activityId: 'concept-check',
     ...(specialistSkillId ? { visual: { skillId: specialistSkillId, input: {} } } : {}),
     ...(hasFlow && extras?.flow ? { flow: alignFlowStepsTopologically(extras.flow) } : {}),
     ...(hasEq && extras?.equationSteps ? { equationSteps: extras.equationSteps.slice(0, 6) } : {}),
     formatLabel,
-    predictionQuestion: plain(draft.question).slice(0, 320),
+    predictionQuestion: rawQuestion,
     options,
     correctOptionId,
     hints: filteredHints.slice(0, 2),
-    explanation: plain(draft.explanation).slice(0, 600),
+    explanation: rawExplanation,
   })
   if (!section.success) return rejectDraft('UNAVAILABLE', 'invalid_draft')
   const value = section.data
@@ -692,7 +764,13 @@ export function reviewSection(
     return rejectDraft('UNAVAILABLE', 'duplicate_options')
   }
   const prose = [value.instruction, value.predictionQuestion, value.explanation, ...value.hints]
-  if (!prose.every(text => isInLanguage(text, locale, isHinglish)) || [...prose, ...labels].some(hasBrokenUnit)) {
+  const coreProse = `${value.instruction} ${value.predictionQuestion} ${value.explanation}`
+  const langOk =
+    locale === 'hi' && !isHinglish
+      ? isInLanguage(coreProse, 'hi', false, 0.45) &&
+        value.hints.every(h => isInLanguage(h, 'hi', false, 0.2))
+      : prose.every(text => isInLanguage(text, locale, isHinglish))
+  if (!langOk || [...prose, ...labels].some(hasBrokenUnit)) {
     return rejectDraft('TRANSLATION_INTEGRITY_FAILED', 'wrong_language')
   }
   if (invalidAnswer(value) || prose.some(invalidMath)) {
@@ -777,7 +855,14 @@ export async function generateVisualAttachment(
       totalUsage = addUsage(totalUsage, usage)
       const parsed = EqOnlyParseSchema.safeParse(json)
       if (parsed.success && parsed.data.equationSteps.length >= 2) {
-        return { flow: null, equationSteps: parsed.data.equationSteps.slice(0, 5), usage: totalUsage }
+        const cleaned = parsed.data.equationSteps.slice(0, 5).map(step => ({
+          ...step,
+          expressionLatex: normalizeKatex(step.expressionLatex),
+        }))
+        const uniqueExprs = new Set(cleaned.map(s => s.expressionLatex.replace(/\s+/g, '')))
+        if (uniqueExprs.size === cleaned.length) {
+          return { flow: null, equationSteps: cleaned, usage: totalUsage }
+        }
       }
     }
     return { flow: null, equationSteps: null, usage: totalUsage }
@@ -790,6 +875,9 @@ export interface RejectedAttempt {
   reason?: Rejection
   question?: string
   notes?: string
+  previousLesson?: string
+  previousCorrectAnswer?: string
+  previousWrongAnswers?: string[]
 }
 
 export async function generateSection(
@@ -847,7 +935,14 @@ export async function generateSection(
           terms: title.terms,
           questionType: request.exerciseType,
           ...(request.outlineContext ? { courseOutline: request.outlineContext } : {}),
+          ...(options?.rejected?.previousLesson ? { previousLesson: options.rejected.previousLesson } : {}),
           ...(options?.rejected?.question ? { rejectedQuestion: options.rejected.question } : {}),
+          ...(options?.rejected?.previousCorrectAnswer
+            ? { previousCorrectAnswer: options.rejected.previousCorrectAnswer }
+            : {}),
+          ...(options?.rejected?.previousWrongAnswers?.length
+            ? { previousWrongAnswers: options.rejected.previousWrongAnswers }
+            : {}),
           ...(options?.rejected?.notes ? { reviewerNotes: options.rejected.notes } : {}),
         },
         MAX_SECTION_TOKENS,
@@ -894,30 +989,121 @@ export async function generateSection(
   }
 }
 
+/**
+ * Fast MCQ-only repair path when `lessonIsCorrect && isAboutTitle` already passed.
+ * Preserves the verified lesson & visual while writing a fresh, unambiguous scenario question.
+ */
+export async function repairSectionQuestion(
+  transport: SarvamTransport,
+  request: ExpandSectionRequest,
+  verifiedSection: ExpandedSection,
+  options: {
+    route: RoutedSectionPlan
+    critique: string
+    temperature?: number
+    skipHeuristicLeak?: boolean
+  },
+): Promise<Generated<ExpandedSection, SectionFailure>> {
+  const replyLanguage: ReplyLanguage = request.courseLanguage ?? options.route.replyLanguage
+  const allowHinglish = replyLanguage === 'hinglish'
+  const visualKind = options.route.visualKind
+  const facts = visualKind in COURSE_VISUALS ? COURSE_VISUALS[visualKind].facts : null
+  const prevCorrect =
+    verifiedSection.options.find(o => o.id === verifiedSection.correctOptionId)?.label ?? ''
+  const prevWrongs = verifiedSection.options
+    .filter(o => o.id !== verifiedSection.correctOptionId)
+    .map(o => o.label)
+
+  const { json, usage } = await ask(
+    transport,
+    'jigyasa_mcq_repair',
+    McqRepairSchema,
+    MCQ_REPAIR_PROMPT(replyLanguage, facts, options.critique),
+    {
+      goal: request.goal,
+      sectionTitle: request.objectiveTitle,
+      verifiedLesson: verifiedSection.instruction,
+      failedQuestion: verifiedSection.predictionQuestion,
+      failedCorrectAnswer: prevCorrect,
+      failedWrongAnswers: prevWrongs,
+    },
+    MAX_MCQ_REPAIR_TOKENS,
+    options.temperature ?? 0.4,
+  )
+  const parsed = McqRepairParseSchema.safeParse(json)
+  if (!parsed.success) {
+    return { usage, result: rejectDraft('UNAVAILABLE', 'invalid_draft') }
+  }
+  const reviewed = reviewSection(
+    { lesson: verifiedSection.instruction, ...parsed.data },
+    request,
+    {
+      replyLanguage,
+      allowHinglish,
+      visualKind,
+      flow: verifiedSection.flow ?? null,
+      equationSteps: verifiedSection.equationSteps ?? null,
+      skipHeuristicLeak: options.skipHeuristicLeak,
+    },
+  )
+  return {
+    usage,
+    result: reviewed.ok ? reviewed : { ...reviewed, question: parsed.data.question },
+  }
+}
+
 // ============================================================================
-// Stage 3: Calibrated Blind Independent Verifier (returns actionable critique!)
+// Stage 3: Calibrated Blind Independent Verifier (returns de-obfuscated critique!)
 // ============================================================================
+
+function humanizeOptionIds(text: string, choices: readonly { id: string; label: string }[]): string {
+  let out = text
+  for (const c of choices) {
+    out = out.replaceAll(c.id, `"${c.label}"`)
+  }
+  return out
+}
 
 export async function checkSection(
   transport: SarvamTransport,
   section: ExpandedSection,
   goal: string,
+  context?: {
+    coveredSummaries?: readonly string[]
+    factsOverride?: string | null
+  },
 ): Promise<Generated<true, SectionFailure>> {
   const { title, instruction, predictionQuestion, options: choices, correctOptionId } = section
   const optionIds = choices.map(option => option.id) as [string, ...string[]]
   const schema = checkSchema(optionIds)
   const parseSchema = checkParseSchema(optionIds)
   const facts =
-    section.visual?.skillId && section.visual.skillId in COURSE_VISUALS
-      ? COURSE_VISUALS[section.visual.skillId].facts
-      : topicSupport(title, goal).facts
+    context && 'factsOverride' in context
+      ? (context.factsOverride ?? null)
+      : section.visual?.skillId && section.visual.skillId in COURSE_VISUALS
+        ? COURSE_VISUALS[section.visual.skillId].facts
+        : topicSupport(title, goal).facts
+
+  const visualSummary = section.flow
+    ? `Diagram flow: ${section.flow.nodes.map(n => n.label).join(' -> ')}`
+    : section.equationSteps?.length
+      ? `Equation steps: ${section.equationSteps.map(s => s.expressionLatex).join(' ; ')}`
+      : undefined
 
   const { json, usage } = await ask(
     transport,
     'jigyasa_check',
     schema,
     CHECK_PROMPT(facts),
-    { goal, title, lesson: instruction, question: predictionQuestion, options: choices },
+    {
+      goal,
+      title,
+      lesson: instruction,
+      question: predictionQuestion,
+      options: choices,
+      ...(context?.coveredSummaries?.length ? { priorSections: context.coveredSummaries } : {}),
+      ...(visualSummary ? { visualSummary } : {}),
+    },
     MAX_CHECK_TOKENS,
     0,
   )
@@ -928,19 +1114,28 @@ export async function checkSection(
       result: {
         ...rejectDraft('UNAVAILABLE', 'invalid_checker_reply'),
         question: predictionQuestion,
+        lessonValid: false,
         critique: 'Verifier failed to parse; simplify question and explanation.',
       },
     }
   }
   const v = verdict.data
-  if (v.answerDisclosed) {
+  const readableWorking = humanizeOptionIds(v.working, choices).slice(0, 380)
+  const lessonValid = v.isAboutTitle && v.lessonIsCorrect
+
+  const isExactDisclosure =
+    v.disclosureKind !== undefined
+      ? v.disclosureKind === 'exact_example_or_answer_given'
+      : Boolean(v.answerDisclosed)
+  if (isExactDisclosure) {
     return {
       usage,
       result: {
         ...rejectDraft('ANSWER_LEAK_DETECTED', 'answer_disclosed'),
         question: predictionQuestion,
-        notes: v.working,
-        critique: `Fix (do not disclose answer or reuse worked example). Verifier notes: ${v.working.slice(0, 320)}`,
+        notes: readableWorking,
+        lessonValid,
+        critique: `The question reused the lesson's worked example or was explicitly given away. Write a fresh scenario testing the rule on new numbers/entities. Notes: ${readableWorking}`,
       },
     }
   }
@@ -950,8 +1145,9 @@ export async function checkSection(
       result: {
         ...rejectDraft('UNAVAILABLE', 'off_topic'),
         question: predictionQuestion,
-        notes: v.working,
-        critique: `Fix (keep lesson & question strictly about the objective title). Verifier notes: ${v.working.slice(0, 320)}`,
+        notes: readableWorking,
+        lessonValid: false,
+        critique: `Keep lesson & question strictly about "${title}". Notes: ${readableWorking}`,
       },
     }
   }
@@ -961,30 +1157,51 @@ export async function checkSection(
       result: {
         ...rejectDraft('UNAVAILABLE', 'incorrect_lesson'),
         question: predictionQuestion,
-        notes: v.working,
-        critique: `Fix (correct factual, directional, or arithmetic mistake in the lesson). Verifier notes: ${v.working.slice(0, 320)}`,
+        notes: readableWorking,
+        lessonValid: false,
+        critique: `Correct the factual, directional, or arithmetic mistake in the lesson. Notes: ${readableWorking}`,
       },
     }
   }
-  if (v.answer === 'unclear' || v.defensibleOptions.length !== 1) {
+
+  const hasCompetingOption =
+    v.competingOptionId !== undefined
+      ? v.competingOptionId !== 'none' && v.competingOptionId !== v.answer
+      : Array.isArray(v.defensibleOptions) && v.defensibleOptions.length !== 1
+
+  if (v.answer === 'unclear' || hasCompetingOption) {
+    const competingLabel =
+      v.competingOptionId && v.competingOptionId !== 'none'
+        ? choices.find(c => c.id === v.competingOptionId)?.label ?? v.competingOptionId
+        : (v.defensibleOptions ?? [])
+            .map(id => choices.find(c => c.id === id)?.label ?? id)
+            .join(', ')
     return {
       usage,
       result: {
         ...rejectDraft('UNAVAILABLE', 'ambiguous_options'),
         question: predictionQuestion,
-        notes: v.working,
-        critique: `Fix (make exactly one option unambiguously right; got defensible=${v.defensibleOptions.join(',') || 'none'}). Verifier notes: ${v.working.slice(0, 320)}`,
+        notes: readableWorking,
+        lessonValid: true,
+        critique: `Make exactly one option unambiguously right (competing/ambiguous: ${competingLabel || 'unclear'}). State every needed condition in the question and make wrong options clearly distinct. Notes: ${readableWorking}`,
       },
     }
   }
-  if (v.defensibleOptions[0] !== correctOptionId || v.answer !== correctOptionId) {
+
+  const pickedCorrect =
+    v.answer === correctOptionId &&
+    (!Array.isArray(v.defensibleOptions) || v.defensibleOptions[0] === correctOptionId)
+  if (!pickedCorrect) {
+    const pickedLabel = choices.find(c => c.id === v.answer)?.label ?? v.answer
+    const expectedLabel = choices.find(c => c.id === correctOptionId)?.label ?? correctOptionId
     return {
       usage,
       result: {
         ...rejectDraft('UNAVAILABLE', 'answer_mismatch'),
         question: predictionQuestion,
-        notes: v.working,
-        critique: `Fix (independent solver picked ${v.answer} instead of ${correctOptionId}). Verifier notes: ${v.working.slice(0, 320)}`,
+        notes: readableWorking,
+        lessonValid: true,
+        critique: `Independent solver picked "${pickedLabel}" instead of "${expectedLabel}". Solve step-by-step and make the right option unambiguously follow from the question. Notes: ${readableWorking}`,
       },
     }
   }

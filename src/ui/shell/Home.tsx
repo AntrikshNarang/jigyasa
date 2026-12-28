@@ -43,7 +43,7 @@ export function Goal() {
   const [message, setMessage] = useState('')
   const [goal, setGoal] = useState(emptyGoal)
   const [example, setExample] = useState('')
-  const ready = example !== ''
+  const [ready, setReady] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     const saved = readGoal() ?? emptyGoal
@@ -51,6 +51,7 @@ export function Goal() {
     const typed = box.current?.value
     setGoal(typed || isRefresh() ? { ...saved, goal: typed ?? '', experience: '' } : saved)
     setExample(nextExample())
+    setReady(true)
   }, [])
   return <section id="goal">
     <div className="goal-heading">
@@ -70,14 +71,22 @@ export function Goal() {
       router.push(PLANNER_ROUTE)
     }}>
       <textarea ref={box} aria-label="Learning goal" autoComplete="off" required
-        placeholder={example && `Describe a skill or topic, like ${example}…`} maxLength={MAX_GOAL}
+        placeholder={example ? `Describe a skill or topic, like ${example}…` : 'Describe a skill or topic…'} maxLength={MAX_GOAL}
         value={goal.goal} onChange={e => setGoal({ ...goal, goal: e.target.value, experience: '' })} />
       <div className="options">
-        <label><Globe aria-hidden="true" /><select disabled={!ready} aria-label="Preferred language" value={goal.locale}
-          onChange={e => setGoal({ ...goal, locale: e.target.value === 'hi' ? 'hi' : 'en' })}>
-          <option value="en">English</option><option value="hi">Hindi</option>
+        <label><Globe aria-hidden="true" /><select aria-label="Preferred language"
+          value={goal.courseLanguage === 'hinglish' ? 'hinglish' : goal.locale}
+          onChange={e => {
+            const v = e.target.value
+            if (v === 'hinglish') setGoal({ ...goal, locale: 'en', courseLanguage: 'hinglish' })
+            else if (v === 'hi') setGoal({ ...goal, locale: 'hi', courseLanguage: 'hi' })
+            else setGoal({ ...goal, locale: 'en', courseLanguage: 'en' })
+          }}>
+          <option value="en">English</option>
+          <option value="hi">Hindi</option>
+          <option value="hinglish">Hinglish</option>
         </select><ChevronDown aria-hidden="true" /></label>
-        <label><Clock3 aria-hidden="true" /><select disabled={!ready} aria-label="Study time" value={goal.minutes}
+        <label><Clock3 aria-hidden="true" /><select aria-label="Study time" value={goal.minutes}
           onChange={e => setGoal({ ...goal, minutes: Number(e.target.value) })}>
           {STUDY_TIMES.map(time => <option key={time} value={time}>{time} min</option>)}
         </select><ChevronDown aria-hidden="true" /></label>

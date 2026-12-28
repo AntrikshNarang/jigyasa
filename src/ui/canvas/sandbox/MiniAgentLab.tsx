@@ -493,8 +493,8 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-pending" aria-hidden="true" />
             <span>
               {locale === 'hi'
-                ? 'लाइव मिनी एजेंट पब्लिक प्रीव्यू में साइन-इन और दैनिक सीमा (#10/#12) जुड़ने तक बंद है। ऊपर सभी 9 इंटरैक्टिव विज़ुअल कौशल और ओपन सैंडबॉक्स मुफ़्त में आज़माएँ!'
-                : 'Live Mini Agent generation is gated on public preview until sign-in & daily allowance (#10/#12) are wired. All 9 Visual Skills and Open Sandbox above work free with zero spend.'}
+                ? 'लाइव मिनी एजेंट का उपयोग करने के लिए साइन इन करें या ऊपर दिए गए सभी 9 इंटरैक्टिव विज़ुअल कौशल और ओपन सैंडबॉक्स मुफ़्त में आज़माएँ।'
+                : 'Quick AI mini-lesson generation is currently available in local preview. Explore all 9 Visual Skills, Open Sandbox, and full courses in Explore.'}
             </span>
           </div>
         )}
@@ -574,27 +574,26 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
           <div className="rounded-control border border-border bg-page p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-surface-selected px-2 py-0.5 font-mono text-xs font-semibold text-ink">
+                <span className="rounded bg-surface-selected px-2 py-0.5 text-xs font-semibold text-ink">
                   {lesson.subject}
                 </span>
-                <span className="rounded bg-surface px-2 py-0.5 font-mono text-xs text-ink-muted">
-                  visualKind: {lesson.visualKind}
-                </span>
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-xs font-semibold',
-                    runState.verification.valid
-                      ? 'bg-surface text-healthy'
-                      : 'bg-red-50 text-offline',
-                  )}
-                >
-                  {runState.verification.valid ? 'Verified ✓' : `Issues: ${runState.verification.issues.length}`}
-                </span>
+                {runState.verification.valid && (
+                  <span className="inline-flex items-center gap-1 rounded bg-surface px-2 py-0.5 text-xs font-semibold text-healthy">
+                    Verified ✓
+                  </span>
+                )}
+                {process.env.NODE_ENV !== 'production' && showTelemetry && (
+                  <span className="rounded bg-surface px-2 py-0.5 font-mono text-xs text-ink-muted">
+                    {lesson.visualKind}
+                  </span>
+                )}
               </div>
-              <span className="font-mono text-xs text-ink-muted">
-                {runState.ms}ms · out {runState.usage.outputTokens ?? '?'} tok · ~₹
-                {runState.estimatedInr.toFixed(4)}
-              </span>
+              {process.env.NODE_ENV !== 'production' && showTelemetry && (
+                <span className="font-mono text-xs text-ink-muted">
+                  {runState.ms}ms · out {runState.usage.outputTokens ?? '?'} tok · ~₹
+                  {runState.estimatedInr.toFixed(4)}
+                </span>
+              )}
             </div>
             <h3 className="mt-2 font-display text-2xl font-semibold text-ink">{lesson.title}</h3>
             <p className="mt-1 text-sm text-ink-muted">{lesson.summary}</p>
@@ -817,20 +816,22 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
                 )}
               </div>
 
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setShowTelemetry(v => !v)}
-                  className="text-xs font-medium text-ink-muted underline-offset-2 hover:underline"
-                >
-                  {showTelemetry ? 'Hide raw Sarvam JSON trace' : 'Inspect raw Sarvam JSON trace'}
-                </button>
-                {showTelemetry && (
-                  <pre className="mt-2 max-h-48 overflow-auto rounded bg-canvas p-3 font-mono text-[11px] text-on-canvas-muted">
-                    {JSON.stringify(runState, null, 2)}
-                  </pre>
-                )}
-              </div>
+              {process.env.NODE_ENV !== 'production' && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowTelemetry(v => !v)}
+                    className="text-xs font-medium text-ink-muted underline-offset-2 hover:underline"
+                  >
+                    {showTelemetry ? 'Hide developer trace' : 'Show developer trace'}
+                  </button>
+                  {showTelemetry && (
+                    <pre className="mt-2 max-h-48 overflow-auto rounded bg-canvas p-3 font-mono text-[11px] text-on-canvas-muted">
+                      {JSON.stringify(runState, null, 2)}
+                    </pre>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

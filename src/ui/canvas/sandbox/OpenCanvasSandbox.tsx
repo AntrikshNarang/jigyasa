@@ -20,7 +20,7 @@ import {
   type EdgeChange,
   type NodeChange,
 } from '@xyflow/react'
-import { ArrowLeftRight, Bot, Code2, Eraser, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react'
+import { ArrowLeftRight, Bot, ChevronDown, ChevronUp, Code2, Eraser, Plus, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react'
 import type {
   AuthSession,
   FlowPatch,
@@ -216,6 +216,7 @@ function InnerOpenCanvasSandbox({
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null)
   const [showJson, setShowJson] = useState(false)
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false)
   const [counter, setCounter] = useState(1)
 
   useEffect(() => {
@@ -469,22 +470,24 @@ function InnerOpenCanvasSandbox({
       {/* Header & Presets */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-canvas-bar px-4 py-3 text-on-canvas">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-highlight">
-            {locale === 'hi' ? 'ओपन सैंडबॉक्स · Eraser / Miro शैली' : 'Open Sandbox · Eraser / Miro Style'}
-          </span>
           <h2 className="text-base font-semibold text-on-canvas">
             {locale === 'hi'
-              ? 'आइकन चुनें, खींचें, कनेक्ट करें और नाम या तीर बदलें'
-              : 'Drag or click icon components, connect handles, swap icons & style edges'}
+              ? 'इंटरैक्टिव डायग्राम सैंडबॉक्स'
+              : 'Interactive Diagram Sandbox'}
           </h2>
+          <p className="mt-0.5 text-xs text-on-canvas-muted">
+            {locale === 'hi'
+              ? 'घटक जोड़ें, हैंडल कनेक्ट करें, या फ्लो मेंटर से बदलाव पूछें'
+              : 'Add components, connect handles, or ask Flow Mentor to edit this diagram'}
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0 [scrollbar-width:none]">
           {Object.entries(SANDBOX_PRESETS).map(([key, p]) => (
             <button
               key={key}
               type="button"
               onClick={() => loadPreset(key)}
-              className="min-h-11 rounded-control border border-node bg-node px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:border-highlight"
+              className="min-h-11 shrink-0 whitespace-nowrap rounded-control border border-node bg-node px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:border-highlight"
             >
               {p.label}
             </button>
@@ -494,7 +497,7 @@ function InnerOpenCanvasSandbox({
             disabled={undoStack.length === 0}
             data-testid="sandbox-undo-btn"
             onClick={handleUndo}
-            className="inline-flex min-h-11 items-center gap-1 rounded-control border border-node bg-canvas px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:bg-node disabled:opacity-40"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-control border border-node bg-canvas px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:bg-node disabled:opacity-40"
           >
             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
             {locale === 'hi' ? 'पूर्ववत (Undo)' : 'Undo'}
@@ -502,83 +505,107 @@ function InnerOpenCanvasSandbox({
           <button
             type="button"
             onClick={() => loadPreset('blank')}
-            className="inline-flex min-h-11 items-center gap-1 rounded-control border border-node bg-canvas px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:bg-node"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-control border border-node bg-canvas px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:bg-node"
           >
             <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
             {locale === 'hi' ? 'खाली करें' : 'Blank'}
           </button>
-          <button
-            type="button"
-            aria-pressed={showJson}
-            onClick={() => {
-              setShowJson(v => !v)
-              playSoundCue('tick')
-            }}
-            className="inline-flex min-h-11 items-center gap-1 rounded-control border border-node bg-canvas px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:bg-node"
-          >
-            <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-            JSON
-          </button>
+          {process.env.NODE_ENV !== 'production' && (
+            <button
+              type="button"
+              aria-pressed={showJson}
+              onClick={() => {
+                setShowJson(v => !v)
+                playSoundCue('tick')
+              }}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-control border border-node bg-canvas px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:bg-node"
+            >
+              <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+              JSON
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Sectioned Component Palette Bar WITH Matching Canvas Icons */}
-      <div className="border-b border-border bg-page px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Component category">
-            {(
-              [
-                { id: 'cloud', en: 'Cloud & System Design (11)', hi: 'क्लाउड / सिस्टम डिज़ाइन (11)' },
-                { id: 'concept', en: 'Science / CS / Process (6)', hi: 'विज्ञान / CS / प्रक्रिया (6)' },
-                { id: 'generic', en: 'Generic Boxes & Notes (3)', hi: 'सामान्य बॉक्स / नोट्स (3)' },
-              ] as const
-            ).map(tab => (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={paletteTab === tab.id}
-                onClick={() => {
-                  setPaletteTab(tab.id)
-                  playSoundCue('tick')
-                }}
-                className={cn(
-                  'min-h-11 rounded-control border px-3 py-1.5 text-xs font-semibold',
-                  paletteTab === tab.id
-                    ? 'border-accent bg-accent text-white'
-                    : 'border-border bg-surface text-ink hover:bg-surface-muted',
-                )}
-              >
-                {locale === 'hi' ? tab.hi : tab.en}
-              </button>
-            ))}
-          </div>
-          <span className="text-xs text-ink-muted">
-            {locale === 'hi'
-              ? 'जोड़ने के लिए क्लिक या ड्रैग करें · दाएँ हैंडल से बाएँ हैंडल जोड़ें'
-              : 'Click or drag onto canvas · drag right handle → left handle to connect'}
+      {/* Sectioned Component Palette Bar WITH Matching Canvas Icons (collapsible on mobile) */}
+      <div className="border-b border-border bg-page px-4 py-2.5 md:py-3">
+        <div className="flex items-center justify-between gap-2 md:hidden">
+          <button
+            type="button"
+            aria-expanded={mobilePaletteOpen}
+            onClick={() => setMobilePaletteOpen(v => !v)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-muted"
+          >
+            <Plus className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            {locale === 'hi' ? 'घटक जोड़ें' : 'Add component'}
+            {mobilePaletteOpen ? (
+              <ChevronUp className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+            )}
+          </button>
+          <span className="font-mono text-xs text-ink-muted">
+            {nodes.length} nodes · {edges.length} links
           </span>
         </div>
 
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          {paletteItems.map(item => {
-            const Icon = KIND_ICON[item.kind]
-            const accent = KIND_ACCENT[item.kind]
-            return (
-              <button
-                key={item.kind}
-                type="button"
-                draggable
-                onDragStart={e => handleDragStart(e, item.kind)}
-                onClick={() => addPaletteNode(item.kind)}
-                className="inline-flex min-h-11 cursor-grab items-center gap-2 rounded-control border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:border-accent hover:bg-surface-selected active:cursor-grabbing"
-              >
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-canvas">
-                  <Icon className={cn('h-3.5 w-3.5', accent)} />
-                </span>
-                <span>{item.label[locale]}</span>
-              </button>
-            )
-          })}
+        <div className={cn(mobilePaletteOpen ? 'mt-2.5 block' : 'hidden md:block')}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Component category">
+              {(
+                [
+                  { id: 'cloud', en: 'Cloud & System Design (11)', hi: 'क्लाउड / सिस्टम डिज़ाइन (11)' },
+                  { id: 'concept', en: 'Science / CS / Process (6)', hi: 'विज्ञान / CS / प्रक्रिया (6)' },
+                  { id: 'generic', en: 'Generic Boxes & Notes (3)', hi: 'सामान्य बॉक्स / नोट्स (3)' },
+                ] as const
+              ).map(tab => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={paletteTab === tab.id}
+                  onClick={() => {
+                    setPaletteTab(tab.id)
+                    playSoundCue('tick')
+                  }}
+                  className={cn(
+                    'min-h-11 rounded-control border px-3 py-1.5 text-xs font-semibold',
+                    paletteTab === tab.id
+                      ? 'border-accent bg-accent text-white'
+                      : 'border-border bg-surface text-ink hover:bg-surface-muted',
+                  )}
+                >
+                  {locale === 'hi' ? tab.hi : tab.en}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-ink-muted">
+              {locale === 'hi'
+                ? 'जोड़ने के लिए क्लिक या ड्रैग करें · दाएँ हैंडल से बाएँ हैंडल जोड़ें'
+                : 'Click or drag onto canvas · drag right handle → left handle to connect'}
+            </span>
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {paletteItems.map(item => {
+              const Icon = KIND_ICON[item.kind]
+              const accent = KIND_ACCENT[item.kind]
+              return (
+                <button
+                  key={item.kind}
+                  type="button"
+                  draggable
+                  onDragStart={e => handleDragStart(e, item.kind)}
+                  onClick={() => addPaletteNode(item.kind)}
+                  className="inline-flex min-h-11 cursor-grab items-center gap-2 rounded-control border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:border-accent hover:bg-surface-selected active:cursor-grabbing"
+                >
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-canvas">
+                    <Icon className={cn('h-3.5 w-3.5', accent)} />
+                  </span>
+                  <span>{item.label[locale]}</span>
+                </button>
+              )
+            })}
+          </div>
         </div>
       </div>
 
@@ -690,7 +717,7 @@ function InnerOpenCanvasSandbox({
                   } else {
                     emitLearningToast({
                       tone: 'hint',
-                      title: locale === 'hi' ? 'साइन इन आवश्यक (#10)' : 'Sign-In-at-Intent (#10)',
+                      title: locale === 'hi' ? 'साइन इन आवश्यक' : 'Sign in required',
                       detail: reason,
                     })
                   }

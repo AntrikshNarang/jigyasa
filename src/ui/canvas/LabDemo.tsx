@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { ArrowRight, Bot, Layers, Shapes, Volume2, VolumeX } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { ArrowRight, BookOpen, Bot, Layers, Shapes, Volume2, VolumeX } from 'lucide-react'
 import type {
   ActionResult,
   AuthSession,
@@ -16,16 +17,30 @@ import { createGraphScene } from '../../learning/simulation.ts'
 import type { InteractiveFlow } from '../../learning/skills/runtime-schema.ts'
 import { bilingualFailoverLessonFixture } from '../../fixtures/lesson.ts'
 import { cn } from '../cn.ts'
+import { writeGoal } from '../planner/storage.ts'
 import { NetworkCanvas } from './network/NetworkCanvas.tsx'
+import { SignInGate } from '../auth/SignInGate.tsx'
 import { MentorPanel } from '../mentor/MentorPanel.tsx'
 import { visualSkillRegistry } from './registry.ts'
 import { MiniAgentLab } from './sandbox/MiniAgentLab.tsx'
 import { OpenCanvasSandbox } from './sandbox/OpenCanvasSandbox.tsx'
 import { VisualSkillRenderer } from './SkillRenderer.tsx'
-import { emitLearningToast, LearningFeedbackToast } from './FeedbackToast.tsx'
+import type { SkillSubject } from './types.ts'
+import { emitLearningToast } from './FeedbackToast.tsx'
 import { isSoundEnabled, playSoundCue, setSoundEnabled } from './sound.ts'
 
 type LabWorkspace = 'skills' | 'sandbox' | 'agent'
+type SubjectFilter = 'all' | 'system-design' | 'maths' | 'physics' | 'chemistry' | 'biology' | 'finance'
+
+const SUBJECT_FILTERS: readonly { id: SubjectFilter; en: string; hi: string; matches: readonly SkillSubject[] }[] = [
+  { id: 'all', en: 'All', hi: 'सभी', matches: [] },
+  { id: 'system-design', en: 'System Design', hi: 'सिस्टम डिज़ाइन', matches: ['system-design'] },
+  { id: 'maths', en: 'Maths', hi: 'गणित', matches: ['maths', 'geometry'] },
+  { id: 'physics', en: 'Physics', hi: 'भौतिकी', matches: ['physics'] },
+  { id: 'chemistry', en: 'Chemistry', hi: 'रसायन', matches: ['chemistry'] },
+  { id: 'biology', en: 'Biology', hi: 'जीव विज्ञान', matches: ['biology'] },
+  { id: 'finance', en: 'Finance', hi: 'वित्त', matches: ['finance', 'taxation'] },
+]
 
 const MODES: readonly { id: LessonMode; labelEn: string; labelHi: string }[] = [
   { id: 'learn', labelEn: 'Learn', labelHi: 'सीखें (Learn)' },
@@ -39,9 +54,17 @@ const MODE_INTENTS: Record<LessonMode, readonly CanvasIntent['type'][]> = {
   test: ['connectEdge', 'removeEdge', 'reverseEdge', 'checkHealth', 'sendRequest', 'reset'],
 }
 
-export function LabDemo() {
-  const skills = visualSkillRegistry.list()
+export function LabDemo({
+  initialSession = { status: 'guest' },
+  signInAvailable = false,
+}: {
+  initialSession?: AuthSession
+  signInAvailable?: boolean
+} = {}) {
+  const router = useRouter()
+  const skills = useMemo(() => visualSkillRegistry.list(), [])
   const [workspace, setWorkspace] = useState<LabWorkspace>('skills')
+  const [subjectFilter, setSubjectFilter] = useState<SubjectFilter>('all')
   const [activeSkillId, setActiveSkillId] = useState<string>('network-failover')
   const [locale, setLocale] = useState<Locale>('en')
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled())
@@ -51,18 +74,76 @@ export function LabDemo() {
   const [lastTrace, setLastTrace] = useState<TraceEvent | null>(null)
   const [lastRejection, setLastRejection] = useState<Extract<ActionResult, { ok: false }> | null>(null)
   const [highlightedNode, setHighlightedNode] = useState<NodeId | null>(null)
+  const [signInGate, setSignInGate] = useState<{ open: boolean; reason: string; returnTo: string; draft?: string }>({
+    open: false,
+    reason: '',
+    returnTo: '/lab',
+  })
+  const hasRealSession = initialSession.status === 'authenticated'
   const [devSignedIn, setDevSignedIn] = useState(
     () =>
+      !hasRealSession &&
       process.env.NODE_ENV !== 'production' &&
       (process.env.NEXT_PUBLIC_DEV_LIVE === '1' || process.env.NEXT_PUBLIC_DEV_MENTOR === '1'),
+  )
+
+  function syncLabUrl(nextWorkspace: LabWorkspace, nextSkillId: string) {
+    try {
+      const url = new URL(window.location.href)
+      if (nextWorkspace === 'skills' && nextSkillId === 'network-failover') {
+        url.searchParams.delete('tab')
+        url.searchParams.delete('skill')
+      } else {
+        url.searchParams.set('tab', nextWorkspace)
+        if (nextWorkspace === 'skills') {
+          url.searchParams.set('skill', nextSkillId)
+        } else {
+          url.searchParams.delete('skill')
+        }
+      }
+      const nextUrl = url.pathname + url.search
+      if (nextUrl !== window.location.pathname + window.location.search) {
+        window.history.replaceState(null, '', nextUrl)
+      }
+    } catch {
+      // Ignore history restrictions
+    }
+  }
+
+  function selectWorkspace(nextWorkspace: LabWorkspace) {
+    setWorkspace(nextWorkspace)
+    syncLabUrl(nextWorkspace, activeSkillId)
+  }
+
+  function selectSkill(skillId: string) {
+    setActiveSkillId(skillId)
+    syncLabUrl('skills', skillId)
+    playSoundCue('tick')
+  }
+
+  const visibleSkills = useMemo(() => {
+    if (subjectFilter === 'all') return skills
+    const def = SUBJECT_FILTERS.find(f => f.id === subjectFilter)
+    if (!def || def.matches.length === 0) return skills
+    return skills.filter(s => def.matches.includes(s.subject))
+  }, [skills, subjectFilter])
+
+  const activeSkill = useMemo(
+    () => skills.find(s => s.id === activeSkillId) ?? skills[0],
+    [skills, activeSkillId],
   )
 
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search)
       const tab = params.get('tab')
+      const skillParam = params.get('skill')
+      if (skillParam && skills.some(s => s.id === skillParam)) {
+        setActiveSkillId(skillParam)
+      }
       if (tab === 'sandbox') setWorkspace('sandbox')
       else if (tab === 'agent') setWorkspace('agent')
+      else if (tab === 'skills') setWorkspace('skills')
 
       const rawHandoff = sessionStorage.getItem('jigyasa.sandbox.handoff.v1')
       if (rawHandoff) {
@@ -76,16 +157,18 @@ export function LabDemo() {
     } catch {
       // Ignore storage or URL parse issues cleanly
     }
-  }, [])
+  }, [skills])
 
-  const labSession: AuthSession = devSignedIn
-    ? {
-        status: 'authenticated',
-        userId: 'local-dev-mentor',
-        displayName: 'Local Dev Learner',
-        provider: 'google',
-      }
-    : { status: 'guest' }
+  const labSession: AuthSession = hasRealSession
+    ? initialSession
+    : devSignedIn
+      ? {
+          status: 'authenticated',
+          userId: 'local-dev-mentor',
+          displayName: 'Local Dev Learner',
+          provider: 'google',
+        }
+      : initialSession
 
   function toggleSound() {
     const next = !soundOn
@@ -148,7 +231,7 @@ export function LabDemo() {
               type="button"
               data-lab-workspace="skills"
               aria-pressed={workspace === 'skills'}
-              onClick={() => setWorkspace('skills')}
+              onClick={() => selectWorkspace('skills')}
               className={cn(
                 'inline-flex min-h-11 items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
                 workspace === 'skills'
@@ -163,7 +246,7 @@ export function LabDemo() {
               type="button"
               data-lab-workspace="sandbox"
               aria-pressed={workspace === 'sandbox'}
-              onClick={() => setWorkspace('sandbox')}
+              onClick={() => selectWorkspace('sandbox')}
               className={cn(
                 'inline-flex min-h-11 items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
                 workspace === 'sandbox'
@@ -178,7 +261,7 @@ export function LabDemo() {
               type="button"
               data-lab-workspace="agent"
               aria-pressed={workspace === 'agent'}
-              onClick={() => setWorkspace('agent')}
+              onClick={() => selectWorkspace('agent')}
               className={cn(
                 'inline-flex min-h-11 items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
                 workspace === 'agent'
@@ -239,25 +322,77 @@ export function LabDemo() {
 
       {workspace === 'skills' && (
         <>
+          {/* Subject Filter Pills + Build Course Bridge */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label={locale === 'hi' ? 'विषय फ़िल्टर' : 'Filter by subject'}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {SUBJECT_FILTERS.map(filter => (
+                <button
+                  key={filter.id}
+                  type="button"
+                  aria-pressed={subjectFilter === filter.id}
+                  onClick={() => {
+                    setSubjectFilter(filter.id)
+                    if (filter.id !== 'all') {
+                      const nextList = skills.filter(s => filter.matches.includes(s.subject))
+                      if (nextList.length > 0 && !nextList.some(s => s.id === activeSkillId)) {
+                        selectSkill(nextList[0].id)
+                      }
+                    }
+                  }}
+                  className={cn(
+                    'min-h-9 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                    subjectFilter === filter.id
+                      ? 'border-accent bg-surface-selected font-semibold text-ink'
+                      : 'border-border bg-surface text-ink-muted hover:text-ink',
+                  )}
+                >
+                  {locale === 'hi' ? filter.hi : filter.en}
+                </button>
+              ))}
+            </div>
+
+            {activeSkill && (
+              <button
+                type="button"
+                data-testid="lab-build-course-btn"
+                onClick={() => {
+                  writeGoal({
+                    goal: activeSkill.title[locale],
+                    experience: '',
+                    minutes: 20,
+                    locale,
+                  })
+                  router.push('/courses/plan?intent=goal')
+                }}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent hover:bg-surface-muted"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                {locale === 'hi' ? 'इस विषय पर कोर्स बनाएँ' : 'Build a course on this topic'}
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
           {/* Single-row horizontally scrollable plug-and-play skill strip */}
-          {skills.length > 1 && (
+          {visibleSkills.length > 0 && (
             <div className="relative">
               <div
                 role="tablist"
                 aria-label="Visual skills"
                 className="flex flex-nowrap items-center gap-2 overflow-x-auto pr-10 pb-1 [scrollbar-color:var(--border-subtle)_transparent] [scrollbar-width:thin]"
               >
-                {skills.map(skill => (
+                {visibleSkills.map(skill => (
                   <button
                     key={skill.id}
                     type="button"
                     role="tab"
                     data-skill-tab={skill.id}
                     aria-selected={activeSkillId === skill.id}
-                    onClick={() => {
-                      setActiveSkillId(skill.id)
-                      playSoundCue('tick')
-                    }}
+                    onClick={() => selectSkill(skill.id)}
                     className={cn(
                       'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-control border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm',
                       activeSkillId === skill.id
@@ -269,10 +404,12 @@ export function LabDemo() {
                   </button>
                 ))}
               </div>
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-page to-transparent"
-              />
+              {visibleSkills.length > 2 && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-page to-transparent"
+                />
+              )}
             </div>
           )}
 
@@ -295,7 +432,7 @@ export function LabDemo() {
                     {locale === 'hi' ? m.labelHi : m.labelEn}
                   </button>
                 ))}
-                {process.env.NODE_ENV !== 'production' && (
+                {process.env.NODE_ENV !== 'production' && !hasRealSession && (
                   <button
                     type="button"
                     data-testid="lab-dev-session-toggle"
@@ -316,7 +453,7 @@ export function LabDemo() {
                   type="button"
                   onClick={() => {
                     setImportedFlow(null)
-                    setWorkspace('sandbox')
+                    selectWorkspace('sandbox')
                     playSoundCue('tick')
                   }}
                   className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent hover:bg-surface-muted"
@@ -373,16 +510,26 @@ export function LabDemo() {
                   onSpeakCaption={payload => {
                     emitLearningToast({
                       tone: 'hint',
-                      title: locale === 'hi' ? 'वॉइस कैप्शन तैयार' : 'Caption queued for voice (#11)',
+                      title: locale === 'hi' ? 'वॉइस कैप्शन तैयार' : 'Audio caption ready',
                       detail: payload.text,
                     })
                   }}
                   onRequireAuth={reason => {
-                    emitLearningToast({
-                      tone: 'hint',
-                      title: locale === 'hi' ? 'साइन इन आवश्यक (#10)' : 'Sign-In-at-Intent (#10)',
-                      detail: reason,
-                    })
+                    if (signInAvailable) {
+                      let savedDraft: string | undefined
+                      try {
+                        savedDraft = sessionStorage.getItem('jigyasa.mentor.draft.lb-health') ?? undefined
+                      } catch {
+                        savedDraft = undefined
+                      }
+                      setSignInGate({ open: true, reason, returnTo: '/lab', draft: savedDraft })
+                    } else {
+                      emitLearningToast({
+                        tone: 'hint',
+                        title: locale === 'hi' ? 'साइन इन आवश्यक' : 'Sign in required',
+                        detail: reason,
+                      })
+                    }
                   }}
                 />
               </div>
@@ -395,7 +542,7 @@ export function LabDemo() {
 
       {workspace === 'sandbox' && (
         <div className="space-y-3">
-          {process.env.NODE_ENV !== 'production' && (
+          {process.env.NODE_ENV !== 'production' && !hasRealSession && (
             <div className="flex justify-end">
               <button
                 type="button"
@@ -419,11 +566,15 @@ export function LabDemo() {
             importedFlow={importedFlow}
             session={labSession}
             onRequireAuth={reason => {
-              emitLearningToast({
-                tone: 'hint',
-                title: locale === 'hi' ? 'साइन इन आवश्यक (#10)' : 'Sign-In-at-Intent (#10)',
-                detail: reason,
-              })
+              if (signInAvailable) {
+                setSignInGate({ open: true, reason, returnTo: '/lab?tab=sandbox' })
+              } else {
+                emitLearningToast({
+                  tone: 'hint',
+                  title: locale === 'hi' ? 'साइन इन आवश्यक' : 'Sign in required',
+                  detail: reason,
+                })
+              }
             }}
           />
         </div>
@@ -434,13 +585,20 @@ export function LabDemo() {
           locale={locale}
           onOpenInSandbox={flow => {
             setImportedFlow(flow)
-            setWorkspace('sandbox')
+            selectWorkspace('sandbox')
             playSoundCue('connect')
           }}
         />
       )}
 
-      <LearningFeedbackToast />
+      <SignInGate
+        open={signInGate.open}
+        reason={signInGate.reason}
+        returnTo={signInGate.returnTo}
+        unsentDraftPreview={signInGate.draft}
+        onCancel={() => setSignInGate(prev => ({ ...prev, open: false }))}
+        onContinueFree={() => setSignInGate(prev => ({ ...prev, open: false }))}
+      />
     </main>
   )
 }

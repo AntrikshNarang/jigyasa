@@ -25,6 +25,7 @@ import type {
   ReplaceFlowProposal,
 } from '../../learning/contracts/index.ts'
 import { describeFlowPatchOps, sanitizeAndValidateFlowPatch } from '../../learning/flow-patch.ts'
+import { emitQuotaExceededToast } from '../canvas/FeedbackToast.tsx'
 import { cn } from '../cn.ts'
 
 function InlineLatex({ latex }: { latex: string }) {
@@ -334,6 +335,7 @@ export function FlowMentorPanel({
 }: FlowMentorPanelProps) {
   const [draft, setDraft] = useState('')
   const [loading, setLoading] = useState(false)
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
   const [thread, setThread] = useState<ActiveFlowReply[]>([])
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null)
   const turnCounterRef = useRef(1)
@@ -341,9 +343,87 @@ export function FlowMentorPanel({
   const latestFlowRef = useRef<FlowSnapshot>(flow)
   const threadRef = useRef<ActiveFlowReply[]>(thread)
   const scrollEndRef = useRef<HTMLDivElement | null>(null)
+  const isRealAuthenticated =
+    session.status === 'authenticated' && !session.userId.startsWith('local-dev')
+  const threadRefId = domainTitle.trim().slice(0, 100) || 'sandbox'
 
   latestFlowRef.current = flow
   threadRef.current = thread
+
+  useEffect(() => {
+    if (!isRealAuthenticated) return
+    let cancelled = false
+    async function loadThread() {
+      try {
+        const res = await fetch(
+          `/api/mentor/threads?surface=sandbox&refId=${encodeURIComponent(threadRefId)}`,
+        )
+        if (!res.ok || cancelled) return
+        const data = (await res.json()) as {
+          ok: boolean
+          thread?: {
+            messages: Array<{
+              id: string
+              userQuestion?: string
+              caption: string
+              explanation?: string | null
+              equationLatex?: string | null
+              source?: 'guided' | 'fixture' | 'live'
+              applied?: boolean
+            }>
+          } | null
+        }
+        if (!data.ok || !data.thread || cancelled) return
+        if (threadRef.current.length > 0) return
+        const restored: ActiveFlowReply[] = data.thread.messages.slice(-8).map(m => ({
+          id: m.id,
+          userQuestion: m.userQuestion,
+          source: m.source ?? 'live',
+          flowRevision: latestRevisionRef.current,
+          caption: m.caption,
+          explanation: m.explanation ?? null,
+          equationLatex: m.equationLatex ?? null,
+          highlightNodeIds: [],
+          clarification: null,
+          proposedPatch: null,
+          proposedReplace: null,
+          applied: Boolean(m.applied),
+        }))
+        if (restored.length > 0) setThread(restored)
+      } catch {
+        // Offline or pre-migration
+      }
+    }
+    void loadThread()
+    return () => {
+      cancelled = true
+    }
+  }, [isRealAuthenticated, threadRefId])
+
+  const persistFlowThread = useCallback(
+    (entries: readonly ActiveFlowReply[]) => {
+      if (!isRealAuthenticated) return
+      void fetch('/api/mentor/threads', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          surface: 'sandbox',
+          refId: threadRefId,
+          title: `Sandbox: ${domainTitle}`.slice(0, 200),
+          messages: entries.slice(-20).map(e => ({
+            id: e.id,
+            ...(e.userQuestion ? { userQuestion: e.userQuestion.slice(0, 480) } : {}),
+            caption: e.caption.slice(0, 580),
+            explanation: e.explanation ? e.explanation.slice(0, 880) : null,
+            equationLatex: e.equationLatex ? e.equationLatex.slice(0, 280) : null,
+            source: e.source,
+            applied: Boolean(e.applied),
+          })),
+        }),
+      }).catch(() => undefined)
+    },
+    [domainTitle, isRealAuthenticated, threadRefId],
+  )
 
   // Clear stale unapplied proposals whenever the flow changes manually, resets, or loads a preset.
   useEffect(() => {
@@ -364,7 +444,7 @@ export function FlowMentorPanel({
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [thread.length])
+  }, [thread.length, pendingQuestion])
 
   const guidedPrompts = useMemo(() => buildContextGuidedPrompts(flow), [flow])
 
@@ -406,6 +486,7 @@ export function FlowMentorPanel({
       }
 
       setLoading(true)
+      setPendingQuestion(trimmed)
       setFallbackNotice(null)
 
       try {
@@ -432,6 +513,8 @@ export function FlowMentorPanel({
                 ? 'लाइव फ्लो मेंटर के लिए साइन इन आवश्यक है'
                 : 'Sign in required for live flow mentor turns',
             )
+          } else if (data.code === 'QUOTA_EXCEEDED') {
+            emitQuotaExceededToast(locale)
           }
           setFallbackNotice(
             data.code === 'QUOTA_EXCEEDED'
@@ -464,7 +547,11 @@ export function FlowMentorPanel({
           proposedReplace: data.proposedReplace,
           applied: false,
         }
-        setThread(prev => [...prev.slice(-5), nextEntry])
+        setThread(prev => {
+          const next = [...prev.slice(-5), nextEntry]
+          persistFlowThread(next)
+          return next
+        })
         setDraft('')
       } catch {
         setFallbackNotice(
@@ -474,6 +561,7 @@ export function FlowMentorPanel({
         )
       } finally {
         setLoading(false)
+        setPendingQuestion(null)
       }
     },
     [
@@ -483,6 +571,7 @@ export function FlowMentorPanel({
       locale,
       onHighlightNodes,
       onRequireAuth,
+      persistFlowThread,
       selectedNodeId,
       session.status,
     ],
@@ -636,7 +725,7 @@ export function FlowMentorPanel({
           </div>
         )}
 
-        {thread.length > 0 ? (
+        {thread.length > 0 || pendingQuestion ? (
           <div className="space-y-3" data-testid="flow-mentor-thread">
             {thread.map(reply => {
               const diffItems = reply.proposedPatch
@@ -799,6 +888,21 @@ export function FlowMentorPanel({
                 </div>
               )
             })}
+            {pendingQuestion && (
+              <div className="space-y-2" role="status" data-testid="flow-mentor-pending-turn">
+                <div className="flex justify-end">
+                  <p className="max-w-[88%] rounded-control bg-surface-muted px-3 py-2 text-xs font-medium text-ink">
+                    {pendingQuestion}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 rounded-control border border-border bg-page p-3.5 text-xs text-ink-muted">
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-mentor" aria-hidden="true" />
+                  <span>
+                    {locale === 'hi' ? 'फ्लो मेंटर आरेख देख रहा है…' : 'Flow Mentor is reading your diagram…'}
+                  </span>
+                </div>
+              </div>
+            )}
             <div ref={scrollEndRef} />
           </div>
         ) : (

@@ -15,16 +15,19 @@ import {
   generateSection,
   generateVisualAttachment,
   PLANNER_MAX_INR,
+  repairSectionQuestion,
   routeSectionVisual,
   type Generated,
   type SectionFailure,
 } from '../sarvam/planner.ts'
+import { COURSE_VISUALS } from '../../learning/visuals.ts'
 import { SarvamTransportError, type SarvamTransport, type SarvamUsage } from '../sarvam/transport.ts'
 
 export const FALLBACK_COURSE_ID = 'system-design-lb'
 const MAX_SAVED = 100
-/** Starts a rewrite only while two more calls can still finish before the browser stops waiting. */
+/** Starts a rewrite while remaining calls can finish well within browser timeout. */
 const REWRITE_WITHIN_MS = 10_000
+const LIVE_REPAIR_WITHIN_MS = 22_000
 
 type AccessCode = 'AUTH_REQUIRED' | 'PAID_DISABLED' | 'QUOTA_EXCEEDED' | 'UNAVAILABLE'
 type Outcome<T, Code> = { ok: true; value: T; paidCalls: 0 | 1 } | { ok: false; code: Code | AccessCode }
@@ -78,7 +81,9 @@ export function createPlannerService(deps: { transport: SarvamTransport; policy:
     operation: PaidOperation,
     request: { idempotencyKey: string },
     generate: () => Promise<Generated<T, Code>>,
+    policyOverride?: PaidGatePolicy,
   ): Promise<Outcome<T, Code>> {
+    const activePolicy = policyOverride ?? deps.policy
     const { idempotencyKey, ...content } = request
     let claimed: string | null = null
     let settle: (outcome: Outcome<T, Code>) => void = () => {}
@@ -111,7 +116,7 @@ export function createPlannerService(deps: { transport: SarvamTransport; policy:
             // Rejected content was still billed, so it settles with usage instead of throwing.
             execute: generate,
           },
-          deps.policy,
+          activePolicy,
         )
         if (!gate.ok) return { ok: false, code: GATE_CODES[gate.code] }
         if (!gate.data.ok) {
@@ -139,16 +144,19 @@ export function createPlannerService(deps: { transport: SarvamTransport; policy:
   }
 
   /**
-   * P_D_parallel_split + Krisha PR #25 rejection diagnostics & bounded rewrite:
+   * P_D_parallel_split + Symmetric Verifier + Fast MCQ-only Repair inside ONE metered envelope:
    * 1. Route visual modality & locked courseLanguage semantically (Stage 1)
    * 2. Run tiny Lesson+MCQ generator IN PARALLEL with tiny Flow/Equation visual generator (Stage 2)
-   * 3. Run blind independent verifier (`checkSection`) — metered under its own reservation — and if
-   *    content is rejected within REWRITE_WITHIN_MS, run ONE targeted critique-driven repair retry on
-   *    ONLY the tiny Lesson+MCQ stage (reusing any valid visual!) with its own metered reservation.
+   * 3. Run symmetric blind verifier (`checkSection`) with exact same `coveredSummaries` & `facts`,
+   *    accumulating ALL sub-call token usage into the single outer `section_expand` ledger entry!
+   * 4. On rejection within REWRITE_WITHIN_MS, run up to 2 targeted repairs:
+   *    - Fast MCQ-only repair when `lessonIsCorrect && isAboutTitle` already passed!
+   *    - Full section rewrite only when lesson itself was wrong/off-topic.
    */
   async function writeAndCheck(
     request: ExpandSectionRequest,
     onCall: () => void,
+    activePolicy: PaidGatePolicy,
   ): ReturnType<typeof generateSection> {
     const started = Date.now()
     let totalUsage: SarvamUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }
@@ -158,6 +166,13 @@ export function createPlannerService(deps: { transport: SarvamTransport; policy:
     totalUsage = addUsage(totalUsage, routed.usage)
 
     const isLiveRouted = !routed.route.passthroughDraft
+    const resolvedFacts =
+      isLiveRouted
+        ? routed.route.visualKind in COURSE_VISUALS
+          ? COURSE_VISUALS[routed.route.visualKind].facts
+          : null
+        : undefined
+
     const [visualRes, firstWritten] = await Promise.all([
       generateVisualAttachment(deps.transport, request, routed.route),
       generateSection(deps.transport, request, {
@@ -191,17 +206,20 @@ export function createPlannerService(deps: { transport: SarvamTransport; policy:
             estimatedMaxInr: PLANNER_MAX_INR,
             execute: () => {
               onCall()
-              return checkSection(deps.transport, sectionRes.value, request.goal)
+              return checkSection(deps.transport, sectionRes.value, request.goal, {
+                coveredSummaries: request.outlineContext?.coveredSummaries,
+                ...(isLiveRouted ? { factsOverride: resolvedFacts ?? null } : {}),
+              })
             },
           },
-          deps.policy,
+          activePolicy,
         )
         if (!check.ok) {
           console.error(`planner section ${step}: ${check.code}`)
           return { ok: false, code: 'UNAVAILABLE' }
         }
         if (check.data.ok) return sectionRes
-        console.error('planner section check: answer or lesson rejected')
+        console.error(`planner section ${step}: answer or lesson rejected (${check.data.reason ?? check.data.code})`)
         return check.data
       } catch (error) {
         reportFailure(`section_${step}`, error)
@@ -209,57 +227,101 @@ export function createPlannerService(deps: { transport: SarvamTransport; policy:
       }
     }
 
-    const firstWrapped = attachVisual(firstWritten)
-    const first = await runCheck(firstWrapped.result, 'check')
-    if (first.ok || !first.reason || Date.now() - started > REWRITE_WITHIN_MS) {
-      return { usage: totalUsage, result: first }
+    let currentCandidate = attachVisual(firstWritten).result
+    let verdict = await runCheck(currentCandidate, 'check')
+
+    const maxRepairs = isLiveRouted ? 2 : 1
+    const withinMs = isLiveRouted ? LIVE_REPAIR_WITHIN_MS : REWRITE_WITHIN_MS
+
+    for (let attempt = 0; attempt < maxRepairs; attempt++) {
+      if (verdict.ok || !verdict.reason || Date.now() - started > withinMs) {
+        return { usage: totalUsage, result: verdict }
+      }
+      const failedVerdict = verdict
+
+      console.error(`planner section repair #${attempt + 1}: ${failedVerdict.reason} (lessonValid=${Boolean(failedVerdict.lessonValid)})`)
+      const repairKey = attempt === 0 ? `${request.idempotencyKey}-rewrite` : `${request.idempotencyKey}-repair-${attempt + 1}`
+      const checkStep = attempt === 0 ? 'rewrite-check' : `repair-check-${attempt + 1}`
+      const temp = attempt === 0 ? 0.35 : 0.55
+
+      try {
+        const repairGate = await withPaidGate(
+          {
+            operation: 'section_expand',
+            idempotencyKey: repairKey,
+            estimatedMaxInr: PLANNER_MAX_INR,
+            execute: () => {
+              onCall()
+              const trace = plannerTrace.getStore()
+              if (trace) delete trace.rejection
+              if (isLiveRouted && failedVerdict.lessonValid && currentCandidate.ok) {
+                return repairSectionQuestion(deps.transport, request, currentCandidate.value, {
+                  route: routed.route,
+                  critique: failedVerdict.critique ?? failedVerdict.notes ?? `Fix ${failedVerdict.reason}`,
+                  temperature: temp,
+                  skipHeuristicLeak: true,
+                })
+              }
+              const prevSection = currentCandidate.ok ? currentCandidate.value : null
+              return generateSection(deps.transport, request, {
+                route: { ...routed.route, passthroughDraft: undefined },
+                flow: visualRes.flow,
+                equationSteps: visualRes.equationSteps,
+                critique: failedVerdict.critique,
+                rejected: {
+                  reason: failedVerdict.reason,
+                  question: failedVerdict.question,
+                  notes: failedVerdict.notes,
+                  ...(prevSection
+                    ? {
+                        previousLesson: prevSection.instruction,
+                        previousCorrectAnswer: prevSection.options.find(
+                          o => o.id === prevSection.correctOptionId,
+                        )?.label,
+                        previousWrongAnswers: prevSection.options
+                          .filter(o => o.id !== prevSection.correctOptionId)
+                          .map(o => o.label),
+                      }
+                    : {}),
+                },
+                temperature: temp,
+                skipHeuristicLeak: isLiveRouted,
+              })
+            },
+          },
+          activePolicy,
+        )
+        if (!repairGate.ok) {
+          console.error(`planner section repair #${attempt + 1}: ${repairGate.code}`)
+          return { usage: totalUsage, result: verdict }
+        }
+        currentCandidate = attachVisual({ usage: totalUsage, result: repairGate.data }).result
+        verdict = await runCheck(currentCandidate, checkStep)
+      } catch (error) {
+        reportFailure(`section_repair_${attempt + 1}`, error)
+        return { usage: totalUsage, result: verdict }
+      }
     }
 
-    console.error(`planner section rewrite: ${first.reason}`)
-    try {
-      const rewriteGate = await withPaidGate(
-        {
-          operation: 'section_expand',
-          idempotencyKey: `${request.idempotencyKey}-rewrite`,
-          estimatedMaxInr: PLANNER_MAX_INR,
-          execute: () => {
-            onCall()
-            const trace = plannerTrace.getStore()
-            if (trace) delete trace.rejection
-            return generateSection(deps.transport, request, {
-              route: { ...routed.route, passthroughDraft: undefined },
-              flow: visualRes.flow,
-              equationSteps: visualRes.equationSteps,
-              critique: first.critique,
-              rejected: { reason: first.reason, question: first.question, notes: first.notes },
-              temperature: 0.35,
-              skipHeuristicLeak: isLiveRouted,
-            })
-          },
-        },
-        deps.policy,
-      )
-      if (!rewriteGate.ok) {
-        console.error(`planner section rewrite: ${rewriteGate.code}`)
-        return { usage: totalUsage, result: first }
-      }
-      const secondResult = attachVisual({ usage: totalUsage, result: rewriteGate.data }).result
-      const checkedSecond = await runCheck(secondResult, 'rewrite-check')
-      return { usage: totalUsage, result: checkedSecond }
-    } catch (error) {
-      reportFailure('section_rewrite', error)
-      return { usage: totalUsage, result: first }
-    }
+    return { usage: totalUsage, result: verdict }
   }
 
   return {
-    async plan(request: PlanCourseRequest): Promise<PlanCourseResponse> {
+    async plan(
+      request: PlanCourseRequest,
+      options?: { policy?: PaidGatePolicy },
+    ): Promise<PlanCourseResponse> {
       let resolvedCourseLanguage: CourseLanguage | undefined = request.courseLanguage
-      const outcome = await metered('course_plan', request, async () => {
-        const res = await generateOutline(deps.transport, request)
-        if (res.courseLanguage) resolvedCourseLanguage = res.courseLanguage
-        return res
-      })
+      const outcome = await metered(
+        'course_plan',
+        request,
+        async () => {
+          const res = await generateOutline(deps.transport, request)
+          if (res.courseLanguage) resolvedCourseLanguage = res.courseLanguage
+          return res
+        },
+        options?.policy,
+      )
       if (!outcome.ok) return { ok: false, code: outcome.code, fallbackCourseId: FALLBACK_COURSE_ID }
       return {
         ok: true,
@@ -271,12 +333,24 @@ export function createPlannerService(deps: { transport: SarvamTransport; policy:
         paidCalls: outcome.paidCalls,
       }
     },
-    async expand(request: ExpandSectionRequest): Promise<ExpandSectionResponse> {
+    async expand(
+      request: ExpandSectionRequest,
+      options?: { policy?: PaidGatePolicy },
+    ): Promise<ExpandSectionResponse> {
       let calls = 0
-      const outcome = await metered('section_expand', request, () =>
-        writeAndCheck(request, () => {
-          calls += 1
-        }),
+      const activePolicy = options?.policy ?? deps.policy
+      const outcome = await metered(
+        'section_expand',
+        request,
+        () =>
+          writeAndCheck(
+            request,
+            () => {
+              calls += 1
+            },
+            activePolicy,
+          ),
+        activePolicy,
       )
       if (!outcome.ok) return { ok: false, code: outcome.code, fallbackCourseId: FALLBACK_COURSE_ID }
       return { ok: true, source: 'generated', section: outcome.value, paidCalls: outcome.paidCalls && calls }

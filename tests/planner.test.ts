@@ -718,10 +718,20 @@ describe('P_D_parallel_split planner upgrades & Inline Section Mentor', () => {
           usage: { prompt_tokens: 150, completion_tokens: 120 },
         })
       }
-      if (name === 'jigyasa_section') {
+      if (name === 'jigyasa_section' || name === 'jigyasa_mcq_repair') {
         sectionCalls += 1
+        const payload =
+          name === 'jigyasa_mcq_repair'
+            ? {
+                question: sectionDraft.question,
+                explanation: sectionDraft.explanation,
+                correctAnswer: sectionDraft.correctAnswer,
+                wrongAnswers: sectionDraft.wrongAnswers,
+                hints: sectionDraft.hints,
+              }
+            : sectionDraft
         return Response.json({
-          choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(sectionDraft) } }],
+          choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(payload) } }],
           usage: { prompt_tokens: 300, completion_tokens: 140 },
         })
       }
@@ -877,5 +887,38 @@ describe('P_D_parallel_split planner upgrades & Inline Section Mentor', () => {
     const sent = JSON.parse(bodies[0].messages[1].content)
     expect(sent.otherSectionsDoNotRedraw).toEqual(['TLS handshake', 'CDN edge', 'End-to-end flow'])
     expect(sent.goal).toBeUndefined()
+  })
+
+  test('Phase 3 reviewSection guards reject prompt leaks, inline A/B/C lists, and overlong truncated questions', async () => {
+    const { reviewSection } = await import('../src/server/sarvam/planner')
+    const base = {
+      lesson: 'A wider aperture (smaller f-number like f/2) lets in more light than a narrower aperture like f/8. Doubling the area doubles light.',
+      question: 'Question: You switch a lens from f/8 to f/4 in dim light. What happens to exposure?',
+      explanation: 'Moving from f/8 to f/4 widens the opening, letting more light hit the sensor.',
+      correctAnswer: 'More light enters the lens',
+      wrongAnswers: ['Less light enters the lens', 'Light stays unchanged'],
+      hints: ['Compare the opening sizes of f/8 and f/4.', 'Smaller f-numbers mean wider openings.'],
+    }
+    const clean = reviewSection(base, { objectiveId: 's1', objectiveTitle: 'Aperture', locale: 'en' })
+    expect(clean.ok).toBe(true)
+    if (clean.ok) expect(clean.value.predictionQuestion).not.toMatch(/^Question:/i)
+
+    const leaked = reviewSection(
+      { ...base, wrongAnswers: ['Less light interactive calculator widget renders beside this section', 'Unchanged'] },
+      { objectiveId: 's1', objectiveTitle: 'Aperture', locale: 'en' },
+    )
+    expect(leaked.ok).toBe(false)
+
+    const inlineChoices = reviewSection(
+      { ...base, question: 'Which happens? (A) Brighter (B) Darker (C) Same' },
+      { objectiveId: 's1', objectiveTitle: 'Aperture', locale: 'en' },
+    )
+    expect(inlineChoices.ok).toBe(false)
+
+    const overlong = reviewSection(
+      { ...base, question: `${'A very long scenario with extra filler words '.repeat(9)}what happens?` },
+      { objectiveId: 's1', objectiveTitle: 'Aperture', locale: 'en' },
+    )
+    expect(overlong.ok).toBe(false)
   })
 })

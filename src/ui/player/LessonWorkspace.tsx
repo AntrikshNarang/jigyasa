@@ -16,23 +16,35 @@ import {
 } from 'lucide-react'
 import type { AuthSession } from '../../learning/contracts/auth'
 import type { NodeId } from '../../learning/contracts/common'
-import type { BilingualLesson } from '../../learning/contracts/lesson'
+import type { BilingualLesson, CheckpointV1 } from '../../learning/contracts/lesson'
 import { guestStore, restore, snapshot } from '../../learning/checkpoints'
 import { createLessonPlayerState } from '../../learning/player'
 import { NetworkCanvas } from '../canvas/network/NetworkCanvas'
+import { emitLearningToast } from '../canvas/FeedbackToast'
 import { playSoundCue, setSoundEnabled } from '../canvas/sound'
 import { MentorPanel } from '../mentor/MentorPanel'
+import { SignInGate } from '../auth/SignInGate'
 import { deviceVoice, playDeviceVoice } from '../planner/voice'
 import { allowed, stage, update, type Action, type Journey } from './journey'
 import { Results, TaskPanel } from './TaskPanel'
 import './player.css'
 
-type Props = { lesson: BilingualLesson; courseRevision: number; session?: AuthSession }
+type Props = {
+  lesson: BilingualLesson
+  courseRevision: number
+  session?: AuthSession
+  signInAvailable?: boolean
+}
 function initial(lesson: BilingualLesson): Journey {
   return { state: createLessonPlayerState(lesson), version: 0, views: {}, summary: false }
 }
 
-export function LessonWorkspace({ lesson, courseRevision, session = { status: 'guest' } }: Props) {
+export function LessonWorkspace({
+  lesson,
+  courseRevision,
+  session = { status: 'guest' },
+  signInAvailable = false,
+}: Props) {
   const [journey, setJourney] = useState(() => initial(lesson))
   const latest = useRef(journey)
   const [status, setStatus] = useState<
@@ -44,6 +56,19 @@ export function LessonWorkspace({ lesson, courseRevision, session = { status: 'g
   const [rightTab, setRightTab] = useState<'task' | 'mentor'>('task')
   const [highlightedNode, setHighlightedNode] = useState<NodeId | null>(null)
   const [authNotice, setAuthNotice] = useState<string | null>(null)
+  const [signInGate, setSignInGate] = useState<{ open: boolean; reason: string; draft?: string }>({
+    open: false,
+    reason: '',
+  })
+  const [cloudConflict, setCloudConflict] = useState<{
+    local: Journey
+    localUpdatedAt: string
+    cloud: Journey
+    cloudUpdatedAt: string
+  } | null>(null)
+  const cloudSyncRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isRealAuthenticated =
+    session.status === 'authenticated' && !session.userId.startsWith('local-dev')
   const restart = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
   const { state: s, summary } = journey
@@ -56,6 +81,8 @@ export function LessonWorkspace({ lesson, courseRevision, session = { status: 'g
 
   useEffect(() => {
     setSoundEnabled(false)
+    let localJourney: Journey | null = null
+    let localUpdatedAt = ''
     try {
       const saved = guestStore(localStorage).read(lesson.id)
       if (!saved) setStatus('ready')
@@ -65,6 +92,8 @@ export function LessonWorkspace({ lesson, courseRevision, session = { status: 'g
           setJourney((j) => ({ ...j, state: { ...j.state, locale: saved.checkpoint.locale } }))
           setStatus('incompatible')
         } else {
+          localJourney = result
+          localUpdatedAt = saved.checkpoint.updatedAt
           latest.current = result
           setJourney(result)
           setStatus('resumed')
@@ -73,8 +102,89 @@ export function LessonWorkspace({ lesson, courseRevision, session = { status: 'g
     } catch (e) {
       setStatus(e instanceof DOMException ? 'unsaved' : 'incompatible')
     }
-    return () => setSoundEnabled(false)
-  }, [lesson, courseRevision])
+
+    // Strictly skip any cloud checkpoint fetch for guests (keeps guest E2E at 0 /api/* requests!)
+    if (!isRealAuthenticated) {
+      return () => setSoundEnabled(false)
+    }
+
+    let cancelled = false
+    async function syncFromCloud() {
+      try {
+        const res = await fetch(`/api/progress/checkpoints/${encodeURIComponent(lesson.id)}`)
+        if (!res.ok || cancelled) return
+        const data = (await res.json()) as {
+          ok: boolean
+          checkpoint?: {
+            checkpoint: CheckpointV1
+            details?: { views: Record<string, unknown>; summary: boolean }
+            updatedAt: string
+          } | null
+        }
+        if (!data.ok || cancelled) return
+        const cloudRow = data.checkpoint
+        if (!cloudRow) {
+          // Only local progress exists -> upload seamlessly to account
+          if (localJourney) {
+            void fetch(`/api/progress/checkpoints/${encodeURIComponent(lesson.id)}`, {
+              method: 'PUT',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                checkpoint: snapshot(localJourney.state, courseRevision, localJourney.version),
+                details: { views: localJourney.views, summary: localJourney.summary },
+                totalSteps: lesson.steps.length,
+              }),
+            })
+          }
+          return
+        }
+
+        const cloudRestored = restore(lesson, courseRevision, {
+          checkpoint: cloudRow.checkpoint,
+          details: cloudRow.details as Parameters<typeof restore>[2]['details'],
+        })
+        if (!cloudRestored || cancelled) return
+
+        if (!localJourney) {
+          latest.current = cloudRestored
+          setJourney(cloudRestored)
+          setStatus('resumed')
+          try {
+            await guestStore(localStorage).clear(lesson.id)
+            await guestStore(localStorage).save(
+              snapshot(cloudRestored.state, courseRevision, cloudRestored.version),
+              { views: cloudRestored.views, summary: cloudRestored.summary },
+            )
+          } catch {
+            // Ignore local storage errors
+          }
+          return
+        }
+
+        const differs =
+          localJourney.state.activeStepId !== cloudRestored.state.activeStepId ||
+          localJourney.state.completedStepIds.length !== cloudRestored.state.completedStepIds.length ||
+          localJourney.state.attempts.length !== cloudRestored.state.attempts.length
+
+        if (differs) {
+          setCloudConflict({
+            local: localJourney,
+            localUpdatedAt,
+            cloud: cloudRestored,
+            cloudUpdatedAt: cloudRow.updatedAt,
+          })
+        }
+      } catch {
+        // Offline or migrations not applied yet — stay smoothly on local storage
+      }
+    }
+    void syncFromCloud()
+    return () => {
+      cancelled = true
+      if (cloudSyncRef.current) clearTimeout(cloudSyncRef.current)
+      setSoundEnabled(false)
+    }
+  }, [lesson, courseRevision, isRealAuthenticated])
 
   useEffect(() => {
     if (!expanded || !canvas.current) return
@@ -105,9 +215,10 @@ export function LessonWorkspace({ lesson, courseRevision, session = { status: 'g
     setJourney(next)
     if (status === 'resumed') setStatus('ready')
     if (status !== 'conflict') {
+      const snap = snapshot(next.state, courseRevision, next.version)
       try {
         void guestStore(localStorage)
-          .save(snapshot(next.state, courseRevision, next.version), {
+          .save(snap, {
             views: next.views,
             summary: next.summary,
           })
@@ -116,6 +227,21 @@ export function LessonWorkspace({ lesson, courseRevision, session = { status: 'g
           })
       } catch {
         setStatus('unsaved')
+      }
+
+      if (isRealAuthenticated && !cloudConflict) {
+        if (cloudSyncRef.current) clearTimeout(cloudSyncRef.current)
+        cloudSyncRef.current = setTimeout(() => {
+          void fetch(`/api/progress/checkpoints/${encodeURIComponent(lesson.id)}`, {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              checkpoint: snap,
+              details: { views: next.views, summary: next.summary },
+              totalSteps: lesson.steps.length,
+            }),
+          }).catch(() => undefined)
+        }, 400)
       }
     }
     if (sound && action.type !== 'requestHint') {
@@ -179,8 +305,25 @@ export function LessonWorkspace({ lesson, courseRevision, session = { status: 'g
 
   if (status === 'loading')
     return (
-      <main className="lp-message" role="status">
-        Opening lesson…
+      <main className="lp" role="status" aria-label="Opening lesson">
+        <span className="sr-only">Opening lesson…</span>
+        <div className="lp-bar">
+          <div className="h-6 w-64 animate-pulse rounded bg-surface-muted" />
+        </div>
+        <div className="lp-grid">
+          <div className="hidden space-y-2.5 lg:block">
+            {[0, 1, 2].map(i => (
+              <div key={i} className="h-14 w-full animate-pulse rounded-control bg-surface-muted" />
+            ))}
+          </div>
+          <div className="h-[440px] w-full animate-pulse rounded-card border border-border bg-surface" />
+          <div className="space-y-3 rounded-card border border-border bg-surface p-5">
+            <div className="h-6 w-3/4 animate-pulse rounded bg-surface-muted" />
+            <div className="h-4 w-full animate-pulse rounded bg-surface-muted" />
+            <div className="h-4 w-5/6 animate-pulse rounded bg-surface-muted" />
+            <div className="mt-4 h-11 w-full animate-pulse rounded-control bg-surface-muted" />
+          </div>
+        </div>
       </main>
     )
   if (status === 'incompatible')
@@ -383,13 +526,137 @@ export function LessonWorkspace({ lesson, courseRevision, session = { status: 'g
                     const voice = deviceVoice(lang)
                     if (voice) void playDeviceVoice(spoken, voice)
                   }}
-                  onRequireAuth={(reason) => setAuthNotice(reason)}
+                  onRequireAuth={(reason) => {
+                    if (signInAvailable) {
+                      let savedDraft: string | undefined
+                      try {
+                        savedDraft = sessionStorage.getItem(`jigyasa.mentor.draft.${lesson.id}`) ?? undefined
+                      } catch {
+                        savedDraft = undefined
+                      }
+                      setSignInGate({ open: true, reason, draft: savedDraft })
+                    } else {
+                      setAuthNotice(reason)
+                    }
+                  }}
                 />
               </div>
             </div>
           </>
         )}
       </div>
+      <SignInGate
+        open={signInGate.open}
+        reason={signInGate.reason}
+        returnTo={`/lessons/${lesson.id}`}
+        unsentDraftPreview={signInGate.draft}
+        onCancel={() => setSignInGate(prev => ({ ...prev, open: false }))}
+        onContinueFree={() => setSignInGate(prev => ({ ...prev, open: false }))}
+      />
+      {cloudConflict && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cloud-conflict-title"
+          data-testid="checkpoint-conflict-dialog"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-card border border-border bg-surface p-6 text-ink shadow-xl">
+            <h2 id="cloud-conflict-title" className="font-display text-2xl font-medium text-ink">
+              {text('Choose which progress to keep', 'कौन-सी प्रगति रखें?')}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+              {text(
+                'This device and your Google account both have saved progress for this lesson. Nothing was overwritten.',
+                'इस डिवाइस और आपके खाते दोनों में इस लेसन की प्रगति सेव है। कुछ भी बदला नहीं गया है।',
+              )}
+            </p>
+            <div className="mt-4 grid gap-2.5 text-xs">
+              <div className="rounded-control border border-border bg-page p-3">
+                <strong className="block text-ink">{text('Account (Cloud)', 'खाता (क्लाउड)')}</strong>
+                <span className="text-ink-muted">
+                  {cloudConflict.cloud.state.completedStepIds.length}/{lesson.steps.length}{' '}
+                  {text('steps completed', 'चरण पूरे')}
+                </span>
+              </div>
+              <div className="rounded-control border border-border bg-page p-3">
+                <strong className="block text-ink">{text('This device', 'यह डिवाइस')}</strong>
+                <span className="text-ink-muted">
+                  {cloudConflict.local.state.completedStepIds.length}/{lesson.steps.length}{' '}
+                  {text('steps completed', 'चरण पूरे')}
+                </span>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                data-testid="conflict-keep-cloud"
+                onClick={async () => {
+                  const chosen = cloudConflict.cloud
+                  setCloudConflict(null)
+                  latest.current = chosen
+                  setJourney(chosen)
+                  try {
+                    await guestStore(localStorage).clear(lesson.id)
+                    await guestStore(localStorage).save(
+                      snapshot(chosen.state, courseRevision, chosen.version),
+                      { views: chosen.views, summary: chosen.summary },
+                    )
+                  } catch {
+                    // Ignore local storage issues
+                  }
+                  emitLearningToast({
+                    tone: 'success',
+                    title: text('Restored account progress', 'खाते की प्रगति लागू हुई'),
+                  })
+                }}
+                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-control bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
+              >
+                {text('Keep account progress', 'खाते की प्रगति रखें')}
+              </button>
+              <button
+                type="button"
+                data-testid="conflict-keep-local"
+                onClick={async () => {
+                  const chosen = cloudConflict.local
+                  const bumpedVersion = Math.max(chosen.version, cloudConflict.cloud.version + 1)
+                  const nextLocal: Journey = { ...chosen, version: bumpedVersion }
+                  setCloudConflict(null)
+                  latest.current = nextLocal
+                  setJourney(nextLocal)
+                  const snap = snapshot(nextLocal.state, courseRevision, bumpedVersion)
+                  try {
+                    await guestStore(localStorage).clear(lesson.id)
+                    await guestStore(localStorage).save(snap, {
+                      views: nextLocal.views,
+                      summary: nextLocal.summary,
+                    })
+                  } catch {
+                    // Ignore
+                  }
+                  void fetch(`/api/progress/checkpoints/${encodeURIComponent(lesson.id)}`, {
+                    method: 'PUT',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({
+                      checkpoint: snap,
+                      details: { views: nextLocal.views, summary: nextLocal.summary },
+                      totalSteps: lesson.steps.length,
+                      forceOverwrite: true,
+                    }),
+                  })
+                  emitLearningToast({
+                    tone: 'success',
+                    title: text('Synced this device to account', 'इस डिवाइस की प्रगति सेव हुई'),
+                  })
+                }}
+                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-control border border-border bg-page px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-muted"
+              >
+                {text('Use this device', 'इस डिवाइस की प्रगति रखें')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <dialog lang={locale} className="lp-task" ref={restart} aria-labelledby="restart-title">
         <h2 id="restart-title">{text('Start over?', 'फिर से शुरू करें?')}</h2>
         <p>

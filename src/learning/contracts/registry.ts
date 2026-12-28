@@ -3,7 +3,10 @@ import type { ActionResult, CanvasIntent, GraphScene, RepairRubricResult } from 
 
 export const APP_ROUTES = {
   home: '/',
+  explore: '/explore',
   lab: '/lab',
+  profile: '/profile',
+  leaderboard: '/leaderboard',
   course: (courseId: string) => `/courses/${encodeURIComponent(courseId)}`,
   lesson: (lessonId: string) => `/lessons/${encodeURIComponent(lessonId)}`,
   authCallback: '/auth/callback',
@@ -13,6 +16,12 @@ export const API_ROUTES = {
   mentorTurn: '/api/mentor/turn',
   coursePlan: '/api/courses/plan',
   courseExpand: '/api/courses/expand',
+  coursesSaved: '/api/courses/saved',
+  coursesCommunity: '/api/courses/community',
+  progressCheckpoint: (lessonId: string) => `/api/progress/checkpoints/${encodeURIComponent(lessonId)}`,
+  mentorThreads: '/api/mentor/threads',
+  profile: '/api/profile',
+  leaderboard: '/api/leaderboard',
   speechTranscribe: '/api/speech/transcribe',
   speechSynthesize: '/api/speech/synthesize',
   usageSummary: '/api/usage/summary',

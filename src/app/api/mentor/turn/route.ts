@@ -1,5 +1,12 @@
 import { MentorRequestSchema, type MentorResponse } from '../../../../learning/contracts/mentor.ts'
-import { resolveUnifiedDevPolicy } from '../../../../server/dev-access.ts'
+import { resolveApiRequestPolicy } from '../../../../server/auth/supabase.ts'
+import { recordActivityEvent } from '../../../../server/db/activity.ts'
+import { logApiRequest } from '../../../../server/observability/dev-log.ts'
+import {
+  enforceApiBurstLimit,
+  RATE_LIMIT_TIERS,
+  rateLimitedResponse,
+} from '../../../../server/policy/rate-limit.ts'
 import { createMentorHandler } from '../../../../server/sarvam/mentor.ts'
 import { createSarvamTransport } from '../../../../server/sarvam/transport.ts'
 
@@ -30,6 +37,7 @@ function mentorReply(body: MentorResponse, status?: number): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const started = Date.now()
   const contentLength = Number(request.headers.get('content-length'))
   if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
     return mentorReply({ ok: false, turnId: 'invalid', code: 'UNAVAILABLE', fallback: 'guided' }, 413)
@@ -61,8 +69,31 @@ export async function POST(request: Request): Promise<Response> {
     return mentorReply({ ok: false, turnId, code: 'UNAVAILABLE', fallback: 'guided' }, 400)
   }
 
-  const { response } = await mentorHandler(parsed.data, {
-    policy: resolveUnifiedDevPolicy(),
+  const { policy, session, hasAuthCookie } = await resolveApiRequestPolicy()
+  const burst = enforceApiBurstLimit(request, 'mentor:turn', RATE_LIMIT_TIERS.paidAi, session)
+  if (!burst.ok) {
+    return rateLimitedResponse(burst.retryAfterSec, {
+      turnId: parsed.data.turnId,
+      fallback: 'guided',
+    })
+  }
+  const { response } = await mentorHandler(parsed.data, { policy })
+  const status = response.ok ? 200 : STATUS_BY_CODE[response.code]
+  logApiRequest({
+    route: '/api/mentor/turn',
+    session,
+    hasAuthCookie,
+    statusCode: status,
+    outcomeCode: response.ok ? response.decision : response.code,
+    ms: Date.now() - started,
   })
-  return mentorReply(response)
+  if (response.ok && session.status === 'authenticated') {
+    void recordActivityEvent(session, {
+      eventType: 'mentor_turn',
+      surface: 'lesson',
+      refId: parsed.data.lessonId,
+      meta: { decision: response.decision, mode: parsed.data.mode, locale: parsed.data.locale },
+    })
+  }
+  return mentorReply(response, status)
 }

@@ -53,7 +53,11 @@ export function createSynthesizer(deps: {
   const published = new Map((deps.published ?? publishedClips).map(clip => [cacheId(clip.key), clip.audio]))
   const inFlight = new Map<string, Promise<SpeechSynthesizeResponse>>()
 
-  return async function synthesize(request: SpeechSynthesizeRequest): Promise<SpeechSynthesizeResponse> {
+  return async function synthesize(
+    request: SpeechSynthesizeRequest,
+    options?: { policy?: PaidGatePolicy },
+  ): Promise<SpeechSynthesizeResponse> {
+    const activePolicy = options?.policy ?? deps.policy
     const glossary = glossaryForLesson(request.lessonId)
     if (!glossary && request.lessonId !== CUSTOM_COURSE) return fail('UNAVAILABLE')
     const dictRevision = glossary?.dictRevision ?? 'none'
@@ -90,7 +94,7 @@ export function createSynthesizer(deps: {
             if (spoken.result) await cache.set(userId, key, spoken.result)
             return spoken
           },
-        }, deps.policy)
+        }, activePolicy)
         if (!gate.ok) return fail(GATE_CODES[gate.code])
         if (!gate.data) return fail('UNAVAILABLE')
         return {
