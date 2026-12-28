@@ -148,9 +148,28 @@ test('Open Sandbox & Live Mini Agent workspaces render interactively with zero a
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/lab')
 
-  // Switch to Open Sandbox (Eraser-style)
+  // Switch to Open Sandbox (Eraser-style) and verify Flow Mentor adds Server C via explicit Apply
+  await page.goto('/')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Visual Lab' }).click()
+  await expect(page).toHaveURL(/\/lab$/)
+  await expect(
+    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Visual Lab' }),
+  ).toHaveAttribute('aria-current', 'location')
+
   await page.locator('[data-lab-workspace="sandbox"]').click()
   await expect(page.getByTestId('open-canvas-sandbox')).toBeVisible()
+  await expect(page.getByTestId('flow-mentor-panel')).toBeVisible()
+  await page.locator('[data-flow-guided="add-server-c"]').click()
+  await expect(page.getByTestId('flow-mentor-thread')).toBeVisible()
+  await expect(page.getByTestId('flow-mentor-apply-card')).toBeVisible()
+  await page.getByTestId('flow-mentor-apply-btn').click()
+  await expect(page.getByTestId('flow-mentor-applied-status')).toBeVisible()
+  await expect(page.getByTestId('rf__node-server-c')).toBeVisible()
+
+  // Undo restores the 4-node canvas cleanly after applying a mentor patch
+  await page.getByTestId('sandbox-undo-btn').click()
+  await expect(page.getByTestId('rf__node-server-c')).toHaveCount(0)
+
   await page.getByRole('button', { name: 'Blank' }).click()
   await page.getByRole('button', { name: 'Message Queue' }).click()
   await expect(page.locator('[data-generic-node-kind="queue"]')).toBeVisible()
@@ -160,5 +179,37 @@ test('Open Sandbox & Live Mini Agent workspaces render interactively with zero a
   // Switch to Live Mini Agent tab (zero auto-fired paid calls until user submits)
   await page.locator('[data-lab-workspace="agent"]').click()
   await expect(page.getByTestId('mini-agent-lab')).toBeVisible()
+  expect(paid).toEqual([])
+})
+
+test('In-Lesson Mentor panel proposes explicit Apply card, drops stale proposals on Reset, and makes zero paid calls for guests', async ({ page }) => {
+  const paid = trackPaidRequests(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/lab')
+
+  await page.getByRole('button', { name: 'Learn' }).click()
+  await expect(page.getByTestId('mentor-panel')).toBeVisible()
+
+  // Guided chip shows Proposed Change card WITHOUT mutating canvas yet and logs turn in chat thread
+  await page.getByTestId('mentor-guided-primary').click()
+  await expect(page.getByTestId('mentor-thread')).toBeVisible()
+  await expect(page.getByTestId('mentor-apply-card')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Take Server A offline' })).toBeVisible()
+
+  // Clicking Apply explicitly updates the live canvas
+  await page.getByTestId('mentor-apply-btn').click()
+  await expect(page.getByTestId('mentor-applied-status')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Restore Server A' })).toBeVisible()
+
+  // New guided proposal is dropped cleanly when Reset advances sceneRevision
+  await page.locator('[data-guided-chip="run-health"]').click()
+  await expect(page.getByTestId('mentor-apply-card')).toBeVisible()
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await expect(page.getByTestId('mentor-apply-card')).toHaveCount(0)
+
+  // Custom question as Guest stays zero-paid and prompts Sign-In-at-Intent
+  await page.locator('#mentor-question-input').fill('A down karo, B ko mat chhedo')
+  await page.getByRole('button', { name: 'Sign in to ask' }).click()
+  await expect(page.getByRole('status').filter({ hasText: /Sign-In-at-Intent/i })).toBeVisible()
   expect(paid).toEqual([])
 })

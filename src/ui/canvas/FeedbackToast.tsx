@@ -49,7 +49,7 @@ export function LearningFeedbackToast() {
       aria-live="polite"
       data-testid="learning-toast"
       className={cn(
-        'fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-2.5 rounded-card border-2 px-4 py-3 shadow-lg',
+        'fixed top-16 right-4 z-50 flex max-w-sm items-start gap-2.5 rounded-card border-2 px-4 py-3 shadow-lg',
         toast.tone === 'success'
           ? 'border-healthy bg-surface text-ink'
           : toast.tone === 'hint'

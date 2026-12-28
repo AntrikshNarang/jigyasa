@@ -5,13 +5,17 @@ type Env = Record<string, string | undefined>
 
 /**
  * Local development only, until sign-in (#10) and quotas (#12) land. Tests, builds and deployments are always 'closed'.
- * - course-json: the default. Supported topics use free local lessons.
- * - live: PLANNER_DEV_LIVE=1. Real AI with a spending cap.
- * - closed: PLANNER_DEV_LIVE=0. What a guest sees in production.
+ * - course-json: the default in dev. Supported topics use free local lessons.
+ * - live: JIGYASA_DEV_LIVE=1 (or legacy PLANNER_DEV_LIVE=1 / JIGYASA_DEV_MENTOR=1). Real AI with a shared spending cap.
+ * - closed: JIGYASA_DEV_LIVE=0 or PLANNER_DEV_LIVE=0. What a guest sees in production.
  */
 export function plannerMode(env: Env = process.env): 'course-json' | 'live' | 'closed' {
-  if (env.NODE_ENV !== 'development' || env.PLANNER_DEV_LIVE === '0') return 'closed'
-  return env.PLANNER_DEV_LIVE === '1' ? 'live' : 'course-json'
+  if (env.NODE_ENV !== 'development') return 'closed'
+  if (env.PLANNER_DEV_LIVE === '0' || env.JIGYASA_DEV_LIVE === '0') return 'closed'
+  if (env.PLANNER_DEV_LIVE === '1' || env.JIGYASA_DEV_LIVE === '1' || env.JIGYASA_DEV_MENTOR === '1') {
+    return 'live'
+  }
+  return 'course-json'
 }
 
 /** Development cookie that shows signed-in screens. It never opens the paid routes. */
@@ -29,6 +33,6 @@ const shared = globalThis as { jigyasaPlannerDevPolicy?: DevEvalPolicy }
 export function plannerPolicy(env: Env = process.env): PaidGatePolicy {
   if (plannerMode(env) !== 'live') return failClosedPolicy
   return shared.jigyasaPlannerDevPolicy ??= createDevEvalPolicy({
-    maxCalls: 40, maxInr: 5, userId: 'local-developer', nodeEnv: env.NODE_ENV,
+    maxCalls: 60, maxInr: 6, userId: 'local-developer', nodeEnv: env.NODE_ENV,
   })
 }

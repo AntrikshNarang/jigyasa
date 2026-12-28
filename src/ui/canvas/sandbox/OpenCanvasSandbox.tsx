@@ -3,7 +3,7 @@
 import '@xyflow/react/dist/style.css'
 import '../network/canvas.css'
 
-import { useCallback, useEffect, useState, type DragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
 import {
   addEdge,
   applyEdgeChanges,
@@ -20,8 +20,15 @@ import {
   type EdgeChange,
   type NodeChange,
 } from '@xyflow/react'
-import { ArrowLeftRight, Code2, RotateCcw, Trash2 } from 'lucide-react'
-import type { Locale } from '../../../learning/contracts/index.ts'
+import { ArrowLeftRight, Bot, Code2, Eraser, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react'
+import type {
+  AuthSession,
+  FlowPatch,
+  FlowSnapshot,
+  Locale,
+  ReplaceFlowProposal,
+} from '../../../learning/contracts/index.ts'
+import { applyFlowPatch } from '../../../learning/flow-patch.ts'
 import {
   computeAutoFlowPositions,
   GENERIC_PALETTE,
@@ -29,6 +36,8 @@ import {
   type InteractiveFlow,
 } from '../../../learning/skills/runtime-schema.ts'
 import { cn } from '../../cn.ts'
+import { FlowMentorPanel } from '../../mentor/FlowMentorPanel.tsx'
+import { emitLearningToast } from '../FeedbackToast.tsx'
 import { playSoundCue } from '../sound.ts'
 import {
   GENERIC_FLOW_NODE_TYPES,
@@ -40,6 +49,26 @@ import {
 const DRAG_MIME = 'application/x-jigyasa-sandbox-kind'
 
 const SANDBOX_PRESETS: Record<string, { label: string; flow: InteractiveFlow }> = {
+  loadBalancer: {
+    label: 'Load Balancer',
+    flow: {
+      nodes: [
+        { id: 'client', kind: 'client', label: 'Client', detail: 'HTTP requests' },
+        { id: 'lb', kind: 'balancer', label: 'Load Balancer', detail: 'Round robin router' },
+        { id: 'server-a', kind: 'server', label: 'Server A', detail: 'Healthy · primary backend' },
+        { id: 'server-b', kind: 'server', label: 'Server B', detail: 'Healthy · backup backend' },
+      ],
+      edges: [
+        { from: 'client', to: 'lb', label: 'HTTPS', animated: true },
+        { from: 'lb', to: 'server-a', label: 'round robin', animated: true },
+        { from: 'lb', to: 'server-b', label: 'round robin', animated: true },
+      ],
+      steps: [
+        { activeNodeId: 'client', caption: 'Client sends HTTP traffic' },
+        { activeNodeId: 'lb', caption: 'Load Balancer distributes requests' },
+      ],
+    },
+  },
   youtube: {
     label: 'YouTube HLD',
     flow: {
@@ -156,14 +185,33 @@ function flowToReactFlow(flow: InteractiveFlow): { nodes: GenericFlowNodeType[];
 export interface OpenCanvasSandboxProps {
   locale: Locale
   importedFlow?: InteractiveFlow | null
+  initialPresetKey?: keyof typeof SANDBOX_PRESETS
+  session?: AuthSession
+  onRequireAuth?: (reason: string) => void
 }
 
-function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps) {
+function InnerOpenCanvasSandbox({
+  locale,
+  importedFlow,
+  initialPresetKey = 'loadBalancer',
+  session = { status: 'guest' },
+  onRequireAuth,
+}: OpenCanvasSandboxProps) {
   const { screenToFlowPosition, fitView } = useReactFlow()
-  const initial = flowToReactFlow(importedFlow ?? SANDBOX_PRESETS.youtube.flow)
+  const initialPreset = SANDBOX_PRESETS[initialPresetKey] ?? SANDBOX_PRESETS.loadBalancer
+  const initial = flowToReactFlow(importedFlow ?? initialPreset.flow)
 
   const [nodes, setNodes] = useState<GenericFlowNodeType[]>(initial.nodes)
   const [edges, setEdges] = useState<Edge[]>(initial.edges)
+  const [domainTitle, setDomainTitle] = useState<string>(
+    importedFlow ? 'Imported Interactive Flow' : initialPreset.label,
+  )
+  const [undoStack, setUndoStack] = useState<
+    { nodes: GenericFlowNodeType[]; edges: Edge[]; domainTitle: string }[]
+  >([])
+  const [flowRevision, setFlowRevision] = useState(1)
+  const [highlightedNodeIds, setHighlightedNodeIds] = useState<string[]>([])
+  const [rightRailTab, setRightRailTab] = useState<'mentor' | 'inspector'>('mentor')
   const [paletteTab, setPaletteTab] = useState<'cloud' | 'concept' | 'generic'>('cloud')
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null)
@@ -175,10 +223,40 @@ function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps
     const next = flowToReactFlow(importedFlow)
     setNodes(next.nodes)
     setEdges(next.edges)
+    setDomainTitle('Imported Interactive Flow')
+    setFlowRevision(r => r + 1)
+    setHighlightedNodeIds([])
     setSelectedNodeId(null)
     setSelectedEdgeId(null)
     setTimeout(() => void fitView({ padding: 0.2 }), 50)
   }, [importedFlow, fitView])
+
+  const flowSnapshot = useMemo<FlowSnapshot>(
+    () => ({
+      nodes: nodes.map(n => ({
+        id: n.id,
+        kind: n.data.kind,
+        label: n.data.label,
+        detail: n.data.detail,
+      })),
+      edges: edges.map(e => ({
+        from: e.source,
+        to: e.target,
+        label: typeof e.label === 'string' ? e.label : '',
+        animated: Boolean(e.animated),
+      })),
+    }),
+    [nodes, edges],
+  )
+
+  const displayNodes = useMemo<GenericFlowNodeType[]>(() => {
+    if (highlightedNodeIds.length === 0) return nodes
+    const set = new Set(highlightedNodeIds)
+    return nodes.map(n => ({
+      ...n,
+      data: { ...n.data, highlighted: set.has(n.id) },
+    }))
+  }, [nodes, highlightedNodeIds])
 
   const onNodesChange = useCallback(
     (changes: NodeChange<GenericFlowNodeType>[]) => {
@@ -194,6 +272,8 @@ function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps
   const onConnect = useCallback((connection: Connection) => {
     if (!connection.source || !connection.target || connection.source === connection.target) return
     playSoundCue('connect')
+    setFlowRevision(r => r + 1)
+    setHighlightedNodeIds([])
     setEdges(prev =>
       addEdge(
         {
@@ -227,9 +307,114 @@ function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps
       },
     }
     setNodes(prev => [...prev, newNode])
+    setFlowRevision(r => r + 1)
+    setHighlightedNodeIds([])
     setSelectedNodeId(id)
     setSelectedEdgeId(null)
     playSoundCue('tick')
+  }
+
+  function pushUndoSnapshot() {
+    setUndoStack(prev => [...prev.slice(-9), { nodes, edges, domainTitle }])
+  }
+
+  function handleUndo() {
+    const last = undoStack[undoStack.length - 1]
+    if (!last) return
+    setUndoStack(prev => prev.slice(0, -1))
+    setNodes(last.nodes)
+    setEdges(last.edges)
+    setDomainTitle(last.domainTitle)
+    setFlowRevision(r => r + 1)
+    setHighlightedNodeIds([])
+    setSelectedNodeId(null)
+    setSelectedEdgeId(null)
+    playSoundCue('reset')
+    setTimeout(() => void fitView({ padding: 0.2, duration: 200 }), 50)
+  }
+
+  function handleApplyMentorPatch(patch: FlowPatch) {
+    pushUndoSnapshot()
+    const applied = applyFlowPatch(flowSnapshot, patch)
+    const nextFlow: InteractiveFlow = {
+      nodes: applied.flow.nodes.map(n => ({
+        id: n.id,
+        kind: n.kind,
+        label: n.label,
+        detail: n.detail || n.label,
+      })),
+      edges: applied.flow.edges,
+      steps: applied.flow.nodes.slice(0, 2).map(n => ({ activeNodeId: n.id, caption: n.label })),
+    }
+    const autoPositions = computeAutoFlowPositions(nextFlow, 'horizontal')
+    const prevPositions = new Map(nodes.map(n => [n.id, n.position]))
+    const shouldRelayout = applied.addedNodeIds.length > 0 || patch.removeEdges.length > 0
+    const nextReactNodes: GenericFlowNodeType[] = applied.flow.nodes.map(n => ({
+      id: n.id,
+      type: 'genericFlowNode',
+      position: shouldRelayout
+        ? autoPositions[n.id] ?? prevPositions.get(n.id) ?? { x: 80, y: 120 }
+        : prevPositions.get(n.id) ?? autoPositions[n.id] ?? { x: 80, y: 120 },
+      data: {
+        kind: n.kind,
+        label: n.label,
+        detail: n.detail,
+      },
+    }))
+    const nextReactEdges: Edge[] = applied.flow.edges.map((e, i) => ({
+      id: `e-${e.from}-${e.to}-${i}`,
+      source: e.from,
+      target: e.to,
+      label: e.label || undefined,
+      animated: e.animated,
+      type: 'smoothstep',
+      style: { stroke: 'var(--signal)', strokeWidth: 2 },
+      labelStyle: { fill: 'var(--fg-on-canvas)', fontSize: 11, fontWeight: 600 },
+      labelBgStyle: { fill: 'var(--bg-canvas-bar)', fillOpacity: 0.92 },
+      markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--signal)' },
+    }))
+    setNodes(nextReactNodes)
+    setEdges(nextReactEdges)
+    setFlowRevision(r => r + 1)
+    setHighlightedNodeIds([...applied.addedNodeIds, ...applied.updatedNodeIds])
+    setSelectedNodeId(null)
+    setSelectedEdgeId(null)
+    playSoundCue('connect')
+    emitLearningToast({
+      tone: 'success',
+      title: locale === 'hi' ? 'आरेख अपडेट हो गया ✓' : 'Diagram updated ✓',
+      detail: patch.summary,
+    })
+    setTimeout(() => void fitView({ padding: 0.2, duration: 200 }), 60)
+  }
+
+  function handleReplaceMentorFlow(proposal: ReplaceFlowProposal) {
+    pushUndoSnapshot()
+    const nextFlow: InteractiveFlow = {
+      nodes: proposal.nodes.map(n => ({
+        id: n.id,
+        kind: n.kind,
+        label: n.label,
+        detail: n.detail || n.label,
+      })),
+      edges: proposal.edges,
+      steps: proposal.nodes.slice(0, 2).map(n => ({ activeNodeId: n.id, caption: n.label })),
+    }
+    const next = flowToReactFlow(nextFlow)
+    setNodes(next.nodes)
+    setEdges(next.edges)
+    setDomainTitle(proposal.title)
+    setFlowRevision(r => r + 1)
+    setHighlightedNodeIds(proposal.nodes.map(n => n.id))
+    setSelectedNodeId(null)
+    setSelectedEdgeId(null)
+    playSoundCue('connect')
+    emitLearningToast({
+      tone: 'success',
+      title: locale === 'hi' ? 'नया आरेख लागू हो गया ✓' : 'New diagram applied ✓',
+      detail: proposal.title,
+    })
+    setTimeout(() => void fitView({ padding: 0.2, duration: 200 }), 60)
   }
 
   function handleDragStart(event: DragEvent<HTMLButtonElement>, kind: GenericNodeKind) {
@@ -246,9 +431,13 @@ function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps
   }
 
   function loadPreset(key: string) {
+    pushUndoSnapshot()
     if (key === 'blank') {
       setNodes([])
       setEdges([])
+      setDomainTitle('Custom Blank Canvas')
+      setFlowRevision(r => r + 1)
+      setHighlightedNodeIds([])
       setSelectedNodeId(null)
       setSelectedEdgeId(null)
       playSoundCue('reset')
@@ -259,6 +448,9 @@ function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps
     const next = flowToReactFlow(preset.flow)
     setNodes(next.nodes)
     setEdges(next.edges)
+    setDomainTitle(preset.label)
+    setFlowRevision(r => r + 1)
+    setHighlightedNodeIds([])
     setSelectedNodeId(null)
     setSelectedEdgeId(null)
     playSoundCue('tick')
@@ -299,10 +491,20 @@ function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps
           ))}
           <button
             type="button"
+            disabled={undoStack.length === 0}
+            data-testid="sandbox-undo-btn"
+            onClick={handleUndo}
+            className="inline-flex min-h-11 items-center gap-1 rounded-control border border-node bg-canvas px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:bg-node disabled:opacity-40"
+          >
+            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+            {locale === 'hi' ? 'पूर्ववत (Undo)' : 'Undo'}
+          </button>
+          <button
+            type="button"
             onClick={() => loadPreset('blank')}
             className="inline-flex min-h-11 items-center gap-1 rounded-control border border-node bg-canvas px-2.5 py-1.5 text-xs font-medium text-on-canvas hover:bg-node"
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
             {locale === 'hi' ? 'खाली करें' : 'Blank'}
           </button>
           <button
@@ -380,57 +582,131 @@ function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps
         </div>
       </div>
 
-      {/* Main Canvas + Visual Icon Inspector */}
-      <div className="grid lg:grid-cols-[1fr_300px]">
+      {/* Main Canvas + Tabbed Right Rail (Flow Mentor | Selection Inspector) */}
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_370px] xl:grid-cols-[minmax(0,1fr)_410px]">
         <div
-          className="jigyasa-rf h-[440px] w-full bg-canvas"
+          className="jigyasa-rf relative min-h-[420px] w-full bg-canvas lg:min-h-[500px]"
           onDragOver={e => {
             e.preventDefault()
             e.dataTransfer.dropEffect = 'move'
           }}
           onDrop={handleDrop}
         >
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={GENERIC_FLOW_NODE_TYPES}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            onNodeClick={(_, node) => {
-              setSelectedNodeId(node.id)
-              setSelectedEdgeId(null)
-              playSoundCue('tick')
-            }}
-            onEdgeClick={(_, edge) => {
-              setSelectedEdgeId(edge.id)
-              setSelectedNodeId(null)
-              playSoundCue('tick')
-            }}
-            onPaneClick={() => {
-              setSelectedNodeId(null)
-              setSelectedEdgeId(null)
-            }}
-            connectionMode={ConnectionMode.Loose}
-            fitView
-            fitViewOptions={{ padding: 0.2 }}
-            zoomOnScroll={false}
-          >
-            <Background color="#514743" gap={22} size={1} />
-            <Controls showInteractive={false} />
-          </ReactFlow>
+          <div className="absolute inset-0">
+            <ReactFlow
+              nodes={displayNodes}
+              edges={edges}
+              nodeTypes={GENERIC_FLOW_NODE_TYPES}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              onNodeClick={(_, node) => {
+                setSelectedNodeId(node.id)
+                setSelectedEdgeId(null)
+                playSoundCue('tick')
+              }}
+              onEdgeClick={(_, edge) => {
+                setSelectedEdgeId(edge.id)
+                setSelectedNodeId(null)
+                playSoundCue('tick')
+              }}
+              onPaneClick={() => {
+                setSelectedNodeId(null)
+                setSelectedEdgeId(null)
+              }}
+              connectionMode={ConnectionMode.Loose}
+              fitView
+              fitViewOptions={{ padding: 0.2 }}
+              zoomOnScroll={false}
+            >
+              <Background color="#514743" gap={22} size={1} />
+              <Controls showInteractive={false} position="bottom-left" />
+            </ReactFlow>
+          </div>
         </div>
 
-        {/* Side Inspector */}
-        <aside className="space-y-4 border-t border-border bg-page p-4 lg:border-t-0 lg:border-l">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-              {locale === 'hi' ? 'इंस्पेक्टर (संपादित करें)' : 'Selection Inspector'}
-            </h3>
-            <span className="font-mono text-xs text-ink-muted">
-              {nodes.length}N · {edges.length}E
-            </span>
+        {/* Tabbed Side Rail: Flow Mentor (Default) + Selection Inspector */}
+        <aside className="flex flex-col border-t border-border bg-surface lg:border-t-0 lg:border-l">
+          <div
+            role="tablist"
+            aria-label="Sandbox side panel"
+            className="grid grid-cols-2 border-b border-border bg-page p-1.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rightRailTab === 'mentor'}
+              data-testid="sandbox-tab-mentor"
+              onClick={() => setRightRailTab('mentor')}
+              className={cn(
+                'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors',
+                rightRailTab === 'mentor'
+                  ? 'bg-accent text-white'
+                  : 'text-ink-muted hover:bg-surface hover:text-ink',
+              )}
+            >
+              <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+              {locale === 'hi' ? 'फ्लो मेंटर' : 'Flow Mentor'}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rightRailTab === 'inspector'}
+              data-testid="sandbox-tab-inspector"
+              onClick={() => setRightRailTab('inspector')}
+              className={cn(
+                'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors',
+                rightRailTab === 'inspector'
+                  ? 'bg-accent text-white'
+                  : 'text-ink-muted hover:bg-surface hover:text-ink',
+              )}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              {locale === 'hi' ? 'इंस्पेक्टर' : 'Inspector'}
+              {(selectedNode || selectedEdge) && (
+                <span className="rounded-full bg-signal px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">
+                  1
+                </span>
+              )}
+            </button>
           </div>
+
+          {rightRailTab === 'mentor' ? (
+            <div className="flex-1">
+              <FlowMentorPanel
+                flow={flowSnapshot}
+                flowRevision={flowRevision}
+                domainTitle={domainTitle}
+                locale={locale}
+                selectedNodeId={selectedNodeId}
+                selectedNodeLabel={selectedNode?.data.label ?? null}
+                session={session}
+                onApplyPatch={handleApplyMentorPatch}
+                onReplaceFlow={handleReplaceMentorFlow}
+                onHighlightNodes={setHighlightedNodeIds}
+                onRequireAuth={reason => {
+                  if (onRequireAuth) {
+                    onRequireAuth(reason)
+                  } else {
+                    emitLearningToast({
+                      tone: 'hint',
+                      title: locale === 'hi' ? 'साइन इन आवश्यक (#10)' : 'Sign-In-at-Intent (#10)',
+                      detail: reason,
+                    })
+                  }
+                }}
+              />
+            </div>
+          ) : (
+            <div className="space-y-4 bg-page p-4 flex-1">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                  {locale === 'hi' ? 'इंस्पेक्टर (संपादित करें)' : 'Selection Inspector'}
+                </h3>
+                <span className="font-mono text-xs text-ink-muted">
+                  {nodes.length}N · {edges.length}E
+                </span>
+              </div>
 
           {selectedNode ? (
             <div className="space-y-3">
@@ -515,6 +791,7 @@ function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps
                   setEdges(prev =>
                     prev.filter(e => e.source !== selectedNode.id && e.target !== selectedNode.id),
                   )
+                  setFlowRevision(r => r + 1)
                   setSelectedNodeId(null)
                   playSoundCue('reset')
                 }}
@@ -650,6 +927,7 @@ function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps
                 type="button"
                 onClick={() => {
                   setEdges(prev => prev.filter(e => e.id !== selectedEdge.id))
+                  setFlowRevision(r => r + 1)
                   setSelectedEdgeId(null)
                   playSoundCue('reset')
                 }}
@@ -665,6 +943,8 @@ function InnerOpenCanvasSandbox({ locale, importedFlow }: OpenCanvasSandboxProps
                 ? 'किसी नोड या तीर पर क्लिक करें — आप उसका नाम, आइकन, एनीमेशन या तीर शैली बदल सकते हैं।'
                 : 'Click any node or edge on the canvas to rename it, swap its icon from the visual picker, switch to dashed/two-way arrows, or reverse direction.'}
             </p>
+          )}
+            </div>
           )}
         </aside>
       </div>

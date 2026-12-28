@@ -49,15 +49,29 @@ const isReadable = (title: string) => {
 }
 
 /** Turns model output into an outline that fits the budget, or null when it cannot be used. */
-export function buildOutline(received: readonly DraftObjective[], minutes: number, locale: Locale, experience = ""): PlannedObjective[] | null {
+export function buildOutline(
+  received: readonly DraftObjective[],
+  minutes: number,
+  locale: Locale,
+  experience = '',
+  options?: { allowHinglish?: boolean; trustModelOptional?: boolean },
+): PlannedObjective[] | null {
   const { maxSections, minutesEach } = sectionBudget(minutes)
   const drafts = received.filter(draft => isReadable(draft.title))
   const titles = drafts.map(draft => draft.title.trim())
   if (drafts.length < MIN_SECTIONS || received.length > maxSections) return null
   if (new Set(titles.map(words)).size !== titles.length) return null
-  if (!isInLanguage(titles.join(' '), locale)) return null
-  if (locale === 'hi' && titles.some(title => !/\p{Script=Devanagari}/u.test(title) && /[a-z]{3}/.test(title))) return null
-  const known = drafts.map(draft => knowsPrimer(draft.title, experience))
+  if (!isInLanguage(titles.join(' '), locale, options?.allowHinglish)) return null
+  if (
+    locale === 'hi' &&
+    !options?.allowHinglish &&
+    titles.some(title => !/\p{Script=Devanagari}/u.test(title) && /[a-z]{3}/.test(title))
+  ) {
+    return null
+  }
+  const known = options?.trustModelOptional
+    ? drafts.map(() => false)
+    : drafts.map(draft => knowsPrimer(draft.title, experience))
   const priorities = [...drafts.keys()].filter(i => known[i] || drafts[i].optional)
     .sort((a, b) => Number(known[b]) - Number(known[a])).slice(0, MAX_OPTIONAL)
   return drafts.map((draft, index) => ({
@@ -105,11 +119,12 @@ export function setSkipped(outline: readonly PlannedObjective[], id: string, ski
 }
 
 /** A first filter only. Fluent review still decides whether the writing is good. */
-export function isInLanguage(text: string, locale: Locale): boolean {
+export function isInLanguage(text: string, locale: Locale, allowHinglish = false): boolean {
   const letters = text.match(/\p{L}/gu) ?? []
   if (!letters.length) return false
-  const share = letters.filter(letter => /\p{Script=Devanagari}/u.test(letter)).length / letters.length
-  return locale === 'hi' ? share >= 0.5 : share < 0.5
+  const devanagariShare = letters.filter(letter => /\p{Script=Devanagari}/u.test(letter)).length / letters.length
+  if (allowHinglish) return letters.length >= 3 && devanagariShare < 0.05
+  return locale === 'hi' ? devanagariShare >= 0.5 : devanagariShare < 0.05
 }
 
 /** Finds rates such as 5 m/u, where the time unit was corrupted. */

@@ -6,6 +6,10 @@ import {
   LongTextSchema,
   ShortIdSchema,
 } from './common.ts'
+import {
+  EquationStepSchema,
+  InteractiveFlowSchema,
+} from '../skills/runtime-schema.ts'
 
 export const CourseLessonRefSchema = z.strictObject({
   lessonId: ShortIdSchema,
@@ -61,11 +65,22 @@ export const PlannedObjectiveSchema = z.strictObject({
 })
 export type PlannedObjective = z.infer<typeof PlannedObjectiveSchema>
 
+export const CourseLanguageSchema = z.enum(['en', 'hi', 'hinglish'])
+export type CourseLanguage = z.infer<typeof CourseLanguageSchema>
+
+export const OutlineContextSchema = z.strictObject({
+  titles: z.array(LabelSchema).min(1).max(6),
+  currentIndex: z.number().int().min(0).max(5),
+  coveredSummaries: z.array(z.string().trim().min(1).max(260)).max(5).optional(),
+})
+export type OutlineContext = z.infer<typeof OutlineContextSchema>
+
 export const PlanCourseRequestSchema = z.strictObject({
   goal: LongTextSchema,
   experience: LabelSchema,
   minutes: z.number().int().min(5).max(60),
   locale: LocaleSchema,
+  courseLanguage: CourseLanguageSchema.optional(),
   idempotencyKey: ShortIdSchema,
 })
 export type PlanCourseRequest = z.infer<typeof PlanCourseRequestSchema>
@@ -77,6 +92,7 @@ export const PlanCourseResponseSchema = z.discriminatedUnion('ok', [
     matchedCourseId: ShortIdSchema.nullable(),
     outline: z.array(PlannedObjectiveSchema).min(3).max(5),
     totalMinutes: z.number().int().positive(),
+    courseLanguage: CourseLanguageSchema.optional(),
     paidCalls: z.number().int().nonnegative(),
   }),
   z.strictObject({
@@ -99,6 +115,8 @@ export const ExpandSectionRequestSchema = z.strictObject({
   objectiveTitle: LabelSchema,
   exerciseType: PlannedObjectiveSchema.shape.exerciseType,
   locale: LocaleSchema,
+  courseLanguage: CourseLanguageSchema.optional(),
+  outlineContext: OutlineContextSchema.optional(),
   idempotencyKey: ShortIdSchema,
 })
 export type ExpandSectionRequest = z.infer<typeof ExpandSectionRequestSchema>
@@ -119,6 +137,10 @@ export const ExpandedSectionSchema = z.strictObject({
     skillId: ShortIdSchema,
     input: z.record(ShortIdSchema, z.union([z.string().max(64), z.number()])),
   }).optional(),
+  /** Optional dynamically generated connected flow diagram (rendered via RuntimeFlowDiagram + Open Sandbox bridge). */
+  flow: InteractiveFlowSchema.optional(),
+  /** Optional dynamically generated KaTeX equation derivation steps (rendered via EquationStepper). */
+  equationSteps: z.array(EquationStepSchema).min(2).max(6).optional(),
   formatLabel: LabelSchema,
   predictionQuestion: LongTextSchema,
   options: z.array(z.strictObject({ id: ShortIdSchema, label: LabelSchema })).min(2).max(4),
@@ -154,3 +176,39 @@ export const ExpandSectionResponseSchema = z.discriminatedUnion('ok', [
   }),
 ])
 export type ExpandSectionResponse = z.infer<typeof ExpandSectionResponseSchema>
+
+export const SectionChatTurnSchema = z.strictObject({
+  role: z.enum(['user', 'assistant']),
+  content: z.string().trim().min(1).max(400),
+})
+export type SectionChatTurn = z.infer<typeof SectionChatTurnSchema>
+
+export const SectionAskRequestSchema = z.strictObject({
+  courseGoal: LongTextSchema,
+  sectionTitle: LabelSchema,
+  instruction: LongTextSchema,
+  predictionQuestion: LongTextSchema,
+  correctOptionLabel: LabelSchema.optional(),
+  solved: z.boolean(),
+  locale: LocaleSchema,
+  question: z.string().trim().min(1).max(400),
+  history: z.array(SectionChatTurnSchema).max(6).optional(),
+  idempotencyKey: ShortIdSchema,
+})
+export type SectionAskRequest = z.infer<typeof SectionAskRequestSchema>
+
+export const SectionAskResponseSchema = z.discriminatedUnion('ok', [
+  z.strictObject({
+    ok: z.literal(true),
+    source: z.enum(['guided', 'live']),
+    caption: z.string().trim().min(1).max(400),
+    explanation: z.string().trim().min(1).max(650).nullable(),
+    equationLatex: z.string().trim().max(240).nullable(),
+    isHint: z.boolean(),
+  }),
+  z.strictObject({
+    ok: z.literal(false),
+    code: z.enum(['AUTH_REQUIRED', 'PAID_DISABLED', 'QUOTA_EXCEEDED', 'INVALID_MODEL_OUTPUT', 'UNAVAILABLE']),
+  }),
+])
+export type SectionAskResponse = z.infer<typeof SectionAskResponseSchema>

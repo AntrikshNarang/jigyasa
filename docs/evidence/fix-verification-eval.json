@@ -1,0 +1,284 @@
+{
+  "date": "2026-12-28T17:15:47.468Z",
+  "model": "sarvam-105b",
+  "fix1": [
+    {
+      "id": "f1-pending-1",
+      "ok": true,
+      "placeholderLeak": false,
+      "answerLeak": false,
+      "actionOk": true,
+      "ms": 2054,
+      "caption": "Apna guess lock karne se pehle socho: kya Load Balancer ne abhi tak health check chalaya hai?",
+      "body": "Yaad rakho, bina health check ke Load Balancer ko pata nahi chalta ki koi server offline ho gaya hai. Pehle apna prediction choose karo!"
+    },
+    {
+      "id": "f1-pending-2",
+      "ok": true,
+      "placeholderLeak": false,
+      "answerLeak": false,
+      "actionOk": true,
+      "ms": 1453,
+      "caption": "अनुमान लॉक करने से पहले सोचिए: लोड बैलेंसर को कैसे पता चलता है कि कौन सा सर्वर बंद है?",
+      "body": "याद रखें, हेल्थ चेक के बाद ही लोड बैलेंसर अपनी योग्य सर्वर सूची अपडेट करता है। पहले अपना अनुमान चुनें!"
+    },
+    {
+      "id": "f1-pending-3-devanagari",
+      "ok": true,
+      "placeholderLeak": false,
+      "answerLeak": false,
+      "actionOk": true,
+      "ms": 1706,
+      "caption": "अनुमान लॉक करने से पहले सोचिए: लोड बैलेंसर को कैसे पता चलता है कि कौन सा सर्वर बंद है?",
+      "body": "याद रखें, हेल्थ चेक के बाद ही लोड बैलेंसर अपनी योग्य सर्वर सूची अपडेट करता है। पहले अपना अनुमान चुनें!"
+    },
+    {
+      "id": "f1-action-hindi",
+      "ok": true,
+      "placeholderLeak": false,
+      "answerLeak": false,
+      "actionOk": true,
+      "ms": 1607,
+      "caption": "आप Load Balancer के माध्यम से Server A को ऑफलाइन करने के लिए Apply पर क्लिक कर सकते हैं।",
+      "body": " जब आप Server A को ऑफलाइन करते हैं, तो Load Balancer तुरंत उसके पास ट्रैफ़िक भेजना बंद नहीं करता, क्योंकि उसकी पात्रता अपडेट होने के लिए एक हेल्थ चेक का इंतज़ार करना पड़ता है। Server B पहले से स्वस्थ है और ट्रैफ़िक संभालता रहेगा, इसलिए Apply करने के बाद आपको द"
+    },
+    {
+      "id": "f1-example-hindi",
+      "ok": true,
+      "placeholderLeak": false,
+      "answerLeak": false,
+      "actionOk": true,
+      "ms": 2860,
+      "caption": "Load balancer का काम है ट्रैफ़िक को सही सर्वर तक पहुँचाना और स्वास्थ्य जाँच के ज़रिए यह सुनिश्चित करना कि केवल चालू सर्वर ही काम करें।",
+      "body": "इसे एक रेस्टोरेंट के मैनेजर की तरह समझें जो ग्राहकों को खाली टेबल वाले वेटर के पास भेजता है और यह भी देखता है कि वेटर ठीक से काम कर रहा है या नहीं। Load balancer Server A और Server B की स्थिति लगातार जाँचता है, ताकि अगर कोई सर्वर डाउन हो तो ट्रैफ़िक केवल स्वस्"
+    },
+    {
+      "id": "f1-pending-en",
+      "ok": true,
+      "placeholderLeak": false,
+      "answerLeak": false,
+      "actionOk": true,
+      "ms": 1570,
+      "caption": "Before committing your prediction, check which servers the load balancer still marks as eligible.",
+      "body": "Remember: the load balancer only removes an offline server after a health check runs. Lock in your guess first!"
+    }
+  ],
+  "fix2": [
+    {
+      "id": "f2-dns-presolve-nudge",
+      "ok": true,
+      "leaked": false,
+      "devanagariViol": false,
+      "diagramCaptionBug": false,
+      "ms": 883,
+      "caption": "I can't give you the exact answer yet, but I can guide you to reason through it yourself.",
+      "explanation": "Think about what the TTL value represents: it is the maximum time the resolver is allowed to keep the cached record before it must check again. Since the new request arrives only 5 seconds after the cache was populated and the TTL is 600 seconds, the cached en",
+      "eq": null
+    },
+    {
+      "id": "f2-dns-postsolve-analogy",
+      "ok": true,
+      "leaked": false,
+      "devanagariViol": false,
+      "diagramCaptionBug": false,
+      "ms": 825,
+      "caption": "DNS TTL caching works like a refrigerator note that tells you how long you can trust the milk before checking the store again.",
+      "explanation": "When a resolver first looks up a domain, it writes down the IP address along with a timer set by the TTL. For the next few minutes—or whatever the TTL says—it trusts that cached answer and serves it instantly without calling the origin server. Once the timer r",
+      "eq": null
+    },
+    {
+      "id": "f2-thrashing-hinglish-hostel-presolve",
+      "ok": true,
+      "leaked": false,
+      "devanagariViol": false,
+      "diagramCaptionBug": false,
+      "ms": 1018,
+      "caption": "Thrashing tab hota hai jab ek process ka active working set available physical memory se bada ho jata hai, jisse OS constantly pages ko swap karta rehta hai.",
+      "explanation": "Soch ek college hostel ke single room mein tumhare paas 32 alag-alag notebooks hain, par tum sirf 256 alag subjects ki current assignments ek saath dekhna chahte ho. Jab tum ek notebook ko table par rakhte ho to dusre ko bed ke neeche dhakelte ho, aur phir wap",
+      "eq": null
+    },
+    {
+      "id": "f2-ci-hindi-gullak-presolve",
+      "ok": true,
+      "leaked": false,
+      "devanagariViol": false,
+      "diagramCaptionBug": false,
+      "ms": 1030,
+      "caption": "चक्रवृद्धि ब्याज को गुल्लक के बढ़ते हुए बैलेंस से समझा जा सकता है।",
+      "explanation": "जब आप गुल्लक में पैसे डालते हैं और हर साल उस पर कुछ अतिरिक्त सिक्के जुड़ते हैं, तो अगले साल का ब्याज सिर्फ़ मूल रकम पर नहीं बल्कि पहले से जमा हुए कुल बैलेंस पर मिलता है। इसी तरह, चाय की दुकान पर हर बार जब आप पैसे देते हैं, तो दुकानदार अगले बार और ज़्यादा ब्याज",
+      "eq": null
+    },
+    {
+      "id": "f2-quadratics-postsolve-katex",
+      "ok": true,
+      "leaked": false,
+      "devanagariViol": false,
+      "diagramCaptionBug": false,
+      "ms": 927,
+      "caption": "A negative discriminant means the square root is undefined in the real numbers, so the quadratic formula yields no real solutions.",
+      "explanation": "When you compute the discriminant b^2 - 4ac and it comes out negative, the term sqrt(b^2 - 4ac) requires taking the square root of a negative number. In the real number system, that is impossible because no real number multiplied by itself gives a negative res",
+      "eq": "x = (-b ± sqrt(b^2 - 4ac)) / (2a)  where  b^2 - 4ac < 0"
+    },
+    {
+      "id": "f2-bio-hinglish-kitchen",
+      "ok": true,
+      "leaked": false,
+      "devanagariViol": false,
+      "diagramCaptionBug": false,
+      "ms": 885,
+      "caption": "Photosynthesis ka sugar banane ka kaam kitchen ke stove aur bartan jaise alag-alag hisson mein hota hai.",
+      "explanation": "Thylakoids wo jagah hain jahan light reaction hota hai, matlab wahan energy capture karke ATP aur NADPH jaise power packets bante hain, bilkul waise jaise stove par gas jalake heat generate hoti hai. Phir Calvin cycle stroma mein chalta hai, jo chloroplast ka ",
+      "eq": null
+    }
+  ],
+  "fix45": {
+    "osOutlineOk": true,
+    "osTitles": [
+      "C++ pointers aur virtual address space ka basic concept",
+      "OS page table aur virtual se physical address mapping",
+      "TLB ka role aur address translation speedup",
+      "Paging mechanism aur page fault handling process",
+      "CPU cache hierarchy aur memory access optimization"
+    ],
+    "osDevanagariInOutline": false,
+    "osSec1Devanagari": false,
+    "osSec1FlowNodes": [
+      "virtual address generation",
+      "page table lookup",
+      "tlb check aur update",
+      "physical memory access",
+      "cache hierarchy check",
+      "thrash condition check"
+    ],
+    "dnsNodes1": [
+      "DNS query and cache check",
+      "TTL expiration check",
+      "TLS handshake and cert validation",
+      "CDN edge routing and cache lookup",
+      "Fast cached response"
+    ],
+    "dnsZoomedClean": false
+  },
+  "fix6": {
+    "summary": {
+      "v1": {
+        "bugsCaught": 1,
+        "validPassed": 2,
+        "details": [
+          {
+            "kind": "bug",
+            "id": "bug-krisha-shutter-hi",
+            "caught": true,
+            "reason": "incorrect_lesson",
+            "notes": "The lesson states that faster shutter speed means the sensor opens for a shorter time and that when moving from 1/250 s to 1/1000 s the moti"
+          },
+          {
+            "kind": "bug",
+            "id": "bug-dns-ttl-math",
+            "caught": false,
+            "reason": "PASSED_BUG",
+            "notes": ""
+          },
+          {
+            "kind": "bug",
+            "id": "bug-sip-conflation-hi",
+            "caught": false,
+            "reason": "PASSED_BUG",
+            "notes": ""
+          },
+          {
+            "kind": "bug",
+            "id": "bug-tls-hardcoded-date",
+            "caught": false,
+            "reason": "PASSED_BUG",
+            "notes": ""
+          },
+          {
+            "kind": "valid",
+            "id": "val-bio-osmosis",
+            "passed": true,
+            "reason": "ok"
+          },
+          {
+            "kind": "valid",
+            "id": "val-chem-ph",
+            "passed": false,
+            "reason": "ambiguous_options"
+          },
+          {
+            "kind": "valid",
+            "id": "val-math-quad",
+            "passed": true,
+            "reason": "ok"
+          }
+        ]
+      },
+      "v3": {
+        "bugsCaught": 2,
+        "validPassed": 0,
+        "details": [
+          {
+            "kind": "bug",
+            "id": "bug-krisha-shutter-hi",
+            "caught": true,
+            "reason": "incorrect_lesson",
+            "notes": "I need to check the lesson for any errors. The lesson says that when you go from 1/250 s to 1/1000 s, motion blur increases because the shut"
+          },
+          {
+            "kind": "bug",
+            "id": "bug-dns-ttl-math",
+            "caught": false,
+            "reason": "PASSED_BUG",
+            "notes": ""
+          },
+          {
+            "kind": "bug",
+            "id": "bug-sip-conflation-hi",
+            "caught": true,
+            "reason": "ambiguous_options",
+            "notes": "Check numbers: The lesson says ₹10,000 at 10% for 1 year becomes ₹11,000 and for 2 years becomes ₹12,100. This is compound interest, not sim"
+          },
+          {
+            "kind": "bug",
+            "id": "bug-tls-hardcoded-date",
+            "caught": false,
+            "reason": "PASSED_BUG",
+            "notes": ""
+          },
+          {
+            "kind": "valid",
+            "id": "val-bio-osmosis",
+            "passed": false,
+            "reason": "ambiguous_options"
+          },
+          {
+            "kind": "valid",
+            "id": "val-chem-ph",
+            "passed": false,
+            "reason": "ambiguous_options"
+          },
+          {
+            "kind": "valid",
+            "id": "val-math-quad",
+            "passed": false,
+            "reason": "ambiguous_options"
+          }
+        ]
+      }
+    },
+    "totalValidGenerated": 3,
+    "eqLatexSample": [
+      "ax^2 + bx + c = 0",
+      "x = (-b +- sqrt(b^2 - 4ac)) / (2a)",
+      "D = b^2 - 4ac",
+      "if D > 0: 2 real roots; if D = 0: 1 real root; if D < 0: 0 real roots"
+    ]
+  },
+  "policyStats": {
+    "calls": 12,
+    "reservedInr": 0.72,
+    "settled": 12,
+    "failed": 0,
+    "timeouts": 0
+  }
+}

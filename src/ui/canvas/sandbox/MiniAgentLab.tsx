@@ -4,7 +4,7 @@ import '@xyflow/react/dist/style.css'
 import 'katex/dist/katex.min.css'
 import '../network/canvas.css'
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   Background,
   Controls,
@@ -360,6 +360,7 @@ export interface MiniAgentLabProps {
 export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
   const [prompt, setPrompt] = useState(SAMPLE_PROMPTS[0].prompt)
   const [loading, setLoading] = useState(false)
+  const inFlightRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [runState, setRunState] = useState<AgentRunState | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
@@ -373,8 +374,10 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
   const [showTelemetry, setShowTelemetry] = useState(false)
 
   async function runGenerate(customPrompt?: string, customLocale?: Locale) {
+    if (inFlightRef.current) return
     const activePrompt = (customPrompt ?? prompt).trim()
     if (!activePrompt) return
+    inFlightRef.current = true
     setLoading(true)
     setError(null)
     setSelectedMcq(null)
@@ -395,10 +398,18 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
       })
       const data = await res.json()
       if (!res.ok || !data.ok) {
-        setError(data.error ?? `Request failed (${res.status})`)
+        const rawErr = typeof data.error === 'string' ? data.error : ''
+        setError(
+          rawErr.includes('max_tokens')
+            ? locale === 'hi'
+              ? 'जवाब थोड़ा लंबा हो गया था — कृपया एक बार फिर प्रयास करें या प्रश्न थोड़ा छोटा रखें।'
+              : 'That response ran slightly long — please try again or shorten the prompt slightly.'
+            : rawErr || `Request failed (${res.status})`,
+        )
         playSoundCue('error')
         return
       }
+      setError(null)
       setRunState({
         lesson: data.lesson,
         verification: data.verification,
@@ -411,6 +422,7 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
       setError(err instanceof Error ? err.message : 'Network error')
       playSoundCue('error')
     } finally {
+      inFlightRef.current = false
       setLoading(false)
     }
   }
@@ -463,30 +475,35 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-canvas-bar px-4 py-3 text-on-canvas">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-highlight">
-            {locale === 'hi'
-              ? 'लाइव मिनी एजेंट · Sarvam-105B परीक्षण लैब (केवल Dev)'
-              : 'Live Mini Agent · Sarvam-105B Testing Sandbox (Local Dev Only)'}
-          </span>
           <h2 className="text-base font-semibold text-on-canvas">
             {locale === 'hi'
-              ? 'कोई भी विषय पूछें — लाइव डायग्राम, MCQ और फॉलो-अप प्रश्न टेस्ट करें'
-              : 'Ask any topic — test live visuals, diagnostic MCQs, equations & Socratic follow-ups'}
+              ? 'कोई भी विषय पूछें — लाइव डायग्राम, MCQ और फॉलो-अप प्रश्न आज़माएँ'
+              : 'Ask any topic — generate live visuals, diagnostic MCQs, equations & follow-ups'}
           </h2>
         </div>
-        <span className="rounded-full border border-node bg-canvas px-2.5 py-1 font-mono text-[11px] text-on-canvas-muted">
-          Logs → docs/evidence/lab-agent-runs.jsonl
-        </span>
       </div>
 
       {/* Prompt Input & Quick Samples */}
       <div className="space-y-3 px-5">
+        {process.env.NODE_ENV === 'production' && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-control border border-pending/50 bg-surface-selected p-3 text-xs leading-relaxed text-ink"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-pending" aria-hidden="true" />
+            <span>
+              {locale === 'hi'
+                ? 'लाइव मिनी एजेंट पब्लिक प्रीव्यू में साइन-इन और दैनिक सीमा (#10/#12) जुड़ने तक बंद है। ऊपर सभी 9 इंटरैक्टिव विज़ुअल कौशल और ओपन सैंडबॉक्स मुफ़्त में आज़माएँ!'
+                : 'Live Mini Agent generation is gated on public preview until sign-in & daily allowance (#10/#12) are wired. All 9 Visual Skills and Open Sandbox above work free with zero spend.'}
+            </span>
+          </div>
+        )}
         <div className="flex flex-wrap gap-1.5">
           {SAMPLE_PROMPTS.map(item => (
             <button
               key={item.label}
               type="button"
-              disabled={loading}
+              disabled={loading || process.env.NODE_ENV === 'production'}
               onClick={() => {
                 setPrompt(item.prompt)
                 void runGenerate(item.prompt, item.locale ?? locale)
@@ -501,6 +518,7 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
         <form
           onSubmit={e => {
             e.preventDefault()
+            if (process.env.NODE_ENV === 'production') return
             void runGenerate()
           }}
           className="flex flex-wrap gap-2"
@@ -510,16 +528,17 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
             aria-label="Topic prompt for Sarvam mini-agent"
             value={prompt}
             onChange={e => setPrompt(e.target.value)}
+            disabled={process.env.NODE_ENV === 'production'}
             placeholder={
               locale === 'hi'
                 ? 'जैसे: YouTube system design, Photosynthesis, Binary Search, या 2/3 into 6ths...'
                 : 'Ask e.g. YouTube HLD, Photosynthesis, Binary Search, URL Shortener LLD...'
             }
-            className="min-h-11 flex-1 rounded-control border border-border bg-page px-3.5 py-2 text-sm text-ink"
+            className="min-h-11 flex-1 rounded-control border border-border bg-page px-3.5 py-2 text-sm text-ink disabled:opacity-60"
           />
           <button
             type="submit"
-            disabled={loading || prompt.trim().length < 3}
+            disabled={loading || prompt.trim().length < 3 || process.env.NODE_ENV === 'production'}
             className="inline-flex min-h-11 items-center gap-2 rounded-control bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
           >
             {loading ? (
@@ -647,7 +666,7 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
                 <strong className="font-mono text-xs uppercase text-ink-muted">
                   Step {stepIndex + 1}:
                 </strong>{' '}
-                {lesson.flow.steps[stepIndex]?.caption}
+                {(lesson.flow.steps[stepIndex]?.caption ?? '').replace(/^step\s*\d+\s*[:.\-–]\s*/i, '')}
               </div>
             </div>
           ) : lesson.visualKind !== 'concept-only' &&

@@ -145,5 +145,13 @@ export function Lab() {
         <Network size={86} className="mx-auto text-signal" aria-hidden="true" />
       </>}
     </div>
+    <div className="mt-3 flex justify-end">
+      <Link
+        href={APP_ROUTES.lab}
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink hover:underline"
+      >
+        Explore all 9 visual labs &amp; Open Sandbox <ArrowRight size={16} aria-hidden="true" />
+      </Link>
+    </div>
   </section>
 }

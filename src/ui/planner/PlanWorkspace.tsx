@@ -22,10 +22,11 @@ const isDone = (plan: Plan, id: string) => {
   return last != null && last === plan.sections[id]?.correctOptionId
 }
 
-export function PlanWorkspace({ plan, reviewedCourses, aiVoice, update, onChangeGoal }: {
+export function PlanWorkspace({ plan, reviewedCourses, aiVoice, canAskLive = false, update, onChangeGoal }: {
   plan: Plan
   reviewedCourses: readonly Course[]
   aiVoice: boolean
+  canAskLive?: boolean
   update: (change: (plan: Plan) => Plan) => void
   onChangeGoal: () => void
 }) {
@@ -62,9 +63,31 @@ export function PlanWorkspace({ plan, reviewedCourses, aiVoice, update, onChange
     const requestId = newId()
     busy.current.set(item.id, requestId)
     setLoading(now => ({ ...now, [item.id]: { status: 'loading' } }))
+    const currentIndex = Math.max(0, plan.outline.findIndex(row => row.id === item.id))
+    const coveredSummaries = plan.outline
+      .slice(0, currentIndex)
+      .map(row => {
+        const prev = plan.sections[row.id]
+        if (!prev) return null
+        const firstSentence = prev.instruction.split(/(?<=[.!?।])\s+/)[0] ?? prev.instruction
+        return `${row.title}: ${firstSentence}`.slice(0, 240)
+      })
+      .filter((s): s is string => Boolean(s))
     const response = await requestSection({
-      courseId: plan.id, objectiveId: item.id, goal: plan.goal, experience: plan.experience,
-      objectiveTitle: item.title, exerciseType: item.exerciseType, locale: plan.locale, idempotencyKey: requestId,
+      courseId: plan.id,
+      objectiveId: item.id,
+      goal: plan.goal,
+      experience: plan.experience,
+      objectiveTitle: item.title,
+      exerciseType: item.exerciseType,
+      locale: plan.locale,
+      ...(plan.courseLanguage ? { courseLanguage: plan.courseLanguage } : {}),
+      outlineContext: {
+        titles: plan.outline.map(row => row.title),
+        currentIndex,
+        ...(coveredSummaries.length > 0 ? { coveredSummaries } : {}),
+      },
+      idempotencyKey: requestId,
     })
     // A response for the old title must never replace a newer lesson or its loading state.
     if (busy.current.get(item.id) !== requestId) return
@@ -175,7 +198,8 @@ export function PlanWorkspace({ plan, reviewedCourses, aiVoice, update, onChange
                 </span>
                 <ChevronDown size={18} aria-hidden="true" className={cn('shrink-0', item.expanded && 'rotate-180')} />
               </button>
-              {item.expanded && section && <SectionPractice section={section} t={t} aiVoice={aiVoice}
+              {item.expanded && section && <SectionPractice courseGoal={plan.goal} section={section} t={t} aiVoice={aiVoice}
+                canAskLive={canAskLive}
                 progress={plan.progress[item.id] ?? noProgress} isLast={!active.some(other => other.id !== item.id && !isDone(plan, other.id))}
                 onProgress={progress => update(now => ({ ...now, progress: { ...now.progress, [item.id]: progress } }))}
                 onNext={() => next(item.id)} />}

@@ -9,9 +9,9 @@ import { APP_ROUTES } from '../../learning/contracts/registry'
 import { Brand } from './Entry'
 
 const destinations = [
-  { id: 'home', label: 'Home', Icon: House },
-  { id: 'lab', label: 'Visual Lab', Icon: FlaskConical },
-  { id: 'courses', label: 'Explore', Icon: Compass },
+  { id: 'home', label: 'Home', href: `${APP_ROUTES.home}#home`, Icon: House },
+  { id: 'lab', label: 'Visual Lab', href: APP_ROUTES.lab, Icon: FlaskConical },
+  { id: 'courses', label: 'Explore', href: `${APP_ROUTES.home}#courses`, Icon: Compass },
 ]
 
 export function Header({ session }: { session: AuthSession }) {
@@ -23,14 +23,21 @@ export function Header({ session }: { session: AuthSession }) {
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [path])
-  const current = path !== APP_ROUTES.home ? 'courses' : hash === '#lab' || hash === '#courses' ? hash.slice(1) : 'home'
+  const current =
+    path === APP_ROUTES.lab || path.startsWith(`${APP_ROUTES.lab}/`)
+      ? 'lab'
+      : path !== APP_ROUTES.home
+        ? 'courses'
+        : hash === '#lab' || hash === '#courses'
+          ? hash.slice(1)
+          : 'home'
   const name = session.status === 'authenticated' ? session.displayName : 'Guest'
   return <header className="topbar">
     <div className="topbar-inner">
       <Brand />
       <nav aria-label="Main">
-        {destinations.map(({ id, label, Icon }) => (
-          <Link key={id} href={`${APP_ROUTES.home}#${id}`} aria-current={current === id ? 'location' : undefined}>
+        {destinations.map(({ id, label, href, Icon }) => (
+          <Link key={id} href={href} aria-current={current === id ? 'location' : undefined}>
             <Icon aria-hidden="true" />{label}
           </Link>
         ))}

@@ -2,8 +2,10 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
+  Bot,
   Check,
   ChevronDown,
+  ListChecks,
   Maximize2,
   Minimize2,
   PanelLeftClose,
@@ -12,21 +14,25 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
+import type { AuthSession } from '../../learning/contracts/auth'
+import type { NodeId } from '../../learning/contracts/common'
 import type { BilingualLesson } from '../../learning/contracts/lesson'
 import { guestStore, restore, snapshot } from '../../learning/checkpoints'
 import { createLessonPlayerState } from '../../learning/player'
 import { NetworkCanvas } from '../canvas/network/NetworkCanvas'
 import { playSoundCue, setSoundEnabled } from '../canvas/sound'
+import { MentorPanel } from '../mentor/MentorPanel'
+import { deviceVoice, playDeviceVoice } from '../planner/voice'
 import { allowed, stage, update, type Action, type Journey } from './journey'
 import { Results, TaskPanel } from './TaskPanel'
 import './player.css'
 
-type Props = { lesson: BilingualLesson; courseRevision: number }
+type Props = { lesson: BilingualLesson; courseRevision: number; session?: AuthSession }
 function initial(lesson: BilingualLesson): Journey {
   return { state: createLessonPlayerState(lesson), version: 0, views: {}, summary: false }
 }
 
-export function LessonWorkspace({ lesson, courseRevision }: Props) {
+export function LessonWorkspace({ lesson, courseRevision, session = { status: 'guest' } }: Props) {
   const [journey, setJourney] = useState(() => initial(lesson))
   const latest = useRef(journey)
   const [status, setStatus] = useState<
@@ -35,6 +41,9 @@ export function LessonWorkspace({ lesson, courseRevision }: Props) {
   const [collapsed, setCollapsed] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [sound, setSound] = useState(false)
+  const [rightTab, setRightTab] = useState<'task' | 'mentor'>('task')
+  const [highlightedNode, setHighlightedNode] = useState<NodeId | null>(null)
+  const [authNotice, setAuthNotice] = useState<string | null>(null)
   const restart = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
   const { state: s, summary } = journey
@@ -290,13 +299,93 @@ export function LessonWorkspace({ lesson, courseRevision }: Props) {
                 locale={locale}
                 nodeLabels={lesson.nodeLabels}
                 allowedIntents={[...allowed(s), 'reset']}
+                highlightedNode={highlightedNode}
                 lastRejection={s.lastRejection}
                 lastTrace={s.lastTrace}
-                onIntent={(intent) => act({ type: 'intent', intent })}
+                onIntent={(intent) => {
+                  setHighlightedNode(null)
+                  act({ type: 'intent', intent })
+                }}
               />
             </div>
-            <div inert={expanded}>
-              <TaskPanel key={step.id + phase} journey={journey} act={act} />
+            <div inert={expanded} className="flex flex-col gap-3">
+              <div
+                role="tablist"
+                aria-label={text('Lesson right panel', 'लेसन पैनल')}
+                className="inline-flex w-full rounded-control border border-border bg-surface-muted p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === 'task'}
+                  data-testid="lesson-tab-task"
+                  onClick={() => setRightTab('task')}
+                  className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    rightTab === 'task'
+                      ? 'bg-surface text-ink shadow-xs'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <ListChecks size={15} aria-hidden="true" />
+                  {text('Lesson task', 'अभ्यास')}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === 'mentor'}
+                  data-testid="lesson-tab-mentor"
+                  onClick={() => setRightTab('mentor')}
+                  className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    rightTab === 'mentor'
+                      ? 'bg-surface text-ink shadow-xs'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Bot size={15} aria-hidden="true" />
+                  {text('AI Mentor', 'AI मेंटर')}
+                </button>
+              </div>
+
+              {authNotice && (
+                <p role="status" className="rounded-control border border-border bg-surface-selected px-3 py-2 text-xs text-ink">
+                  {authNotice}
+                </p>
+              )}
+
+              {rightTab === 'task' && (
+                <TaskPanel
+                  key={step.id + phase}
+                  journey={journey}
+                  act={act}
+                  onOpenMentor={() => setRightTab('mentor')}
+                />
+              )}
+              <div className={rightTab === 'mentor' ? '' : 'hidden'}>
+                <MentorPanel
+                  lessonId={lesson.id}
+                  lessonRevision={lesson.revision}
+                  stepId={step.id}
+                  mode={step.mode}
+                  locale={locale}
+                  scene={scene}
+                  predictionPending={phase === 'predict'}
+                  session={session}
+                  guidedPrompt={step.guidedPrompt}
+                  onHighlightNode={setHighlightedNode}
+                  onApplyProposal={(proposal) => {
+                    act({ type: 'mentorApply', proposal })
+                    if (stage(latest.current.state) === 'predict') {
+                      setRightTab('task')
+                    }
+                  }}
+                  onSpeakCaption={({ text: spoken, locale: spokenLocale }) => {
+                    const lang = spokenLocale.startsWith('hi') ? 'hi' : 'en'
+                    const voice = deviceVoice(lang)
+                    if (voice) void playDeviceVoice(spoken, voice)
+                  }}
+                  onRequireAuth={(reason) => setAuthNotice(reason)}
+                />
+              </div>
             </div>
           </>
         )}
