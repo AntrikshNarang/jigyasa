@@ -1,16 +1,13 @@
 import data from '../../content/catalogue.json'
-import original from '../../content/failover.json'
-import { lessonSchema } from '../../learning/contract'
+import lesson from '../../content/lessons/lb-health.json'
+import { BilingualLessonSchema } from '../../learning/contracts/lesson'
 import { CatalogueSchema } from '../../learning/contracts/course'
 import { createStaticContentRepository } from '../../learning/contracts/repository'
-import { bilingualFailoverLessonFixture } from '../../fixtures/lesson'
+import { validateLessonSemantic } from '../../learning/validator'
 
 const catalogue = CatalogueSchema.parse(data)
 export const content = createStaticContentRepository({
   catalogue: { ...catalogue, courses: catalogue.courses.filter(course => course.status === 'published') },
-  lessons: [bilingualFailoverLessonFixture],
+  lessons: validateLessonSemantic(lesson).valid ? [BilingualLessonSchema.parse(lesson)] : [],
   glossaries: [],
 })
-
-// The current player consumes the original lesson format until #7.
-export const guided = lessonSchema.parse(original)
