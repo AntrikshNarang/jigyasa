@@ -119,18 +119,28 @@ export function setSkipped(outline: readonly PlannedObjective[], id: string, ski
 }
 
 /** A first filter only. Fluent review still decides whether the writing is good. */
-export function isInLanguage(text: string, locale: Locale, allowHinglish = false): boolean {
+export function isInLanguage(
+  text: string,
+  locale: Locale,
+  allowHinglish = false,
+  minDevanagariShare = 0.5,
+): boolean {
   const letters = text.match(/\p{L}/gu) ?? []
   if (!letters.length) return false
   const devanagariShare = letters.filter(letter => /\p{Script=Devanagari}/u.test(letter)).length / letters.length
   if (allowHinglish) return letters.length >= 3 && devanagariShare < 0.05
-  return locale === 'hi' ? devanagariShare >= 0.5 : devanagariShare < 0.05
+  return locale === 'hi' ? devanagariShare >= minDevanagariShare : devanagariShare < 0.05
 }
 
-/** Finds rates such as 5 m/u, where the time unit was corrupted. */
+/** Finds numeric rate typos such as "5 m/u", without flagging algebraic ratios like "m/n" or "km/L". */
 export function hasBrokenUnit(text: string): boolean {
-  const known = new Set(['s', 's2', 's²', 'sec', 'second', 'min', 'minute', 'h', 'hr', 'hour', 'ms', 'day'])
-  return [...text.matchAll(/(?:^|[^\p{L}])(?:km|cm|mm|m|mi|ft)\s*\/\s*([\p{L}\p{N}²]+)/gu)].some(([, unit]) => !known.has(unit.toLowerCase()))
+  const known = new Set([
+    's', 's2', 's²', 'sec', 'second', 'min', 'minute', 'h', 'hr', 'hour', 'ms', 'day',
+    'l', 'litre', 'liter', 'kwh', 'yr', 'year', 'kg', 'g', 'mol', 'cm', 'm', 'km',
+  ])
+  return [...text.matchAll(/\d\s*(?:km|cm|mm|m|mi|ft)\s*\/\s*([\p{L}\p{N}²]+)/gu)].some(
+    ([, unit]) => !known.has(unit.toLowerCase()),
+  )
 }
 
 const COMMON = new Set(('the and for that this with from its are was will into than then when what which because only more ' +

@@ -1,5 +1,6 @@
 'use client'
 
+import { Loader2 } from 'lucide-react'
 import type { PlannerCopy } from './copy'
 import { MAX_GOAL, STUDY_TIMES, type LearningGoal } from './storage'
 import { field, primary, quiet } from './styles'
@@ -57,8 +58,27 @@ export function GoalDetails({ value, onChange, onSubmit, busy, error, t }: {
     </div>
     <div>
       <p role="alert" className="mb-3 text-offline empty:hidden">{error}</p>
-      <button className={`${primary} w-full`} aria-disabled={busy}>{busy ? t.creating : t.create}</button>
-      <p role="status" className="mt-2 text-center text-sm text-ink-muted empty:hidden">{busy ? t.creatingHelp : ''}</p>
+      <button
+        disabled={busy}
+        aria-disabled={busy}
+        className={`${primary} inline-flex w-full items-center justify-center gap-2 disabled:opacity-65`}
+      >
+        {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+        <span>{busy ? t.creating : t.create}</span>
+      </button>
+      {busy && (
+        <div
+          role="status"
+          className="mt-4 space-y-2.5 rounded-control border border-border bg-page p-4"
+        >
+          <p className="text-xs font-medium text-ink-muted">{t.creatingHelp}</p>
+          <div className="space-y-2 pt-0.5" aria-hidden="true">
+            <div className="h-4 w-3/4 animate-pulse rounded bg-surface-muted" />
+            <div className="h-4 w-5/6 animate-pulse rounded bg-surface-muted" />
+            <div className="h-4 w-2/3 animate-pulse rounded bg-surface-muted" />
+          </div>
+        </div>
+      )}
     </div>
   </form>
 }

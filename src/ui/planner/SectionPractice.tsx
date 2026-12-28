@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import { CircleCheck, Lightbulb } from 'lucide-react'
 import type { ExpandedSection } from '../../learning/contracts/course'
+import type { InteractiveFlow } from '../../learning/skills/runtime-schema'
 import { cn } from '../cn'
 import type { PlannerCopy } from './copy'
 import { Listen } from './Listen'
@@ -11,10 +12,19 @@ import { SectionMentor } from './SectionMentor'
 import type { Progress } from './storage'
 import { primary } from './styles'
 
-// The visuals are large, so load them only when a section has one.
-const SectionVisual = dynamic(() => import('./SectionVisual'), { ssr: false })
+// The visuals are large, so load them only when a section has one, with a reserved-height skeleton (0 CLS).
+const SectionVisual = dynamic(() => import('./SectionVisual'), {
+  ssr: false,
+  loading: () => (
+    <div
+      aria-hidden="true"
+      className="h-[300px] w-full animate-pulse rounded-control border border-border bg-surface-muted"
+    />
+  ),
+})
 
 export function SectionPractice({
+  courseId,
   courseGoal,
   section,
   progress,
@@ -23,8 +33,15 @@ export function SectionPractice({
   isLast,
   aiVoice,
   canAskLive = false,
+  persistCloud = false,
+  hideInlineMentor = false,
+  liveFlowOverride,
+  highlightedNodeIds,
+  isModifiedByMentor,
+  onResetFlow,
   t,
 }: {
+  courseId?: string
   courseGoal?: string
   section: ExpandedSection
   progress: Progress
@@ -33,6 +50,13 @@ export function SectionPractice({
   isLast: boolean
   aiVoice: boolean
   canAskLive?: boolean
+  persistCloud?: boolean
+  /** When PlanWorkspace renders the persistent side-rail / mobile bottom-sheet mentor, avoid duplicating it inline. */
+  hideInlineMentor?: boolean
+  liveFlowOverride?: InteractiveFlow | null
+  highlightedNodeIds?: readonly string[]
+  isModifiedByMentor?: boolean
+  onResetFlow?: () => void
   t: PlannerCopy
 }) {
   const { choice, lastAttempt, hintsShown } = progress
@@ -54,7 +78,15 @@ export function SectionPractice({
     {(section.visual || section.flow || (section.equationSteps && section.equationSteps.length >= 2)) && (
       <section aria-label={t.tryIt} className="course-visual mt-6">
         <h3 className="mb-2.5 font-semibold">{t.tryIt}</h3>
-        <SectionVisual section={section} locale={section.locale} />
+        <SectionVisual
+          key={section.objectiveId}
+          section={section}
+          locale={section.locale}
+          liveFlowOverride={liveFlowOverride}
+          highlightedNodeIds={highlightedNodeIds}
+          isModifiedByMentor={isModifiedByMentor}
+          onResetFlow={onResetFlow}
+        />
       </section>
     )}
     <form className="mt-6" onSubmit={event => {
@@ -96,11 +128,15 @@ export function SectionPractice({
         </button>}
       </div>
     </form>
-    <SectionMentor
-      courseGoal={courseGoal ?? section.title}
-      section={section}
-      solved={solved}
-      canAskLive={canAskLive}
-    />
+    {!hideInlineMentor && (
+      <SectionMentor
+        courseId={courseId}
+        courseGoal={courseGoal ?? section.title}
+        section={section}
+        solved={solved}
+        canAskLive={canAskLive}
+        persistCloud={persistCloud}
+      />
+    )}
   </div>
 }

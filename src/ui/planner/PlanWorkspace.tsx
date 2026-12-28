@@ -1,57 +1,212 @@
 'use client'
 
 import Link from 'next/link'
-import { APP_ROUTES } from '../../learning/contracts/registry'
-import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, CircleAlert } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  Bot,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  Globe,
+  Lock,
+  Share2,
+  Sparkles,
+  X,
+} from 'lucide-react'
+import type { AuthSession } from '../../learning/contracts/auth'
 import type { Course, PlannedObjective } from '../../learning/contracts/course'
+import type { FlowPatch, FlowSnapshot, ReplaceFlowProposal } from '../../learning/contracts/flow-mentor'
+import { APP_ROUTES } from '../../learning/contracts/registry'
+import { applyFlowPatch } from '../../learning/flow-patch'
 import { activeObjectives, totalMinutes } from '../../learning/planner'
+import type { InteractiveFlow } from '../../learning/skills/runtime-schema'
 import { visualLessons } from '../../learning/visualLessons'
+import { emitLearningToast, emitQuotaExceededToast } from '../canvas/FeedbackToast'
 import { cn } from '../cn'
+import { FlowMentorPanel } from '../mentor/FlowMentorPanel'
 import { applyExpansion, requestSection, type FailureCode } from './api'
 import { COPY, SECTION_FAILURE } from './copy'
 import { OutlineEditor } from './OutlineEditor'
+import { SectionMentor } from './SectionMentor'
 import { SectionPractice } from './SectionPractice'
 import { newId, noProgress, type Plan } from './storage'
-import { heading, primary, quiet, secondary } from './styles'
+import { primary, quiet, secondary } from './styles'
 
-type Loading = { status: 'loading' } | { status: 'failed', code: FailureCode, fallbackCourseId?: string }
+type Loading = { status: 'loading' } | { status: 'failed'; code: FailureCode; fallbackCourseId?: string }
 
 const isDone = (plan: Plan, id: string) => {
   const last = plan.progress[id]?.lastAttempt
   return last != null && last === plan.sections[id]?.correctOptionId
 }
 
-export function PlanWorkspace({ plan, reviewedCourses, aiVoice, canAskLive = false, update, onChangeGoal }: {
+function SectionLoadingSkeleton({ title, locale }: { title: string; locale: 'en' | 'hi' }) {
+  const [phase, setPhase] = useState(0)
+  useEffect(() => {
+    const t = setTimeout(() => setPhase(1), 2800)
+    return () => clearTimeout(t)
+  }, [])
+  return (
+    <div role="status" aria-live="polite" data-testid="section-loading-skeleton" className="space-y-4 border-t border-border p-5">
+      <div className="flex items-center gap-2 text-sm font-medium text-ink-muted">
+        <Sparkles className="h-4 w-4 animate-pulse text-mentor" aria-hidden="true" />
+        <span>
+          {phase === 0
+            ? locale === 'hi'
+              ? `"${title}" तैयार किया जा रहा है…`
+              : `Writing "${title}"…`
+            : locale === 'hi'
+              ? 'इंटरैक्टिव विज़ुअल और अभ्यास सवाल तैयार हो रहा है…'
+              : 'Building interactive visual & practice check…'}
+        </span>
+      </div>
+      <div className="space-y-2.5 animate-pulse">
+        <div className="h-4 w-5/6 rounded bg-surface-muted" />
+        <div className="h-4 w-full rounded bg-surface-muted" />
+        <div className="h-4 w-3/4 rounded bg-surface-muted" />
+      </div>
+      <div className="h-[220px] w-full animate-pulse rounded-control bg-surface-muted" />
+      <div className="space-y-2 animate-pulse pt-1">
+        <div className="h-11 w-full rounded-control bg-surface-muted" />
+        <div className="h-11 w-full rounded-control bg-surface-muted" />
+        <div className="h-11 w-full rounded-control bg-surface-muted" />
+      </div>
+    </div>
+  )
+}
+
+export function PlanWorkspace({
+  plan,
+  reviewedCourses,
+  aiVoice,
+  session = { status: 'guest' },
+  canAskLive = false,
+  persistCloud = false,
+  cloudCourseId = null,
+  cloudVisibility = null,
+  isOwner = false,
+  visibilityBusy = false,
+  initialSectionId = null,
+  onPublishCourse,
+  onRequireAuth,
+  update,
+  onChangeGoal,
+}: {
   plan: Plan
   reviewedCourses: readonly Course[]
   aiVoice: boolean
+  session?: AuthSession
   canAskLive?: boolean
+  persistCloud?: boolean
+  cloudCourseId?: string | null
+  cloudVisibility?: 'private' | 'public' | 'curated' | null
+  isOwner?: boolean
+  visibilityBusy?: boolean
+  initialSectionId?: string | null
+  onPublishCourse?: () => void
+  onRequireAuth?: (reason: string) => void
   update: (change: (plan: Plan) => Plan) => void
   onChangeGoal: () => void
 }) {
   const t = COPY[plan.locale]
   const sample = plan.source === 'sample'
+  const hi = plan.locale === 'hi'
+  const isPublishedLocked = cloudVisibility === 'public' || cloudVisibility === 'curated'
+
   const [draft, setDraft] = useState<PlannedObjective[] | null>(null)
   const editing = draft !== null
   const outline = draft ?? plan.outline
   const active = activeObjectives(outline)
+  const completedCount = active.filter(row => isDone(plan, row.id)).length
+  const expandedActiveCount = active.filter(item => Boolean(plan.sections[item.id])).length
+  const canPublishNow = active.length > 0 && expandedActiveCount >= active.length
+
   const [loading, setLoading] = useState<Record<string, Loading>>({})
+  const [mobileMentorOpen, setMobileMentorOpen] = useState(false)
+  const [companionTab, setCompanionTab] = useState<'flow' | 'tutor'>('flow')
+
+  // Session-only Flow Mentor mutations & highlights per section (never overwrite DB!)
+  const [mentorFlowOverrides, setMentorFlowOverrides] = useState<Record<string, InteractiveFlow>>({})
+  const [flowRevisions, setFlowRevisions] = useState<Record<string, number>>({})
+  const [highlightedNodesBySection, setHighlightedNodesBySection] = useState<Record<string, string[]>>({})
+
   const busy = useRef(new Map<string, string>())
   const warning = useRef<HTMLDialogElement>(null)
-  const renamed = (draft ?? []).filter(row => plan.source === 'generated' &&
-    plan.outline.some(old => old.id === row.id && old.title !== row.title))
-  const affected = renamed.filter(row => plan.sections[row.id] || plan.progress[row.id] || loading[row.id]?.status === 'loading')
+  const publishDialog = useRef<HTMLDialogElement>(null)
   const list = useRef<HTMLOListElement>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
+  const didAutoOpenInitial = useRef(false)
+
+  const renamed = (draft ?? []).filter(
+    row => plan.source === 'generated' && plan.outline.some(old => old.id === row.id && old.title !== row.title),
+  )
+  const affected = renamed.filter(
+    row => plan.sections[row.id] || plan.progress[row.id] || loading[row.id]?.status === 'loading',
+  )
+
   const openId = plan.outline.find(item => item.expanded)?.id ?? null
+  const activeSection = openId ? plan.sections[openId] ?? null : null
   const remaining = active.find(item => !isDone(plan, item.id))
+
+  // Sync `?section=<id>` via replaceState only when the URL actually changes (avoids Next.js 16 router churn)
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href)
+      if (openId) url.searchParams.set('section', openId)
+      else url.searchParams.delete('section')
+      const nextUrl = url.pathname + url.search
+      const currUrl = window.location.pathname + window.location.search
+      if (nextUrl !== currUrl) {
+        window.history.replaceState(null, '', nextUrl)
+      }
+    } catch {
+      // Ignore history restrictions
+    }
+  }, [openId])
+
+  // Deep-link to `?section=<id>` strictly on first mount (read once; never auto-triggers paid AI expand on URL sync)
+  useEffect(() => {
+    if (didAutoOpenInitial.current) return
+    didAutoOpenInitial.current = true
+    if (!initialSectionId) return
+    const target = plan.outline.find(item => item.id === initialSectionId && !item.skipped)
+    if (target && plan.sections[target.id]) {
+      show(target.id)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (!focusId) return
     list.current?.querySelector<HTMLElement>(`[data-item="${focusId}"] button`)?.focus()
     setFocusId(null)
   }, [focusId])
+
+  // Default companion tab to Flow Mentor when section has a flow, else Section Tutor
+  const activeFlow = openId ? mentorFlowOverrides[openId] ?? activeSection?.flow ?? null : null
+  const hasFlow = Boolean(activeFlow)
+  useEffect(() => {
+    setCompanionTab(hasFlow ? 'flow' : 'tutor')
+  }, [openId, hasFlow])
+
+  const activeFlowSnapshot = useMemo<FlowSnapshot | null>(() => {
+    if (!activeFlow) return null
+    return {
+      nodes: activeFlow.nodes.map(n => ({
+        id: n.id,
+        kind: n.kind,
+        label: n.label,
+        detail: n.detail,
+      })),
+      edges: activeFlow.edges.map(e => ({
+        from: e.from,
+        to: e.to,
+        label: e.label ?? '',
+        animated: Boolean(e.animated),
+      })),
+    }
+  }, [activeFlow])
 
   const show = (id: string | null) =>
     update(now => ({ ...now, outline: now.outline.map(item => ({ ...item, expanded: item.id === id })) }))
@@ -89,15 +244,19 @@ export function PlanWorkspace({ plan, reviewedCourses, aiVoice, canAskLive = fal
       },
       idempotencyKey: requestId,
     })
-    // A response for the old title must never replace a newer lesson or its loading state.
     if (busy.current.get(item.id) !== requestId) return
     busy.current.delete(item.id)
     update(now => applyExpansion(now, item, response))
+    if (!response.ok && response.code === 'QUOTA_EXCEEDED') {
+      emitQuotaExceededToast(plan.locale)
+    }
     setLoading(({ [item.id]: _, ...rest }) => {
       if (response.ok) return rest
-      const fallbackCourseId = 'fallbackCourseId' in response &&
+      const fallbackCourseId =
+        'fallbackCourseId' in response &&
         ['AUTH_REQUIRED', 'QUOTA_EXCEEDED', 'PAID_DISABLED'].includes(response.code)
-        ? response.fallbackCourseId : undefined
+          ? response.fallbackCourseId
+          : undefined
       return { ...rest, [item.id]: { status: 'failed', code: response.code, fallbackCourseId } }
     })
   }
@@ -141,88 +300,583 @@ export function PlanWorkspace({ plan, reviewedCourses, aiVoice, canAskLive = fal
     else show(null)
   }
 
-  return <main lang={plan.locale} className="mx-auto grid max-w-[1100px] items-start gap-x-14 gap-y-8 px-5 pb-16 pt-9 lg:grid-cols-[300px_minmax(0,1fr)]">
-    <div className="min-w-0">
-      <h1 tabIndex={-1} data-stage-heading className={heading}>{sample ? t.sampleTitle : t.planTitle}</h1>
-      <p className="mt-2 text-lg [overflow-wrap:anywhere]">{plan.goal}</p>
-      <p className="mt-2 font-medium">{t.summary(active.length, totalMinutes(outline))}</p>
-      <p className="text-sm text-ink-muted" role="status">{t.completed(active.filter(row => isDone(plan, row.id)).length, active.length)}</p>
-      <p className={cn('mt-3 text-sm', sample ? 'rounded-control bg-surface-selected p-3' : 'text-ink-muted')}>{sample ? t.sampleNote : plan.source === 'fixture' ? t.savedNote : t.aiNote}</p>
-      <button type="button" className={`${quiet} mt-1`} onClick={onChangeGoal}>{sample ? t.backToDetails : t.changeGoal}</button>
-    </div>
-    <div className="min-w-0">
-      <div className="mb-2.5 flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">{t.sections}</h2>
-        <button type="button" className={`${secondary} text-sm`} onClick={editOutline}>
-          {editing ? t.doneEditing : t.edit}
-        </button>
+  function handleApplyFlowPatch(patch: FlowPatch) {
+    if (!openId || !activeFlowSnapshot || !activeFlow) return
+    const applied = applyFlowPatch(activeFlowSnapshot, patch)
+    const updatedFlow: InteractiveFlow = {
+      nodes: applied.flow.nodes.map(n => ({
+        id: n.id,
+        kind: n.kind,
+        label: n.label,
+        detail: n.detail || n.label,
+      })),
+      edges: applied.flow.edges,
+      steps:
+        activeFlow.steps.filter(s => applied.flow.nodes.some(n => n.id === s.activeNodeId)).length >= 2
+          ? activeFlow.steps.filter(s => applied.flow.nodes.some(n => n.id === s.activeNodeId))
+          : applied.flow.nodes.slice(0, 3).map(n => ({ activeNodeId: n.id, caption: n.label })),
+    }
+    setMentorFlowOverrides(prev => ({ ...prev, [openId]: updatedFlow }))
+    setFlowRevisions(prev => ({ ...prev, [openId]: (prev[openId] ?? 1) + 1 }))
+    setHighlightedNodesBySection(prev => ({
+      ...prev,
+      [openId]: [...applied.addedNodeIds, ...applied.updatedNodeIds],
+    }))
+    setMobileMentorOpen(false)
+    emitLearningToast({
+      tone: 'success',
+      title: hi ? 'आरेख अपडेट हो गया ✓' : 'Diagram updated ✓',
+      detail: patch.summary,
+    })
+  }
+
+  function handleReplaceFlow(proposal: ReplaceFlowProposal) {
+    if (!openId) return
+    const nextFlow: InteractiveFlow = {
+      nodes: proposal.nodes.map(n => ({
+        id: n.id,
+        kind: n.kind,
+        label: n.label,
+        detail: n.detail || n.label,
+      })),
+      edges: proposal.edges,
+      steps: proposal.nodes.slice(0, 4).map(n => ({ activeNodeId: n.id, caption: n.label })),
+    }
+    setMentorFlowOverrides(prev => ({ ...prev, [openId]: nextFlow }))
+    setFlowRevisions(prev => ({ ...prev, [openId]: (prev[openId] ?? 1) + 1 }))
+    setHighlightedNodesBySection(prev => ({
+      ...prev,
+      [openId]: proposal.nodes.map(n => n.id),
+    }))
+    setMobileMentorOpen(false)
+    emitLearningToast({
+      tone: 'success',
+      title: hi ? 'नया आरेख लागू हो गया ✓' : 'New diagram applied ✓',
+      detail: proposal.title,
+    })
+  }
+
+  const activeSolved = Boolean(
+    openId && activeSection && plan.progress[openId]?.lastAttempt === activeSection.correctOptionId,
+  )
+
+  const renderMentorBody = () => {
+    if (!activeSection || !openId) {
+      return (
+        <div className="flex h-full flex-col justify-center gap-2.5 p-6 text-center">
+          <Bot className="mx-auto h-7 w-7 text-mentor" aria-hidden="true" />
+          <p className="text-sm font-semibold text-ink">
+            {hi ? 'AI मेंटर साथ में तैयार है' : 'AI Companion ready'}
+          </p>
+          <p className="text-xs leading-relaxed text-ink-muted">
+            {hi
+              ? 'कोई भी भाग खोलें — फिर यहाँ सवाल पूछें, आसान उदाहरण माँगें, या आरेख को लाइव बदलें।'
+              : 'Open any section on the left to ask follow-up questions, get analogies, or edit its diagram live.'}
+          </p>
+        </div>
+      )
+    }
+
+    const showFlowMentor = hasFlow && activeFlowSnapshot && companionTab === 'flow'
+    return (
+      <div className="flex h-full flex-col">
+        {hasFlow && (
+          <div
+            role="tablist"
+            aria-label={hi ? 'AI सहायक मोड' : 'AI assistant mode'}
+            className="grid grid-cols-2 border-b border-border bg-page p-1.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={companionTab === 'flow'}
+              onClick={() => setCompanionTab('flow')}
+              className={cn(
+                'min-h-10 rounded-[8px] px-2.5 text-xs font-semibold transition-colors',
+                companionTab === 'flow'
+                  ? 'bg-accent text-white'
+                  : 'text-ink-muted hover:bg-surface hover:text-ink',
+              )}
+            >
+              {hi ? 'फ़्लो मेंटर' : 'Flow Mentor'}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={companionTab === 'tutor'}
+              onClick={() => setCompanionTab('tutor')}
+              className={cn(
+                'min-h-10 rounded-[8px] px-2.5 text-xs font-semibold transition-colors',
+                companionTab === 'tutor'
+                  ? 'bg-accent text-white'
+                  : 'text-ink-muted hover:bg-surface hover:text-ink',
+              )}
+            >
+              {hi ? 'सेक्शन ट्यूटर' : 'Section Tutor'}
+            </button>
+          </div>
+        )}
+
+        {showFlowMentor ? (
+          <div className="flex-1">
+            <FlowMentorPanel
+              flow={activeFlowSnapshot}
+              flowRevision={flowRevisions[openId] ?? 1}
+              domainTitle={activeSection.title}
+              locale={plan.locale}
+              selectedNodeId={null}
+              session={session}
+              onApplyPatch={handleApplyFlowPatch}
+              onReplaceFlow={handleReplaceFlow}
+              onHighlightNodes={ids =>
+                setHighlightedNodesBySection(prev => ({ ...prev, [openId]: ids }))
+              }
+              onRequireAuth={reason => {
+                if (onRequireAuth) onRequireAuth(reason)
+                else {
+                  emitLearningToast({
+                    tone: 'hint',
+                    title: hi ? 'साइन इन आवश्यक' : 'Sign in required',
+                    detail: reason,
+                  })
+                }
+              }}
+            />
+          </div>
+        ) : (
+          <div className="flex-1">
+            <SectionMentor
+              courseId={cloudCourseId ?? plan.id}
+              courseGoal={plan.goal}
+              section={activeSection}
+              solved={activeSolved}
+              canAskLive={canAskLive}
+              persistCloud={persistCloud}
+              embedded
+            />
+          </div>
+        )}
       </div>
-      <dialog ref={warning} aria-labelledby="reset-title" aria-describedby="reset-description"
-        className="m-auto w-[min(28rem,92vw)] rounded-card bg-surface p-5 text-ink backdrop:bg-black/40">
-        <h2 id="reset-title" className="text-xl font-semibold">{t.resetTitle}</h2>
-        <p id="reset-description" className="mt-3">{t.resetBody}</p>
+    )
+  }
+
+  return (
+    <main lang={plan.locale} className="mx-auto max-w-[1320px] px-4 pb-24 pt-4 sm:px-6 lg:pb-16">
+      {/* Compact Breadcrumb & Course Controls Bar */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm">
+          <Link
+            href={APP_ROUTES.explore}
+            className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-control px-2 text-ink-muted hover:bg-surface-muted hover:text-ink"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{hi ? 'एक्सप्लोर' : 'Explore'}</span>
+          </Link>
+          <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-ink-muted sm:inline" aria-hidden="true" />
+          <span aria-current="page" className="hidden max-w-[340px] truncate font-medium text-ink sm:inline">
+            {plan.goal}
+          </span>
+        </nav>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {cloudCourseId && isOwner && cloudVisibility && cloudVisibility !== 'curated' && onPublishCourse && (
+            cloudVisibility === 'public' ? (
+              <span className="inline-flex min-h-10 items-center gap-1 rounded-control bg-surface-muted px-3 text-xs font-semibold text-ink">
+                <Globe className="h-3.5 w-3.5 text-healthy" aria-hidden="true" />
+                {hi ? 'प्रकाशित' : 'Published'}
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={visibilityBusy || !canPublishNow}
+                data-testid="plan-publish-btn"
+                title={
+                  canPublishNow
+                    ? undefined
+                    : `Open all sections first (${expandedActiveCount}/${active.length} ready)`
+                }
+                onClick={() => publishDialog.current?.showModal()}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-surface px-3 text-xs font-semibold text-ink hover:bg-surface-muted disabled:opacity-50"
+              >
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {visibilityBusy
+                  ? hi
+                    ? 'प्रकाशित हो रहा है…'
+                    : 'Publishing…'
+                  : canPublishNow
+                    ? hi
+                      ? 'प्रकाशित करें'
+                      : 'Publish online'
+                    : hi
+                      ? `प्रकाशित (${expandedActiveCount}/${active.length})`
+                      : `Publish (${expandedActiveCount}/${active.length})`}
+              </button>
+            )
+          )}
+        </div>
+      </div>
+
+      {/* Unified 2-Column Studio: Wide Interactive Sections on Left + Sticky AI Companion on Right */}
+      <div
+        className={cn(
+          'grid items-start gap-6',
+          editing
+            ? 'mx-auto max-w-[780px] grid-cols-1'
+            : 'lg:grid-cols-[minmax(0,1fr)_370px] xl:grid-cols-[minmax(0,1fr)_400px]',
+        )}
+      >
+        {/* Main Course Column (Single Source of Truth — zero duplicate section titles) */}
+        <div className="min-w-0 space-y-5">
+          <section className="rounded-card border border-border bg-surface p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <h1 tabIndex={-1} data-stage-heading className="font-display text-3xl font-medium tracking-tight text-ink">
+                  {sample ? t.sampleTitle : t.planTitle}
+                </h1>
+                <p className="mt-1.5 text-base leading-snug text-ink [overflow-wrap:anywhere]">{plan.goal}</p>
+                <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-muted">
+                  <span className="font-medium text-ink">{t.summary(active.length, totalMinutes(outline))}</span>
+                  <span aria-hidden="true">·</span>
+                  <span role="status">{t.completed(completedCount, active.length)}</span>
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {!isPublishedLocked && (
+                  <button type="button" className={secondary} onClick={editOutline}>
+                    {editing ? t.doneEditing : t.edit}
+                  </button>
+                )}
+                {editing && (
+                  <button type="button" className={quiet} onClick={() => setDraft(null)}>
+                    {t.cancelEdits}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {!editing && (
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-4">
+                {remaining ? (
+                  <button
+                    type="button"
+                    className={primary}
+                    onClick={() => {
+                      setFocusId(remaining.id)
+                      void open(remaining)
+                    }}
+                  >
+                    {Object.keys(plan.progress).length ? t.resume : t.start}
+                  </button>
+                ) : (
+                  <p role="status" className="font-semibold text-healthy">
+                    {t.finished}
+                  </p>
+                )}
+                <button type="button" className={quiet} onClick={onChangeGoal}>
+                  {sample ? t.backToDetails : t.changeGoal}
+                </button>
+              </div>
+            )}
+
+            <p className={cn('mt-3 text-xs leading-relaxed', sample ? 'rounded-control bg-surface-selected p-3 text-ink' : 'text-ink-muted')}>
+              {sample ? t.sampleNote : plan.source === 'fixture' ? t.savedNote : t.aiNote}
+            </p>
+            {cloudCourseId && isOwner && cloudVisibility === 'private' && !canPublishNow && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-muted">
+                <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                {hi
+                  ? `प्रकाशित करने के लिए सभी भाग खोलें (${expandedActiveCount}/${active.length})`
+                  : `Open all sections to publish (${expandedActiveCount}/${active.length})`}
+              </p>
+            )}
+          </section>
+
+          {editing ? (
+            <section className="rounded-card border border-border bg-surface p-5">
+              {plan.source === 'generated' && Object.keys(plan.sections).length > 0 && (
+                <p role="status" className="mb-3 text-sm text-ink-muted">
+                  {t.editWarning}
+                </p>
+              )}
+              <OutlineEditor outline={outline} t={t} onChange={setDraft} />
+            </section>
+          ) : (
+            <section aria-labelledby="sections-heading">
+              <h2 id="sections-heading" className="sr-only">
+                {t.sections}
+              </h2>
+              <ol ref={list} className="grid gap-3">
+                {plan.outline.map((item, idx) => {
+                  const section = plan.sections[item.id]
+                  const state = loading[item.id]
+                  const done = isDone(plan, item.id)
+                  const tag =
+                    state?.status === 'loading'
+                      ? t.writing
+                      : item.skipped
+                        ? t.skippedTag
+                        : done
+                          ? t.doneTag
+                          : item.skippable
+                            ? t.optionalTag
+                            : ''
+                  const origin =
+                    section && plan.source === 'generated'
+                      ? (() => {
+                          const authored = visualLessons.find(
+                            lesson => lesson[plan.locale].instruction === section.instruction,
+                          )
+                          return authored
+                            ? authored.reviewed
+                              ? t.reviewedSection
+                              : t.draftSection
+                            : t.aiSection
+                        })()
+                      : ''
+                  return (
+                    <li
+                      key={item.id}
+                      data-item={item.id}
+                      className={cn(
+                        'overflow-hidden rounded-card border bg-surface transition-colors',
+                        item.expanded ? 'border-accent' : 'border-border',
+                      )}
+                    >
+                      <button
+                        type="button"
+                        disabled={item.skipped}
+                        aria-expanded={item.expanded}
+                        onClick={() => (item.expanded ? show(null) : void open(item))}
+                        className="flex min-h-[68px] w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-page disabled:opacity-50"
+                      >
+                        <span
+                          className={cn(
+                            'grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold',
+                            done
+                              ? 'bg-healthy text-white'
+                              : item.expanded
+                                ? 'bg-accent text-white'
+                                : 'bg-surface-muted text-ink',
+                          )}
+                        >
+                          {done ? <Check size={15} aria-hidden="true" /> : idx + 1}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <strong className={cn('block font-semibold text-ink [overflow-wrap:anywhere]', item.skipped && 'line-through')}>
+                            {item.title}
+                          </strong>
+                          <span className="mt-0.5 block text-xs text-ink-muted">
+                            {item.estimatedMinutes} {t.min}
+                            {tag ? `, ${tag}` : ''}
+                            {origin ? ` · ${origin}` : ''}
+                          </span>
+                        </span>
+                        <ChevronDown
+                          size={18}
+                          aria-hidden="true"
+                          className={cn(
+                            'shrink-0 text-ink-muted transition-transform',
+                            item.expanded && 'rotate-180',
+                          )}
+                        />
+                      </button>
+
+                      {item.expanded &&
+                        (section ? (
+                          <SectionPractice
+                            courseId={cloudCourseId ?? plan.id}
+                            courseGoal={plan.goal}
+                            section={section}
+                            t={t}
+                            aiVoice={aiVoice}
+                            canAskLive={canAskLive}
+                            persistCloud={persistCloud}
+                            hideInlineMentor
+                            liveFlowOverride={mentorFlowOverrides[item.id] ?? null}
+                            highlightedNodeIds={highlightedNodesBySection[item.id] ?? []}
+                            isModifiedByMentor={Boolean(mentorFlowOverrides[item.id])}
+                            onResetFlow={() => {
+                              setMentorFlowOverrides(prev => {
+                                const nextMap = { ...prev }
+                                delete nextMap[item.id]
+                                return nextMap
+                              })
+                              setHighlightedNodesBySection(prev => ({ ...prev, [item.id]: [] }))
+                              setFlowRevisions(prev => ({ ...prev, [item.id]: (prev[item.id] ?? 1) + 1 }))
+                            }}
+                            progress={plan.progress[item.id] ?? noProgress}
+                            isLast={!active.some(other => other.id !== item.id && !isDone(plan, other.id))}
+                            onProgress={progress =>
+                              update(now => ({ ...now, progress: { ...now.progress, [item.id]: progress } }))
+                            }
+                            onNext={() => next(item.id)}
+                          />
+                        ) : state?.status === 'loading' ? (
+                          <SectionLoadingSkeleton title={item.title} locale={plan.locale} />
+                        ) : state?.status === 'failed' ? (
+                          <div role="status" className="border-t border-border p-5">
+                            {(() => {
+                              const fallback = state.fallbackCourseId
+                                ? reviewedCourses.find(
+                                    course =>
+                                      course.id === state.fallbackCourseId &&
+                                      course.status === 'published' &&
+                                      course.languages.includes(plan.locale),
+                                  )
+                                : undefined
+                              return (
+                                <>
+                                  <p className="flex gap-2 text-sm text-offline">
+                                    <CircleAlert size={20} aria-hidden="true" className="mt-0.5 shrink-0" />
+                                    {SECTION_FAILURE[state.code][plan.locale]}
+                                  </p>
+                                  {fallback?.lessons[0] && (
+                                    <div className="mt-3">
+                                      <Link className={secondary} href={APP_ROUTES.lesson(fallback.lessons[0].lessonId)}>
+                                        {t.openCourse} · {fallback.title[plan.locale]}
+                                      </Link>
+                                    </div>
+                                  )}
+                                </>
+                              )
+                            })()}
+                            <button
+                              type="button"
+                              className={`${primary} mt-4`}
+                              onClick={() => {
+                                setFocusId(item.id)
+                                void open(item)
+                              }}
+                            >
+                              {t.retry}
+                            </button>
+                          </div>
+                        ) : null)}
+                    </li>
+                  )
+                })}
+              </ol>
+            </section>
+          )}
+        </div>
+
+        {/* Right Sticky AI Companion Rail (Desktop >= 1024px) */}
+        {!editing && (
+          <aside className="hidden lg:sticky lg:top-[76px] lg:block">
+            <div className="overflow-hidden rounded-card border border-border bg-surface">
+              {renderMentorBody()}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Mobile Floating Thumb-Zone AI Mentor Pill (< 1024px) */}
+      {!editing && activeSection && !mobileMentorOpen && (
+        <button
+          type="button"
+          data-testid="mobile-mentor-pill"
+          onClick={() => setMobileMentorOpen(true)}
+          className="fixed bottom-4 right-4 z-30 inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-accent-hover lg:hidden"
+        >
+          <Bot className="h-4 w-4" aria-hidden="true" />
+          <span>{hasFlow ? (hi ? 'फ़्लो मेंटर' : 'Flow Mentor') : hi ? 'AI ट्यूटर' : 'AI Tutor'}</span>
+        </button>
+      )}
+
+      {/* Mobile Bottom Sheet AI Mentor Drawer (< 1024px) */}
+      {mobileMentorOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={hi ? 'AI मेंटर' : 'AI Mentor'}
+          data-testid="mobile-mentor-sheet"
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-black/45 lg:hidden"
+          onClick={e => {
+            if (e.target === e.currentTarget) setMobileMentorOpen(false)
+          }}
+        >
+          <div className="flex max-h-[78dvh] flex-col overflow-hidden rounded-t-[20px] border-t border-border bg-surface">
+            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+              <span className="truncate text-xs font-semibold text-ink-muted">
+                {activeSection?.title ?? (hi ? 'AI मेंटर' : 'AI Mentor')}
+              </span>
+              <button
+                type="button"
+                aria-label={hi ? 'बंद करें' : 'Close AI Mentor'}
+                onClick={() => setMobileMentorOpen(false)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted hover:text-ink"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">{renderMentorBody()}</div>
+          </div>
+        </div>
+      )}
+
+      {/* Reset Renamed Sections Warning Dialog */}
+      <dialog
+        ref={warning}
+        aria-labelledby="reset-title"
+        aria-describedby="reset-description"
+        className="m-auto w-[min(28rem,92vw)] rounded-card bg-surface p-5 text-ink backdrop:bg-black/40"
+      >
+        <h2 id="reset-title" className="text-xl font-semibold">
+          {t.resetTitle}
+        </h2>
+        <p id="reset-description" className="mt-3">
+          {t.resetBody}
+        </p>
         <ul className="my-4 list-disc pl-5 [overflow-wrap:anywhere]">
-          {affected.map(row => <li key={row.id}>{plan.outline.find(old => old.id === row.id)?.title} → {row.title}</li>)}
+          {affected.map(row => (
+            <li key={row.id}>
+              {plan.outline.find(old => old.id === row.id)?.title} → {row.title}
+            </li>
+          ))}
         </ul>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={secondary} onClick={() => warning.current?.close()}>{t.keepEditing}</button>
-          <button type="button" className={primary} onClick={saveDraft}>{t.resetConfirm}</button>
+          <button type="button" className={secondary} onClick={() => warning.current?.close()}>
+            {t.keepEditing}
+          </button>
+          <button type="button" className={primary} onClick={saveDraft}>
+            {t.resetConfirm}
+          </button>
         </div>
       </dialog>
-      {editing && <button type="button" className={quiet} onClick={() => setDraft(null)}>{t.cancelEdits}</button>}
-      {editing && plan.source === 'generated' && Object.keys(plan.sections).length > 0 &&
-        <p role="status" className="mb-3 text-sm text-ink-muted">{t.editWarning}</p>}
-      {editing ? <OutlineEditor outline={outline} t={t} onChange={setDraft} />
-        : <ol ref={list} className="grid gap-2.5">
-          {plan.outline.map((item, index) => {
-            const section = plan.sections[item.id]
-            const state = loading[item.id]
-            const fallback = state?.status === 'failed' && state.fallbackCourseId
-              ? reviewedCourses.find(course => course.id === state.fallbackCourseId &&
-                course.status === 'published' && course.languages.includes(plan.locale)) : undefined
-            const done = isDone(plan, item.id)
-            const authored = section && visualLessons.find(lesson => lesson[plan.locale].instruction === section.instruction)
-            const origin = section && plan.source === 'generated'
-              ? authored ? authored.reviewed ? t.reviewedSection : t.draftSection : t.aiSection
-              : null
-            const tag = state?.status === 'loading' ? t.writing : item.skipped ? t.skippedTag : done ? t.doneTag : item.skippable ? t.optionalTag : ''
-            return <li key={item.id} data-item={item.id}
-              className={cn('overflow-hidden rounded-card border bg-surface', item.expanded ? 'border-[#8c8279]' : 'border-border')}>
-              <button type="button" disabled={item.skipped} aria-expanded={item.expanded} onClick={() => item.expanded ? show(null) : void open(item)}
-                className="flex min-h-[72px] w-full items-center gap-3.5 px-4 py-3 text-left outline-offset-[-4px] hover:bg-page">
-                <span className={cn('grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold',
-                  done || item.expanded ? 'bg-signal' : 'bg-surface-muted')}>{index + 1}</span>
-                <span className="min-w-0 flex-1">
-                  <strong className={cn('block font-semibold [overflow-wrap:anywhere]', item.skipped && 'line-through')}>{item.title}</strong>
-                  <span className="text-sm text-ink-muted">{item.estimatedMinutes} {t.min}{tag && `, ${tag}`}{origin && ` · ${origin}`}</span>
-                </span>
-                <ChevronDown size={18} aria-hidden="true" className={cn('shrink-0', item.expanded && 'rotate-180')} />
-              </button>
-              {item.expanded && section && <SectionPractice courseGoal={plan.goal} section={section} t={t} aiVoice={aiVoice}
-                canAskLive={canAskLive}
-                progress={plan.progress[item.id] ?? noProgress} isLast={!active.some(other => other.id !== item.id && !isDone(plan, other.id))}
-                onProgress={progress => update(now => ({ ...now, progress: { ...now.progress, [item.id]: progress } }))}
-                onNext={() => next(item.id)} />}
-              {item.expanded && !section && <div role="status" className="border-t border-border p-5">
-                {state?.status === 'failed' ? <p className="flex gap-2 text-offline">
-                  <CircleAlert size={20} aria-hidden="true" className="mt-0.5 shrink-0" />{SECTION_FAILURE[state.code][plan.locale]}
-                </p> : state ? <span className="sr-only">{item.title} · {t.writing}</span> : null}
-                {fallback?.lessons[0] && <div className="mt-3">
-                  <Link className={secondary} href={APP_ROUTES.lesson(fallback.lessons[0].lessonId)}>
-                    {t.openCourse} · {fallback.title[plan.locale]}
-                  </Link>
-                </div>}
-                {state?.status !== 'loading' && <button type="button" className={`${primary} mt-4`}
-                  onClick={() => { setFocusId(item.id); void open(item) }}>{state ? t.retry : t.start}</button>}
-              </div>}
-            </li>
-          })}
-        </ol>}
-      {!editing && !openId && (remaining
-        ? <button type="button" className={`${primary} mt-5`} onClick={() => { setFocusId(remaining.id); void open(remaining) }}>
-          {Object.keys(plan.progress).length ? t.resume : t.start}
-        </button>
-        : <p role="status" className="mt-5 font-semibold text-healthy">{t.finished}</p>)}
-    </div>
-  </main>
+
+      {/* Permanent Publish Confirmation Modal */}
+      <dialog
+        ref={publishDialog}
+        aria-labelledby="publish-confirm-title"
+        aria-describedby="publish-confirm-desc"
+        data-testid="publish-confirm-dialog"
+        className="m-auto w-[min(29rem,92vw)] rounded-card border border-border bg-surface p-6 text-ink backdrop:bg-black/45"
+      >
+        <h2 id="publish-confirm-title" className="font-display text-2xl font-medium text-ink">
+          {hi ? 'क्या इस कोर्स को सभी के लिए प्रकाशित करें?' : 'Publish this course for everyone?'}
+        </h2>
+        <p id="publish-confirm-desc" className="mt-2.5 text-sm leading-relaxed text-ink-muted">
+          {hi
+            ? 'एक बार प्रकाशित होने के बाद यह कोर्स सभी विद्यार्थियों के लिए उपलब्ध हो जाएगा। इसके भाग स्थायी और रीड-ओनली हो जाएँगे ताकि अन्य विद्यार्थियों की प्रगति सुरक्षित रहे, और इसे वापस निजी नहीं किया जा सकेगा।'
+            : 'Once published, anyone on Jigyasa can discover and take this course. Its sections become permanent and read-only so other learners never lose progress, and it cannot be made private again.'}
+        </p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2.5">
+          <button type="button" className={secondary} onClick={() => publishDialog.current?.close()}>
+            {hi ? 'रद्द करें' : 'Cancel'}
+          </button>
+          <button
+            type="button"
+            data-testid="publish-confirm-submit"
+            className={primary}
+            onClick={() => {
+              publishDialog.current?.close()
+              onPublishCourse?.()
+            }}
+          >
+            {hi ? 'स्थायी रूप से प्रकाशित करें' : 'Publish permanently'}
+          </button>
+        </div>
+      </dialog>
+    </main>
+  )
 }

@@ -17,8 +17,49 @@ export function emitLearningToast(payload: LearningToastPayload): void {
   for (const fn of listeners) fn(payload)
 }
 
+function localMidnightIstResetLabel(resetsAtIso?: string): string {
+  try {
+    let target: Date
+    if (resetsAtIso) {
+      target = new Date(resetsAtIso)
+    } else {
+      const istOffsetMs = 330 * 60_000
+      const istNow = new Date(Date.now() + istOffsetMs)
+      const nextMidnightUtc = Date.UTC(
+        istNow.getUTCFullYear(),
+        istNow.getUTCMonth(),
+        istNow.getUTCDate() + 1,
+        0,
+        0,
+        0,
+        0,
+      )
+      target = new Date(nextMidnightUtc - istOffsetMs)
+    }
+    return new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    }).format(target)
+  } catch {
+    return '12:00 AM IST'
+  }
+}
+
+export function emitQuotaExceededToast(locale: 'en' | 'hi' = 'en', resetsAtIso?: string): void {
+  const localReset = localMidnightIstResetLabel(resetsAtIso)
+  emitLearningToast({
+    tone: 'error',
+    title: locale === 'hi' ? 'आज की AI सीमा पूरी हो गई' : 'Daily AI limit reached',
+    detail:
+      locale === 'hi'
+        ? `आपकी दैनिक सीमा (₹5/दिन) ${localReset} पर रीसेट होगी। मुफ़्त गाइडेड लेसन और विज़ुअल लैब अभी भी खुले हैं।`
+        : `Your ₹5 daily AI allowance resets at ${localReset}. Free guided lessons, Visual Lab, and guided prompts still work.`,
+  })
+}
+
 /**
- * Minimal, Duolingo-inspired learning feedback toast mounted once in LabDemo.
+ * Minimal, Duolingo-inspired learning feedback toast mounted once in root layout.
  * Non-blocking, keyboard-dismissible, and safe under prefers-reduced-motion.
  */
 export function LearningFeedbackToast() {
@@ -30,9 +71,10 @@ export function LearningFeedbackToast() {
       if (timer) clearTimeout(timer)
       const next = { ...payload, id: Date.now() }
       setToast(next)
+      const ttlMs = payload.tone === 'error' ? 6500 : 3600
       timer = setTimeout(() => {
         setToast(curr => (curr?.id === next.id ? null : curr))
-      }, 3600)
+      }, ttlMs)
     }
     listeners.add(handler)
     return () => {

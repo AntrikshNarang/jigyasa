@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Bot, ChevronDown, Loader2, Send, Sparkles } from 'lucide-react'
 import type { ExpandedSection, SectionAskResponse } from '../../learning/contracts/course'
 import { normalizeKatex } from '../../learning/latex'
+import { emitQuotaExceededToast } from '../canvas/FeedbackToast'
 import { newId } from './storage'
 
 function InlineLatex({ latex }: { latex: string }) {
@@ -55,23 +56,83 @@ interface TutorTurn {
 }
 
 export function SectionMentor({
+  courseId,
   courseGoal,
   section,
   solved,
   canAskLive,
+  persistCloud = false,
+  embedded = false,
 }: {
+  courseId?: string
   courseGoal: string
   section: ExpandedSection
   solved: boolean
   canAskLive: boolean
+  persistCloud?: boolean
+  /** When mounted in the unified side rail or mobile bottom sheet, stay always open without extra toggle chrome. */
+  embedded?: boolean
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(embedded)
   const [draft, setDraft] = useState('')
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [thread, setThread] = useState<TutorTurn[]>([])
   const [notice, setNotice] = useState<string | null>(null)
+  const [loadedFromCloud, setLoadedFromCloud] = useState(false)
   const threadRef = useRef<TutorTurn[]>(thread)
   threadRef.current = thread
+  const threadRefId = `${(courseId ?? 'plan').slice(0, 64)}:${section.objectiveId}`
+
+  useEffect(() => {
+    setThread([])
+    setNotice(null)
+    setPendingQuestion(null)
+    setLoadedFromCloud(false)
+  }, [threadRefId])
+
+  useEffect(() => {
+    if ((!open && !embedded) || !persistCloud || loadedFromCloud) return
+    let cancelled = false
+    async function load() {
+      try {
+        const res = await fetch(
+          `/api/mentor/threads?surface=section&refId=${encodeURIComponent(threadRefId)}`,
+        )
+        if (!res.ok || cancelled) return
+        const data = (await res.json()) as {
+          ok: boolean
+          thread?: {
+            messages: Array<{
+              id: string
+              userQuestion?: string
+              caption: string
+              explanation?: string | null
+              equationLatex?: string | null
+              isHint?: boolean
+            }>
+          } | null
+        }
+        if (!cancelled) setLoadedFromCloud(true)
+        if (!data.ok || !data.thread || cancelled || threadRef.current.length > 0) return
+        const restored: TutorTurn[] = data.thread.messages.slice(-10).map(m => ({
+          id: m.id,
+          userQuestion: m.userQuestion ?? '',
+          caption: m.caption,
+          explanation: m.explanation ?? null,
+          equationLatex: m.equationLatex ?? null,
+          isHint: Boolean(m.isHint),
+        }))
+        if (restored.length > 0) setThread(restored)
+      } catch {
+        // Offline or pre-migration
+      }
+    }
+    void load()
+    return () => {
+      cancelled = true
+    }
+  }, [open, persistCloud, loadedFromCloud, threadRefId])
 
   const hi = section.locale === 'hi'
   const correctLabel = section.options.find(o => o.id === section.correctOptionId)?.label
@@ -103,6 +164,8 @@ export function SectionMentor({
     }
 
     setLoading(true)
+    setPendingQuestion(trimmed)
+    setDraft('')
     setNotice(null)
     const history: { role: 'user' | 'assistant'; content: string }[] = []
     for (const turn of threadRef.current.slice(-2)) {
@@ -129,6 +192,9 @@ export function SectionMentor({
       })
       const data = (await res.json()) as SectionAskResponse
       if (!data.ok) {
+        if (data.code === 'QUOTA_EXCEEDED') {
+          emitQuotaExceededToast(section.locale)
+        }
         setNotice(
           data.code === 'AUTH_REQUIRED'
             ? hi
@@ -144,17 +210,40 @@ export function SectionMentor({
         )
         return
       }
-      setThread(prev => [
-        ...prev.slice(-4),
-        {
-          id: newId(),
-          userQuestion: trimmed,
-          caption: data.caption,
-          explanation: data.explanation,
-          equationLatex: data.equationLatex,
-          isHint: data.isHint,
-        },
-      ])
+      setThread(prev => {
+        const next: TutorTurn[] = [
+          ...prev.slice(-4),
+          {
+            id: newId(),
+            userQuestion: trimmed,
+            caption: data.caption,
+            explanation: data.explanation,
+            equationLatex: data.equationLatex,
+            isHint: data.isHint,
+          },
+        ]
+        if (persistCloud) {
+          void fetch('/api/mentor/threads', {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              surface: 'section',
+              refId: threadRefId,
+              title: section.title.slice(0, 200),
+              messages: next.map(turn => ({
+                id: turn.id,
+                userQuestion: turn.userQuestion.slice(0, 480),
+                caption: turn.caption.slice(0, 580),
+                explanation: turn.explanation ? turn.explanation.slice(0, 880) : null,
+                equationLatex: turn.equationLatex ? turn.equationLatex.slice(0, 280) : null,
+                source: 'live',
+                isHint: turn.isHint,
+              })),
+            }),
+          }).catch(() => undefined)
+        }
+        return next
+      })
       setDraft('')
     } catch {
       setNotice(
@@ -163,6 +252,7 @@ export function SectionMentor({
           : 'Network error — please try again.',
       )
     } finally {
+      setPendingQuestion(null)
       setLoading(false)
     }
   }
@@ -172,31 +262,59 @@ export function SectionMentor({
     void askQuestion(draft)
   }
 
+  const isExpanded = embedded || open
+
   return (
     <div
       data-testid="section-mentor"
-      className="mt-6 rounded-control border border-border bg-page"
+      className={
+        embedded
+          ? 'flex h-full flex-col bg-surface text-ink'
+          : 'mt-6 rounded-control border border-border bg-page'
+      }
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-        <button
-          type="button"
-          aria-expanded={open}
-          data-testid="section-mentor-toggle"
-          onClick={() => setOpen(v => !v)}
-          className="inline-flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-ink hover:text-accent"
-        >
-          <Bot size={17} className="text-mentor" aria-hidden="true" />
-          <span>{hi ? 'इस भाग के बारे में AI ट्यूटर से पूछें' : 'Ask AI Tutor about this section'}</span>
-          <ChevronDown
-            size={16}
-            aria-hidden="true"
-            className={`transition-transform ${open ? 'rotate-180' : ''}`}
-          />
-        </button>
-      </div>
+      {!embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <button
+            type="button"
+            aria-expanded={open}
+            data-testid="section-mentor-toggle"
+            onClick={() => setOpen(v => !v)}
+            className="inline-flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-ink hover:text-accent"
+          >
+            <Bot size={17} className="text-mentor" aria-hidden="true" />
+            <span>{hi ? 'इस भाग के बारे में AI ट्यूटर से पूछें' : 'Ask AI Tutor about this section'}</span>
+            <ChevronDown
+              size={16}
+              aria-hidden="true"
+              className={`transition-transform ${open ? 'rotate-180' : ''}`}
+            />
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-surface-selected text-mentor">
+            <Bot className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold leading-tight text-ink">
+              {hi ? 'AI सेक्शन ट्यूटर' : 'Section AI Tutor'}
+            </h3>
+            <p className="mt-0.5 truncate text-xs text-ink-muted">
+              {hi ? 'हिंदी, Hinglish या English में पूछें' : 'Ask in English, Hindi, or Hinglish'}
+            </p>
+          </div>
+        </div>
+      )}
 
-      {open && (
-        <div className="space-y-3 border-t border-border p-4">
+      {isExpanded && (
+        <div
+          className={
+            embedded
+              ? 'flex flex-1 flex-col gap-3 p-4'
+              : 'space-y-3 border-t border-border p-4'
+          }
+        >
           <div className="flex flex-wrap gap-2">
             {quickPrompts.map(q => (
               <button
@@ -204,10 +322,10 @@ export function SectionMentor({
                 type="button"
                 disabled={loading}
                 onClick={() => void askQuestion(q)}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:border-accent hover:bg-surface-selected disabled:opacity-50"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-page px-3 py-1.5 text-left text-xs font-medium text-ink hover:border-accent hover:bg-surface-selected disabled:opacity-50"
               >
-                <Sparkles size={13} className="text-mentor" aria-hidden="true" />
-                {q}
+                <Sparkles size={13} className="shrink-0 text-mentor" aria-hidden="true" />
+                <span>{q}</span>
               </button>
             ))}
           </div>
@@ -222,8 +340,11 @@ export function SectionMentor({
             </p>
           )}
 
-          {thread.length > 0 && (
-            <div className="space-y-3" data-testid="section-mentor-thread">
+          {(thread.length > 0 || pendingQuestion) && (
+            <div
+              className={embedded ? 'max-h-[380px] flex-1 space-y-3 overflow-y-auto pr-0.5' : 'space-y-3'}
+              data-testid="section-mentor-thread"
+            >
               {thread.map(turn => (
                 <div key={turn.id} className="space-y-2">
                   <div className="flex justify-end">
@@ -231,7 +352,7 @@ export function SectionMentor({
                       {turn.userQuestion}
                     </p>
                   </div>
-                  <div className="space-y-2 rounded-control border border-border bg-surface p-3.5">
+                  <div className="space-y-2 rounded-control border border-border bg-page p-3.5">
                     {turn.isHint && (
                       <p className="text-[11px] font-semibold text-mentor">
                         {hi ? 'संकेत (उत्तर छिपाया गया)' : 'Guided hint (answer kept hidden until you check)'}
@@ -245,10 +366,23 @@ export function SectionMentor({
                   </div>
                 </div>
               ))}
+              {pendingQuestion && (
+                <div className="space-y-2" role="status" aria-live="polite">
+                  <div className="flex justify-end">
+                    <p className="max-w-[88%] rounded-control bg-surface-muted px-3 py-1.5 text-xs font-medium text-ink">
+                      {pendingQuestion}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-control border border-border bg-page p-3 text-xs text-ink-muted">
+                    <Loader2 size={14} className="animate-spin text-mentor" aria-hidden="true" />
+                    <span>{hi ? 'AI ट्यूटर सोच रहा है…' : 'AI Tutor is thinking…'}</span>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <form onSubmit={handleSubmit} className={embedded ? 'mt-auto flex items-center gap-2 pt-2' : 'flex items-center gap-2'}>
             <input
               type="text"
               value={draft}
@@ -256,10 +390,10 @@ export function SectionMentor({
               aria-label={hi ? 'AI ट्यूटर से सवाल पूछें' : 'Ask AI Tutor a follow-up question'}
               placeholder={
                 hi
-                  ? 'हिंदी, Hinglish या English में कोई भी सवाल या उदाहरण पूछें...'
-                  : 'Ask anything — a simpler analogy, why it works, or Hinglish...'
+                  ? 'हिंदी, Hinglish या English में कोई भी सवाल पूछें...'
+                  : 'Ask anything — an analogy, why it works, or Hinglish...'
               }
-              className="min-h-11 min-w-0 flex-1 rounded-control border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
+              className="min-h-11 min-w-0 flex-1 rounded-control border border-border bg-page px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
             />
             <button
               type="submit"

@@ -1,4 +1,5 @@
-import { devServerSession } from '../../../server/dev-access'
+import { isSupabaseConfigured } from '../../../server/auth/config'
+import { resolveEffectivePageSession } from '../../../server/auth/supabase'
 import { LessonWorkspace } from '../../../ui/player/LessonWorkspace'
 import { content } from '../../../ui/shell/content'
 import { Breadcrumbs, Unavailable } from '../../../ui/shell/Entry'
@@ -11,7 +12,8 @@ export default async function LessonPage({ params }: { params: Promise<{ lessonI
     return <Unavailable />
   }
   const { courses } = await content.getCatalogue()
-  const session = devServerSession()
+  const session = await resolveEffectivePageSession()
+  const signInAvailable = isSupabaseConfigured()
   for (const course of courses) {
     const ref = course.lessons.find(
       (item) => slug === item.lessonId || slug === item.lessonId + '@' + item.revision,
@@ -22,7 +24,13 @@ export default async function LessonPage({ params }: { params: Promise<{ lessonI
       return (
         <>
           <Breadcrumbs course={course} lesson={ref.title.en} />
-          <LessonWorkspace key={slug} lesson={lesson} courseRevision={course.revision} session={session} />
+          <LessonWorkspace
+            key={slug}
+            lesson={lesson}
+            courseRevision={course.revision}
+            session={session}
+            signInAvailable={signInAvailable}
+          />
         </>
       )
     }

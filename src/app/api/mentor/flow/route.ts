@@ -2,7 +2,14 @@ import {
   FlowMentorRequestSchema,
   type FlowMentorResponse,
 } from '../../../../learning/contracts/flow-mentor.ts'
-import { resolveUnifiedDevPolicy } from '../../../../server/dev-access.ts'
+import { resolveApiRequestPolicy } from '../../../../server/auth/supabase.ts'
+import { recordActivityEvent } from '../../../../server/db/activity.ts'
+import { logApiRequest } from '../../../../server/observability/dev-log.ts'
+import {
+  enforceApiBurstLimit,
+  RATE_LIMIT_TIERS,
+  rateLimitedResponse,
+} from '../../../../server/policy/rate-limit.ts'
 import { createFlowMentorHandler } from '../../../../server/sarvam/flow-mentor.ts'
 import { createSarvamTransport } from '../../../../server/sarvam/transport.ts'
 
@@ -33,6 +40,7 @@ function flowMentorReply(body: FlowMentorResponse, status?: number): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const started = Date.now()
   const contentLength = Number(request.headers.get('content-length'))
   if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
     return flowMentorReply(
@@ -83,8 +91,31 @@ export async function POST(request: Request): Promise<Response> {
     )
   }
 
-  const { response } = await flowMentorHandler(parsed.data, {
-    policy: resolveUnifiedDevPolicy(),
+  const { policy, session, hasAuthCookie } = await resolveApiRequestPolicy()
+  const burst = enforceApiBurstLimit(request, 'mentor:flow', RATE_LIMIT_TIERS.paidAi, session)
+  if (!burst.ok) {
+    return rateLimitedResponse(burst.retryAfterSec, {
+      turnId: parsed.data.turnId,
+      fallback: 'guided',
+    })
+  }
+  const { response } = await flowMentorHandler(parsed.data, { policy })
+  const status = response.ok ? 200 : STATUS_BY_CODE[response.code]
+  logApiRequest({
+    route: '/api/mentor/flow',
+    session,
+    hasAuthCookie,
+    statusCode: status,
+    outcomeCode: response.ok ? response.decision : response.code,
+    ms: Date.now() - started,
   })
-  return flowMentorReply(response)
+  if (response.ok && session.status === 'authenticated') {
+    void recordActivityEvent(session, {
+      eventType: 'sandbox_flow_turn',
+      surface: 'sandbox',
+      refId: (parsed.data.domainTitle ?? 'sandbox').slice(0, 80),
+      meta: { decision: response.decision, locale: parsed.data.locale },
+    })
+  }
+  return flowMentorReply(response, status)
 }

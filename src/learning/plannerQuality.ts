@@ -32,9 +32,23 @@ function arithmetic(a: number, sign: string, b: number) {
   return a * b
 }
 export function invalidMath(text: string) {
-  const equations = normal(text).replace(/([+×*/÷-])\s+(?=\d)/g, '$1').matchAll(/(?:^|[^\d.*/+×÷-])(-?\d+(?:\.\d+)?)\s*([+×*÷/-])\s*(-?\d+(?:\.\d+)?)\s*=\s*(-?\d+(?:\.\d+)?)(?![\d.]\d|\d|\s*[+×*÷/-])/g)
+  // Ignore "% of ..." natural-language phrases so "10% of 500 + 20 = 70" isn't misread as "500 + 20 = 70"
+  const cleaned = normal(text)
+    .replace(/\d+(?:\.\d+)?%\s+of\s+\d+(?:\.\d+)?/g, ' PCTEXPR ')
+    .replace(/([+×*/÷-])\s+(?=\d)/g, '$1')
+  const equations = cleaned.matchAll(
+    /(?:^|[^\d.*/+×÷^²³-])(-?\d+(?:\.\d+)?)\s*([+×*÷/-])\s*(-?\d+(?:\.\d+)?)\s*=\s*(-?\d+(?:\.\d+)?)(?![\d.]\d|\d|\s*[+×*÷^²³/-])/g,
+  )
   for (const [, a, op, b, result] of equations) {
-    if (!close(arithmetic(+a, op, +b), +result)) return true
+    const expected = arithmetic(+a, op, +b)
+    if (!Number.isFinite(expected)) return true
+    if (op === '/' || op === '÷') {
+      const decimals = result.includes('.') ? result.split('.')[1].length : 0
+      const tolerance = decimals > 0 ? Math.max(1e-6, 0.55 * 10 ** -decimals) : 1e-6
+      if (Math.abs(expected - +result) > tolerance) return true
+    } else if (!close(expected, +result)) {
+      return true
+    }
   }
   return false
 }

@@ -1,6 +1,8 @@
 // Single server-only Sarvam HTTP transport.
 // Never import from browser/client components and never expose a raw proxy route.
 
+import { logSarvamCall } from '../observability/dev-log.ts'
+
 export type SarvamEndpoint = 'v2/chat/completions' | 'speech-to-text' | 'text-to-speech' | 'translate'
 
 export interface SarvamUsage {
@@ -74,7 +76,12 @@ export function createSarvamTransport(options?: {
   const timeoutMs = options?.timeoutMs ?? 30_000
   const fetchImpl = options?.fetchImpl ?? fetch
 
-  async function dispatch<T>(endpoint: SarvamEndpoint, body: BodyInit, isMultipart: boolean): Promise<SarvamResponse<T>> {
+  async function dispatch<T>(
+    endpoint: SarvamEndpoint,
+    body: BodyInit,
+    isMultipart: boolean,
+    meta?: { model?: string | null; characters?: number },
+  ): Promise<SarvamResponse<T>> {
     const key = options?.apiKey !== undefined ? options.apiKey.trim() : resolveSarvamKey()
     if (!key) {
       throw new SarvamTransportError('MISSING_KEY', 'Server Sarvam API key is not configured')
@@ -93,8 +100,11 @@ export function createSarvamTransport(options?: {
         body,
       })
     } catch (err) {
+      const ms = Date.now() - start
       const name = err instanceof Error ? err.name : ''
-      if (name === 'TimeoutError' || name === 'AbortError') {
+      const code = name === 'TimeoutError' || name === 'AbortError' ? 'TIMEOUT' : 'NETWORK'
+      logSarvamCall({ endpoint, model: meta?.model, status: 'error', errorCode: code, ms })
+      if (code === 'TIMEOUT') {
         throw new SarvamTransportError('TIMEOUT', 'Provider request timed out')
       }
       throw new SarvamTransportError('NETWORK', 'Provider network request failed')
@@ -102,25 +112,66 @@ export function createSarvamTransport(options?: {
     const ms = Date.now() - start
     const requestId = response.headers.get('x-request-id') ?? response.headers.get('request-id')
     if (!response.ok) {
+      logSarvamCall({
+        endpoint,
+        model: meta?.model,
+        status: response.status,
+        errorCode: 'HTTP_ERROR',
+        ms,
+        sarvamRequestId: requestId,
+      })
       throw new SarvamTransportError('HTTP_ERROR', `Provider HTTP ${response.status}`, response.status)
     }
     let data: unknown
     try {
       data = await response.json()
     } catch {
+      logSarvamCall({
+        endpoint,
+        model: meta?.model,
+        status: response.status,
+        errorCode: 'INVALID_JSON',
+        ms,
+        sarvamRequestId: requestId,
+      })
       throw new SarvamTransportError('INVALID_JSON', 'Provider returned invalid JSON', response.status)
     }
+    const usage: SarvamUsage = {
+      ...extractSarvamUsage(data),
+      ...(meta?.characters != null ? { characters: meta.characters } : {}),
+    }
+    logSarvamCall({
+      endpoint,
+      model: meta?.model,
+      status: response.status,
+      ms,
+      sarvamRequestId: requestId,
+      usage,
+    })
     return {
       data: data as T,
       status: response.status,
       ms,
       requestId,
-      usage: extractSarvamUsage(data),
+      usage,
     }
   }
 
   return {
-    postJson: (endpoint, payload) => dispatch(endpoint, JSON.stringify(payload), false),
-    postMultipart: (endpoint, form) => dispatch(endpoint, form, true),
+    postJson: (endpoint, payload) => {
+      const model = typeof payload.model === 'string' ? payload.model : null
+      const characters =
+        typeof payload.text === 'string'
+          ? payload.text.length
+          : Array.isArray(payload.inputs)
+            ? payload.inputs.reduce((sum, x) => sum + (typeof x === 'string' ? x.length : 0), 0)
+            : undefined
+      return dispatch(endpoint, JSON.stringify(payload), false, { model, characters })
+    },
+    postMultipart: (endpoint, form) => {
+      const rawModel = form.get('model')
+      const model = typeof rawModel === 'string' ? rawModel : null
+      return dispatch(endpoint, form, true, { model })
+    },
   }
 }

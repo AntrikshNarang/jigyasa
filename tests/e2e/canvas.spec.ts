@@ -207,9 +207,16 @@ test('In-Lesson Mentor panel proposes explicit Apply card, drops stale proposals
   await page.getByRole('button', { name: 'Reset' }).click()
   await expect(page.getByTestId('mentor-apply-card')).toHaveCount(0)
 
-  // Custom question as Guest stays zero-paid and prompts Sign-In-at-Intent
+  // Custom question as Guest stays zero-paid and opens Sign-In-at-Intent modal (or offline notice)
   await page.locator('#mentor-question-input').fill('A down karo, B ko mat chhedo')
   await page.getByRole('button', { name: 'Sign in to ask' }).click()
-  await expect(page.getByRole('status').filter({ hasText: /Sign-In-at-Intent/i })).toBeVisible()
+  const gateModal = page.getByTestId('signin-gate-modal')
+  const offlineToast = page.getByRole('status').filter({ hasText: /Sign in required/i })
+  await expect(gateModal.or(offlineToast)).toBeVisible()
+  if (await gateModal.isVisible()) {
+    await expect(gateModal).toContainText('A down karo, B ko mat chhedo')
+    await expect(page.getByTestId('signin-gate-google-btn')).toHaveAttribute('href', /^\/auth\/signin\?/)
+    await page.getByTestId('signin-gate-free-btn').click()
+  }
   expect(paid).toEqual([])
 })

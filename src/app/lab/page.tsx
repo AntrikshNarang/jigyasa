@@ -1,3 +1,5 @@
+import { isSupabaseConfigured } from '../../server/auth/config'
+import { resolveEffectivePageSession } from '../../server/auth/supabase'
 import { LabDemo } from '../../ui/canvas/LabDemo'
 
 export const metadata = {
@@ -5,6 +7,8 @@ export const metadata = {
   description: 'Explore interactive simulations and multi-subject visual learning components.',
 }
 
-export default function LabPage() {
-  return <LabDemo />
+export default async function LabPage() {
+  const session = await resolveEffectivePageSession()
+  const signInAvailable = isSupabaseConfigured()
+  return <LabDemo initialSession={session} signInAvailable={signInAvailable} />
 }

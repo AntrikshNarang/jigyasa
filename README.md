@@ -44,6 +44,14 @@ The planner offers bilingual offline samples for motion, chemical equations, fra
 
 For real AI plans, set `SARVAM_KEY` in `.env` and run `PLANNER_DEV_LIVE=1 npm run dev`. It spends real credits, up to 40 calls or ₹5 per server run, and has no effect in a production build. The Listen button uses the same limit for Sarvam’s voice. Set `PLANNER_DEV_LIVE=0` to see what a guest sees.
 
+### Local Postgres & Supabase testing (required before touching hosted DB)
+
+Always test schema migrations, RLS policies, leaderboard RPCs, and persistence flows against a **local Postgres / Supabase stack via Docker** before pushing anything to the hosted Supabase project:
+
+1. Start Docker Desktop, then run `npx supabase start` (spins up local Postgres on `:54322`, Auth + PostgREST on `http://127.0.0.1:54321`, and Studio on `http://127.0.0.1:54323`, automatically applying forward migrations in `supabase/migrations/`).
+2. Point local dev testing at the local URL & publishable/anon key printed by `npx supabase status` (keep hosted project env values untouched in production/preview).
+3. Use `npx supabase db reset` to cleanly replay `supabase/migrations/` from scratch, and run `npx supabase stop` when done. Rollback scripts live in `supabase/rollbacks/` (outside `supabase/migrations/` so CLI never auto-runs rollbacks).
+
 | Check | Command |
 | --- | --- |
 | Offline provider fixtures, no install or key required | `npm run test:smoke` |
