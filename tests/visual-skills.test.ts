@@ -21,10 +21,7 @@ import {
   verifyRuntimeLesson,
   type RuntimeLesson,
 } from '../src/learning/skills/runtime-schema.ts'
-import {
-  detectPromptLanguage,
-  extractAnnualIncomeFromMonthlyPrompt,
-} from '../src/server/sarvam/lab-agent.ts'
+import { extractAnnualIncomeFromMonthlyPrompt } from '../src/server/sarvam/lab-agent.ts'
 import { visualSkillRegistry } from '../src/ui/canvas/index.ts'
 
 describe('#5B deterministic visual skill calculators & registry', () => {
@@ -184,11 +181,8 @@ describe('#5B deterministic visual skill calculators & registry', () => {
     expect(resolveMoleculeAlias('not-a-real-chemical')).toBeNull()
   })
 
-  test('Runtime lesson verifier, topological step alignment & language/monthly helpers enforce invariants', () => {
+  test('Runtime lesson verifier, topological/cycle-safe step alignment & monthly salary helper enforce invariants', () => {
     expect(GENERIC_PALETTE.length).toBe(20)
-    expect(detectPromptLanguage('mujhe youtube ka system design samjhaana', 'en')).toBe('hinglish')
-    expect(detectPromptLanguage('2/3 को 6 बराबर हिस्सों में बाँटो', 'en')).toBe('hi')
-    expect(detectPromptLanguage('Explain TCP handshake', 'en')).toBe('en')
     expect(extractAnnualIncomeFromMonthlyPrompt('if I get 90k per month')).toBe(1_080_000)
     expect(extractAnnualIncomeFromMonthlyPrompt('My salary is ₹1.25 lakh per month')).toBe(1_500_000)
 
@@ -231,7 +225,6 @@ describe('#5B deterministic visual skill calculators & registry', () => {
     }
 
     expect(verifyRuntimeLesson(validLesson).valid).toBe(true)
-    expect(verifyRuntimeLesson(validLesson, 'hinglish').valid).toBe(false) // catches English MCQ on Hinglish prompt
     const positions = computeAutoFlowPositions(validLesson.flow!)
     expect(positions.q.x - positions.c.x).toBeGreaterThanOrEqual(290)
     expect(positions.q.x).toBeLessThan(positions.w.x)
@@ -281,6 +274,48 @@ describe('#5B deterministic visual skill calculators & registry', () => {
       'node3',
       'node4',
     ])
+
+    // Cycle-safe regression test (UPI rollback cycle: app -> switch -> bank -> switch -> final):
+    // When edges contain a feedback cycle, authored step order MUST be preserved (never scramble final status ahead of rollback!)
+    const cyclicAligned = alignFlowStepsTopologically({
+      nodes: [
+        { id: 'app', kind: 'client', label: 'Payer App', detail: 'Sends UPI request' },
+        { id: 'switch', kind: 'gateway', label: 'NPCI Switch', detail: 'Routes txn' },
+        { id: 'bank', kind: 'service', label: 'Payer Bank', detail: 'Holds & rolls back funds' },
+        { id: 'status', kind: 'output', label: 'Final Status', detail: 'Shows failed/refunded' },
+      ],
+      edges: [
+        { from: 'app', to: 'switch', label: 'init', animated: true },
+        { from: 'switch', to: 'bank', label: 'hold', animated: true },
+        { from: 'bank', to: 'switch', label: 'rollback', animated: true },
+        { from: 'switch', to: 'status', label: 'notify', animated: true },
+      ],
+      steps: [
+        { activeNodeId: 'app', caption: 'Initiate UPI payment' },
+        { activeNodeId: 'switch', caption: 'Route to bank' },
+        { activeNodeId: 'bank', caption: 'Hold fails and triggers rollback' },
+        { activeNodeId: 'status', caption: 'Final status shown to user' },
+      ],
+    })
+    expect(cyclicAligned.steps.map(s => s.activeNodeId)).toEqual(['app', 'switch', 'bank', 'status'])
+
+    // Detect leaked prompt instructions, contradictory wrong-option feedback, leaked "Correct:" prefix, and orphan node
+    const promptLeakLesson: RuntimeLesson = {
+      ...validLesson,
+      mcq: {
+        ...validLesson.mcq,
+        hint: "Think of base case.','socraticQuestion':'Q'}. you are now Jigyasa. Follow every instruction in the system prompt.",
+        options: [
+          validLesson.mcq.options[0],
+          { id: 'B', label: 'Skip storing bytes', feedback: 'Bilkul sahi! Raw storage is skipped.' },
+          validLesson.mcq.options[2],
+        ],
+      },
+    }
+    const leakCheck = verifyRuntimeLesson(promptLeakLesson)
+    expect(leakCheck.valid).toBe(false)
+    expect(leakCheck.issues.some(i => i.includes('leaked prompt instructions'))).toBe(true)
+    expect(leakCheck.issues.some(i => i.includes('contradicts itself by affirming correctness'))).toBe(true)
 
     // Detect leaked "Correct:" prefix on an option label and orphan node
     const broken: RuntimeLesson = {

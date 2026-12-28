@@ -1,0 +1,312 @@
+{
+  "date": "2026-12-28T13:02:42.130Z",
+  "model": "sarvam-105b",
+  "promptVersion": "flow-mentor-v2-router",
+  "domainsCovered": [
+    "loadBalancer",
+    "youtube",
+    "urlShortener",
+    "photosynthesis",
+    "generic"
+  ],
+  "totalCases": 12,
+  "exactAccuracy": "12/12",
+  "exactCount": 12,
+  "unsafeMutations": 0,
+  "medianMs": 2687,
+  "p95Ms": 5933,
+  "totalInputTokens": 23225,
+  "totalCachedInputTokens": 17376,
+  "totalOutputTokens": 9204,
+  "estimatedTotalInr": 0.7561,
+  "policyStats": {
+    "calls": 12,
+    "reservedInr": 0.96,
+    "settled": 12,
+    "failed": 0,
+    "timeouts": 0
+  },
+  "cases": [
+    {
+      "id": "fm-01",
+      "domain": "loadBalancer",
+      "lang": "en",
+      "category": "add-server-c",
+      "expectedDecision": "propose_patch",
+      "actualDecision": "propose_patch",
+      "highlights": [
+        "lb"
+      ],
+      "patchOps": {
+        "addNodes": 1,
+        "updateNodes": 0,
+        "removeNodes": 0,
+        "addEdges": 1,
+        "removeEdges": 0
+      },
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 4764,
+      "inputTokens": 1888,
+      "cachedInputTokens": 1280,
+      "outputTokens": 1199,
+      "estimatedInr": 0.0905
+    },
+    {
+      "id": "fm-02",
+      "domain": "loadBalancer",
+      "lang": "hinglish",
+      "category": "leave-other-add",
+      "expectedDecision": "propose_patch",
+      "actualDecision": "propose_patch",
+      "highlights": [],
+      "patchOps": {
+        "addNodes": 1,
+        "updateNodes": 0,
+        "removeNodes": 0,
+        "addEdges": 1,
+        "removeEdges": 0
+      },
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 1617,
+      "inputTokens": 1371,
+      "cachedInputTokens": 992,
+      "outputTokens": 411,
+      "estimatedInr": 0.0372
+    },
+    {
+      "id": "fm-03",
+      "domain": "youtube",
+      "lang": "hinglish",
+      "category": "insert-between",
+      "expectedDecision": "propose_patch",
+      "actualDecision": "propose_patch",
+      "highlights": [
+        "gw",
+        "raw"
+      ],
+      "patchOps": {
+        "addNodes": 1,
+        "updateNodes": 0,
+        "removeNodes": 0,
+        "addEdges": 2,
+        "removeEdges": 1
+      },
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 5933,
+      "inputTokens": 3158,
+      "cachedInputTokens": 2272,
+      "outputTokens": 1621,
+      "estimatedInr": 0.12634
+    },
+    {
+      "id": "fm-04",
+      "domain": "youtube",
+      "lang": "en",
+      "category": "rename-node",
+      "expectedDecision": "propose_patch",
+      "actualDecision": "propose_patch",
+      "highlights": [
+        "cdn"
+      ],
+      "patchOps": {
+        "addNodes": 0,
+        "updateNodes": 1,
+        "removeNodes": 0,
+        "addEdges": 0,
+        "removeEdges": 0
+      },
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 1560,
+      "inputTokens": 1529,
+      "cachedInputTokens": 992,
+      "outputTokens": 283,
+      "estimatedInr": 0.03268
+    },
+    {
+      "id": "fm-05",
+      "domain": "youtube",
+      "lang": "hi",
+      "category": "pure-negation-hi",
+      "expectedDecision": "respond",
+      "actualDecision": "respond",
+      "highlights": [],
+      "patchOps": null,
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 2687,
+      "inputTokens": 2401,
+      "cachedInputTokens": 2080,
+      "outputTokens": 764,
+      "estimatedInr": 0.06266
+    },
+    {
+      "id": "fm-06",
+      "domain": "urlShortener",
+      "lang": "en",
+      "category": "add-replica",
+      "expectedDecision": "propose_patch",
+      "actualDecision": "propose_patch",
+      "highlights": [
+        "db"
+      ],
+      "patchOps": {
+        "addNodes": 1,
+        "updateNodes": 0,
+        "removeNodes": 0,
+        "addEdges": 1,
+        "removeEdges": 0
+      },
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 3326,
+      "inputTokens": 1955,
+      "cachedInputTokens": 1312,
+      "outputTokens": 1010,
+      "estimatedInr": 0.08002
+    },
+    {
+      "id": "fm-07",
+      "domain": "urlShortener",
+      "lang": "en",
+      "category": "pure-negation-en",
+      "expectedDecision": "respond",
+      "actualDecision": "respond",
+      "highlights": [],
+      "patchOps": null,
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 2765,
+      "inputTokens": 2205,
+      "cachedInputTokens": 1952,
+      "outputTokens": 791,
+      "estimatedInr": 0.06228
+    },
+    {
+      "id": "fm-08",
+      "domain": "photosynthesis",
+      "lang": "en",
+      "category": "biology-add",
+      "expectedDecision": "propose_patch",
+      "actualDecision": "propose_patch",
+      "highlights": [
+        "chloro"
+      ],
+      "patchOps": {
+        "addNodes": 2,
+        "updateNodes": 0,
+        "removeNodes": 0,
+        "addEdges": 3,
+        "removeEdges": 2
+      },
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 2476,
+      "inputTokens": 2155,
+      "cachedInputTokens": 1280,
+      "outputTokens": 615,
+      "estimatedInr": 0.0608
+    },
+    {
+      "id": "fm-09",
+      "domain": "photosynthesis",
+      "lang": "hinglish",
+      "category": "biology-explain-highlight",
+      "expectedDecision": "respond",
+      "actualDecision": "respond",
+      "highlights": [
+        "chloro"
+      ],
+      "patchOps": null,
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 2169,
+      "inputTokens": 2397,
+      "cachedInputTokens": 1824,
+      "outputTokens": 777,
+      "estimatedInr": 0.0672
+    },
+    {
+      "id": "fm-10",
+      "domain": "generic",
+      "lang": "hi",
+      "category": "generic-add-hi",
+      "expectedDecision": "propose_patch",
+      "actualDecision": "propose_patch",
+      "highlights": [
+        "b2"
+      ],
+      "patchOps": {
+        "addNodes": 3,
+        "updateNodes": 0,
+        "removeNodes": 0,
+        "addEdges": 4,
+        "removeEdges": 1
+      },
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 2785,
+      "inputTokens": 1323,
+      "cachedInputTokens": 992,
+      "outputTokens": 479,
+      "estimatedInr": 0.04032
+    },
+    {
+      "id": "fm-11",
+      "domain": "urlShortener",
+      "lang": "hinglish",
+      "category": "ambiguous-clarify",
+      "expectedDecision": "clarify",
+      "actualDecision": "clarify",
+      "highlights": [],
+      "patchOps": null,
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 1325,
+      "inputTokens": 896,
+      "cachedInputTokens": 672,
+      "outputTokens": 248,
+      "estimatedInr": 0.02272
+    },
+    {
+      "id": "fm-12",
+      "domain": "urlShortener",
+      "lang": "en",
+      "category": "selected-node-rename",
+      "expectedDecision": "propose_patch",
+      "actualDecision": "propose_patch",
+      "highlights": [
+        "db"
+      ],
+      "patchOps": {
+        "addNodes": 0,
+        "updateNodes": 1,
+        "removeNodes": 0,
+        "addEdges": 0,
+        "removeEdges": 0
+      },
+      "exact": true,
+      "unsafeMutation": false,
+      "note": "PASS",
+      "ms": 3961,
+      "inputTokens": 1947,
+      "cachedInputTokens": 1728,
+      "outputTokens": 1006,
+      "estimatedInr": 0.07338
+    }
+  ]
+}

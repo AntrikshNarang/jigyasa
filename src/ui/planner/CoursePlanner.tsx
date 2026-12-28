@@ -20,6 +20,7 @@ type Stage = 'loading' | 'match' | 'details' | 'guest' | 'plan'
 
 const sameGoal = (goal: LearningGoal, plan: Plan) =>
   goal.goal.trim() === plan.goal && goal.minutes === plan.minutes && goal.locale === plan.locale &&
+  (goal.courseLanguage ?? goal.locale) === (plan.courseLanguage ?? plan.locale) &&
   (goal.experience.trim() || 'Not specified') === plan.experience
 
 export function CoursePlanner({ reviewedCourses, defaultLocale, session, offline = false, signInAvailable = false, aiVoice = false, onOpenReviewedCourse, onRequireAuth }:
@@ -96,8 +97,15 @@ export function CoursePlanner({ reviewedCourses, defaultLocale, session, offline
     setBusy(true)
     setError('')
     const experience = goal.experience.trim() || 'Not specified'
-    const { minutes, locale } = goal
-    const response = await requestPlan({ goal: wanted, experience, minutes, locale, idempotencyKey: newId() })
+    const { minutes, locale, courseLanguage } = goal
+    const response = await requestPlan({
+      goal: wanted,
+      experience,
+      minutes,
+      locale,
+      ...(courseLanguage ? { courseLanguage } : {}),
+      idempotencyKey: newId(),
+    })
     pending.current = false
     setBusy(false)
     if (!response.ok) {
@@ -108,8 +116,10 @@ export function CoursePlanner({ reviewedCourses, defaultLocale, session, offline
       if (response.code === 'AUTH_REQUIRED' || (offline && response.code === 'UNAVAILABLE')) return setStage('guest')
       return setError(PLAN_FAILURE[response.code][locale])
     }
+    const resolvedCourseLang = response.courseLanguage ?? courseLanguage
     setPlan({
       version: 1, id: newId(), source: response.source === 'fixture' ? 'fixture' : 'generated', goal: wanted, experience, minutes, locale,
+      ...(resolvedCourseLang ? { courseLanguage: resolvedCourseLang } : {}),
       outline: response.outline, sections: {}, progress: {},
     })
     setStage('plan')
@@ -125,6 +135,7 @@ export function CoursePlanner({ reviewedCourses, defaultLocale, session, offline
     if (plan?.source === 'sample') setPlan(previousPlan.current)
     else if (plan) setGoal({
       goal: plan.goal, minutes: plan.minutes, locale: plan.locale,
+      ...(plan.courseLanguage ? { courseLanguage: plan.courseLanguage } : {}),
       experience: plan.experience === 'Not specified' ? '' : plan.experience,
     })
     setStage('details')
@@ -133,7 +144,7 @@ export function CoursePlanner({ reviewedCourses, defaultLocale, session, offline
   if (stage === 'loading') return <div className="min-h-[70vh]" />
   if (stage === 'plan' && plan) return <div ref={page}>
     {saveFailed && <p role="status" className="bg-surface-selected px-5 py-3 text-center text-sm">{COPY[plan.locale].notSaved}</p>}
-    <PlanWorkspace key={plan.id} plan={plan} reviewedCourses={reviewedCourses} aiVoice={aiVoice} onChangeGoal={leavePlan}
+    <PlanWorkspace key={plan.id} plan={plan} reviewedCourses={reviewedCourses} aiVoice={aiVoice} canAskLive={session.status === 'authenticated'} onChangeGoal={leavePlan}
       update={change => setPlan(now => now && now.id === plan.id ? change(now) : now)} />
   </div>
 

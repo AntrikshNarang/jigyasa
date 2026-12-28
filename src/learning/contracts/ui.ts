@@ -15,6 +15,8 @@ export interface CanvasViewProps {
   lastTrace: TraceEvent | null
   lastRejection: Extract<ActionResult, { ok: false }> | null
   onIntent: (intent: CanvasIntent) => void
+  /** Optional node highlighted by #6 Mentor explanation (`referencedNode`). */
+  highlightedNode?: NodeId | null
 }
 
 /** Props for Antriksh's #6 Mentor Panel & Apply Proposal Card mounted inside Krisha's #7/#11 Workspace. */
@@ -34,6 +36,8 @@ export interface MentorPanelProps {
   onApplyProposal: (proposal: ProposedAction) => void
   onSpeakCaption: (payload: SpeakCaptionPayload) => void
   onRequireAuth: (reason: string) => void
+  /** Optional callback to glow/highlight the node referenced in a mentor reply. */
+  onHighlightNode?: (nodeId: NodeId | null) => void
 }
 
 /** Props for Krisha's #11 Browser Voice & Language Controls. */

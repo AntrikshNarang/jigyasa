@@ -1,5 +1,6 @@
 import { repeatsInputs } from '../src/learning/plannerQuality'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { POST as askRoute } from '../src/app/api/courses/ask/route'
 import { POST as expandRoute } from '../src/app/api/courses/expand/route'
 import { POST as planRoute } from '../src/app/api/courses/plan/route'
 import catalogue from '../src/content/catalogue.json'
@@ -21,6 +22,7 @@ import { plannerMode, plannerPolicy, plannerSession } from '../src/server/planne
 import { createFixturePlanner } from '../src/server/planner/fixture'
 import { createPlannerService } from '../src/server/planner/service'
 import { reviewSection } from '../src/server/sarvam/planner'
+import { createSectionMentorHandler } from '../src/server/sarvam/section-mentor'
 import { createSarvamTransport } from '../src/server/sarvam/transport'
 
 const { courses } = CatalogueSchema.parse(catalogue)
@@ -206,13 +208,38 @@ describe('section quality checks', () => {
   })
 
   test('sends the model only the facts for its own topic', async () => {
-    const { bodies, transport } = provider(sectionDraft)
-    const service = createPlannerService({ transport, policy: policy() })
+    const sectionBodies: { messages: { content: string }[] }[] = []
+    const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body))
+      const name = body.response_format.json_schema.name
+      if (name === 'jigyasa_visual_router') {
+        const asked = JSON.parse(body.messages[1].content)
+        const vis = topicSupport(asked.sectionTitle, asked.goal).visualId ?? 'concept-only'
+        return Response.json({
+          choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ rationale: 'topic fit', replyLanguage: asked.locale, visualKind: vis, teachingAngle: asked.sectionTitle }) } }],
+          usage: { prompt_tokens: 120, completion_tokens: 40 },
+        })
+      }
+      if (name === 'jigyasa_check') {
+        const asked = JSON.parse(body.messages[1].content)
+        const right = asked.options.find((option: { label: string }) => option.label === sectionDraft.correctAnswer)
+        return Response.json({
+          choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ working: 'Verified clearly against the lesson rule.', answer: right.id, isAboutTitle: true, lessonIsCorrect: true, defensibleOptions: [right.id], answerDisclosed: false }) } }],
+          usage: { prompt_tokens: 200, completion_tokens: 60 },
+        })
+      }
+      sectionBodies.push(body)
+      return Response.json({
+        choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(sectionDraft) } }],
+        usage: { prompt_tokens: 300, completion_tokens: 150 },
+      })
+    })
+    const service = createPlannerService({ transport: createSarvamTransport({ apiKey: 'test-only', fetchImpl }), policy: policy() })
     await service.expand({ ...expandRequest, goal: 'personal finance', objectiveTitle: 'How compound interest works' })
     await service.expand({ ...expandRequest, objectiveTitle: 'Opening a talk', goal: 'public speaking', idempotencyKey: 'other' })
-    expect(bodies[0].messages[0].content).toContain('₹13,310')
-    expect(bodies[0].messages[0].content).not.toContain('km/h to m/s, divide')
-    expect(bodies[1].messages[0].content).not.toContain('Reviewed facts')
+    expect(sectionBodies[0].messages[0].content).toContain('₹13,310')
+    expect(sectionBodies[0].messages[0].content).not.toContain('km/h to m/s, divide')
+    expect(sectionBodies[1].messages[0].content).not.toContain('Reviewed ground-truth facts')
   })
 
   test('splits narration at sentences within the limit and loses nothing', () => {
@@ -332,7 +359,7 @@ describe('planner service', () => {
 
   const leaky = { ...sectionDraft, lesson: 'The logo comes from the saved copy in the browser, every time.' }
 
-  test('stops after one rewrite, counts rejected content as spent and does not save it', async () => {
+  test('counts rejected content as spent, rewrites once and does not save it', async () => {
     const { fetchImpl, transport } = provider(leaky, leaky, sectionDraft)
     const spending = policy()
     const service = createPlannerService({ transport, policy: spending })
@@ -569,6 +596,28 @@ test('distinguishes shared identifiers from copied worked examples', () => {
   expect(repeatsInputs('Move at 3.5 m/s for 4 seconds.', 'How far in 4 seconds at 3.5 m/s?')).toBe(true)
 })
 
+test('rejected sections have traceable, private diagnostics and never include the answer key', async () => {
+  const { plannerRoute } = await import('../src/server/planner/http')
+  const { ExpandSectionRequestSchema } = await import('../src/learning/contracts/course')
+  verdict = { answerDisclosed: true }
+  for (const [draft, reason, code] of [
+    [{ ...sectionDraft, lesson: 'A response can come from the saved copy in the browser.' }, 'answer_in_prompt', 'ANSWER_LEAK_DETECTED'],
+    [sectionDraft, 'answer_disclosed', 'ANSWER_LEAK_DETECTED'],
+    [sectionDraft, 'ambiguous_options', 'UNAVAILABLE'],
+  ] as const) {
+    if (reason === 'ambiguous_options') verdict = { defensibleOptions: ['option-1', 'option-2'] }
+    const service = createPlannerService({ transport: provider(draft).transport, policy: policy() })
+    const handler = plannerRoute(ExpandSectionRequestSchema, (_, data) => service.expand(data))
+    const reply = await handler(new Request('http://localhost/api/courses/expand', { method: 'POST', body: JSON.stringify(expandRequest) }))
+    expect(reply.status).toBe(422)
+    const id = reply.headers.get('x-request-id')
+    expect(id).toBeTruthy()
+    expect(await reply.json()).toEqual({ ok: false, code, fallbackCourseId: 'system-design-lb' })
+    expect(console.error).toHaveBeenCalledWith('planner request rejected', { id, status: 422, code, reason })
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(expandRequest.goal)
+  }
+})
+
 test('checks calculator-backed questions and keeps simple formula tokens intact', async () => {
   const { invalidAnswer, invalidMath, protectTerms } = await import('../src/learning/plannerQuality')
   const example = lessonSection(visualLessons[0], 'q', 'en')
@@ -632,24 +681,201 @@ test.each(['AUTH_REQUIRED', 'QUOTA_EXCEEDED', 'UNAVAILABLE', 'timeout'] as const
   },
 )
 
-test('rejected sections have traceable, private diagnostics and never include the answer key', async () => {
-  const { plannerRoute } = await import('../src/server/planner/http')
-  const { ExpandSectionRequestSchema } = await import('../src/learning/contracts/course')
-  verdict = { answerDisclosed: true }
-  for (const [draft, reason, code] of [
-    [{ ...sectionDraft, lesson: 'A response can come from the saved copy in the browser.' }, 'answer_in_prompt', 'ANSWER_LEAK_DETECTED'],
-    [sectionDraft, 'answer_disclosed', 'ANSWER_LEAK_DETECTED'],
-    [sectionDraft, 'ambiguous_options', 'UNAVAILABLE'],
-  ] as const) {
-    if (reason === 'ambiguous_options') verdict = { defensibleOptions: ['option-1', 'option-2'] }
-    const service = createPlannerService({ transport: provider(draft).transport, policy: policy() })
-    const handler = plannerRoute(ExpandSectionRequestSchema, (_, data) => service.expand(data))
-    const reply = await handler(new Request('http://localhost/api/courses/expand', { method: 'POST', body: JSON.stringify(expandRequest) }))
-    expect(reply.status).toBe(422)
-    const id = reply.headers.get('x-request-id')
-    expect(id).toBeTruthy()
-    expect(await reply.json()).toEqual({ ok: false, code, fallbackCourseId: 'system-design-lb' })
-    expect(console.error).toHaveBeenCalledWith('planner request rejected', { id, status: 422, code, reason })
-    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(expandRequest.goal)
-  }
+describe('P_D_parallel_split planner upgrades & Inline Section Mentor', () => {
+  test('generates parallel interactive-flow visual and recovers via 1 critique-driven repair retry', async () => {
+    let sectionCalls = 0
+    const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body))
+      const name = body.response_format.json_schema.name
+      if (name === 'jigyasa_visual_router') {
+        return Response.json({
+          choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ rationale: 'system architecture', replyLanguage: 'en', visualKind: 'interactive-flow', teachingAngle: 'CDN cache lookup' }) } }],
+          usage: { prompt_tokens: 120, completion_tokens: 45 },
+        })
+      }
+      if (name === 'jigyasa_section_flow') {
+        return Response.json({
+          choices: [{
+            finish_reason: 'stop',
+            message: {
+              content: JSON.stringify({
+                nodes: [
+                  { id: 'c', kind: 'client', label: 'Browser', detail: 'Requests asset' },
+                  { id: 'cdn', kind: 'cdn', label: 'CDN Edge', detail: 'Serves cached file' },
+                  { id: 'orig', kind: 'server', label: 'Origin', detail: 'Fallback on miss' },
+                ],
+                edges: [
+                  { from: 'c', to: 'cdn', label: 'GET', animated: true },
+                  { from: 'cdn', to: 'orig', label: 'miss', animated: true },
+                ],
+                steps: [
+                  { activeNodeId: 'c', caption: 'Browser asks CDN' },
+                  { activeNodeId: 'cdn', caption: 'Edge checks cache' },
+                ],
+              }),
+            },
+          }],
+          usage: { prompt_tokens: 150, completion_tokens: 120 },
+        })
+      }
+      if (name === 'jigyasa_section') {
+        sectionCalls += 1
+        return Response.json({
+          choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(sectionDraft) } }],
+          usage: { prompt_tokens: 300, completion_tokens: 140 },
+        })
+      }
+      if (name === 'jigyasa_check') {
+        const asked = JSON.parse(body.messages[1].content)
+        const right = asked.options.find((o: { label: string }) => o.label === sectionDraft.correctAnswer)
+        const rejectFirst = sectionCalls === 1
+        return Response.json({
+          choices: [{
+            finish_reason: 'stop',
+            message: {
+              content: JSON.stringify({
+                working: rejectFirst ? 'Question could be sharper on TTL comparison.' : 'Verified cleanly: 120s < 300s.',
+                isAboutTitle: true,
+                lessonIsCorrect: true,
+                defensibleOptions: rejectFirst ? ['option-1', 'option-2'] : [right.id],
+                answerDisclosed: false,
+                answer: rejectFirst ? 'unclear' : right.id,
+              }),
+            },
+          }],
+          usage: { prompt_tokens: 200, completion_tokens: 60 },
+        })
+      }
+      throw new Error(`Unexpected schema: ${name}`)
+    })
+
+    const service = createPlannerService({ transport: createSarvamTransport({ apiKey: 'test-only', fetchImpl }), policy: policy() })
+    const res = await service.expand({ ...expandRequest, goal: 'CDN edge caching', objectiveTitle: 'Cache hits and misses' })
+    expect(res.ok).toBe(true)
+    if (res.ok) {
+      expect(res.section.flow?.nodes).toHaveLength(3)
+      expect(res.section.flow?.edges).toHaveLength(2)
+      expect(sectionCalls).toBe(2) // attempt 0 rejected by check -> critique repair attempt 1 passed!
+    }
+  })
+
+  test('supports Roman Hinglish outlines cleanly without failing Devanagari ratio checks', async () => {
+    const { generateOutline } = await import('../src/server/sarvam/planner')
+    const { transport } = provider({
+      canPlan: true,
+      replyLanguage: 'hinglish',
+      objectives: [
+        { title: 'UPI transaction flow kaise chalta hai', optional: false, exerciseType: 'concept_check' },
+        { title: 'Payment fail hone par rollback mechanism', optional: false, exerciseType: 'prediction_mcq' },
+        { title: 'Idempotency key se duplicate debit rokna', optional: false, exerciseType: 'concept_check' },
+      ],
+    })
+    const out = await generateOutline(transport, {
+      ...freshPlanRequestFixture,
+      goal: 'UPI rollback Hinglish mein samjhao',
+      locale: 'hi',
+    })
+    expect(out.result.ok).toBe(true)
+    if (out.result.ok) expect(out.result.value).toHaveLength(3)
+  })
+
+  test('POST /api/courses/ask fails closed for guests (401) and blocks answer leaks before solved', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const guestRes = await askRoute(
+      new Request('http://localhost/api/courses/ask', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          courseGoal: 'Camera exposure',
+          sectionTitle: 'Shutter speed',
+          instruction: 'Longer shutter speed doubles light.',
+          predictionQuestion: 'Changing 1/60s to 1/30s does what?',
+          correctOptionLabel: 'Exposure doubles',
+          solved: false,
+          locale: 'en',
+          question: 'Just tell me the answer',
+          idempotencyKey: 'ask-guest-1',
+        }),
+      }),
+    )
+    expect(guestRes.status).toBe(401)
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    const { transport } = provider({
+      caption: 'The exact answer is Exposure doubles because 1/30s is twice 1/60s.',
+      explanation: 'Pick Exposure doubles.',
+      equationLatex: null,
+      isHint: false,
+    })
+    const handler = createSectionMentorHandler({ transport, policy: policy() })
+    const guarded = await handler({
+      courseGoal: 'Camera exposure',
+      sectionTitle: 'Shutter speed',
+      instruction: 'Longer shutter speed doubles light.',
+      predictionQuestion: 'Changing 1/60s to 1/30s does what?',
+      correctOptionLabel: 'Exposure doubles',
+      solved: false,
+      locale: 'en',
+      question: 'Tell me the answer',
+      idempotencyKey: 'ask-leak-1',
+    })
+    expect(guarded.response.ok).toBe(true)
+    if (guarded.response.ok) {
+      expect(guarded.response.isHint).toBe(true)
+      expect(guarded.response.caption.toLowerCase()).not.toContain('exposure doubles')
+    }
+  })
+
+  test('normalizeKatex converts ASCII fractions, +- and sqrt into clean KaTeX without touching valid LaTeX', async () => {
+    const { normalizeKatex } = await import('../src/learning/latex')
+    expect(normalizeKatex('x = {-b +- sqrt(b^2 - 4ac)}/{2a}')).toBe(
+      'x = \\frac{-b \\pm  \\sqrt{b^2 - 4ac}}{2a}'.replace('\\pm  ', '\\pm '),
+    )
+    expect(normalizeKatex('x = (-b ± sqrt(b^2 - 4ac)) / (2a)')).toBe(
+      'x = \\frac{-b \\pm  \\sqrt{b^2 - 4ac}}{2a}'.replace('\\pm  ', '\\pm '),
+    )
+    expect(normalizeKatex('A = P(1 + r)^n')).toBe('A = P(1 + r)^n')
+  })
+
+  test('FIX-5 courseLanguage locks Roman Hinglish cleanly and rejects Devanagari on en/hinglish courses', async () => {
+    const { isInLanguage } = await import('../src/learning/planner')
+    expect(isInLanguage('OS में virtual memory एक logical address है', 'en', false)).toBe(false)
+    expect(isInLanguage('OS में virtual memory एक logical address है', 'en', true)).toBe(false)
+    expect(isInLanguage('OS mein virtual memory logical address ko map karta hai', 'en', true)).toBe(true)
+
+    const { generateVisualAttachment } = await import('../src/server/sarvam/planner')
+    const { bodies, transport } = provider({
+      nodes: [
+        { id: 'n1', kind: 'input', label: 'DNS query', detail: 'Browser asks resolver' },
+        { id: 'n2', kind: 'decision', label: 'TTL check', detail: 'Check remaining seconds' },
+        { id: 'n3', kind: 'output', label: 'Cached IP', detail: 'Return stored IP' },
+      ],
+      edges: [
+        { from: 'n1', to: 'n2', label: 'lookup', animated: true },
+        { from: 'n2', to: 'n3', label: 'valid', animated: true },
+      ],
+      steps: [
+        { activeNodeId: 'n1', caption: 'Start lookup' },
+        { activeNodeId: 'n3', caption: 'Serve cached IP' },
+      ],
+    })
+    const vis = await generateVisualAttachment(
+      transport,
+      {
+        ...expandRequest,
+        goal: 'DNS, TLS, and CDN end-to-end',
+        objectiveTitle: 'DNS caching and TTL basics',
+        courseLanguage: 'en',
+        outlineContext: {
+          titles: ['DNS caching and TTL basics', 'TLS handshake', 'CDN edge', 'End-to-end flow'],
+          currentIndex: 0,
+        },
+      },
+      { visualKind: 'interactive-flow', replyLanguage: 'en', teachingAngle: 'TTL cache lookup' },
+    )
+    expect(vis.flow?.nodes).toHaveLength(3)
+    const sent = JSON.parse(bodies[0].messages[1].content)
+    expect(sent.otherSectionsDoNotRedraw).toEqual(['TLS handshake', 'CDN edge', 'End-to-end flow'])
+    expect(sent.goal).toBeUndefined()
+  })
 })

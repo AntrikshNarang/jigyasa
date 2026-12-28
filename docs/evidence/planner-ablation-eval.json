@@ -1,0 +1,619 @@
+{
+  "date": "2026-12-28T15:59:50.401Z",
+  "model": "sarvam-105b",
+  "totalCases": 10,
+  "results": [
+    {
+      "candidate": "P_A_pr25_baseline",
+      "outlines": "7/10",
+      "sectionsVerified": "1/10",
+      "langMatched": "1/10",
+      "visualFit": "0/10",
+      "medianMs": 1532,
+      "totalInr": 0.3485,
+      "rows": [
+        {
+          "id": "pl-01",
+          "domain": "cross-cdn-lb",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "SEC:ANSWER_LEAK_DETECTED",
+          "ms": 2462,
+          "inr": 0.03708
+        },
+        {
+          "id": "pl-02",
+          "domain": "hi-compound-interest",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "SEC:UNAVAILABLE",
+          "ms": 1532,
+          "inr": 0.02822
+        },
+        {
+          "id": "pl-03",
+          "domain": "hinglish-upi-rollback",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "OUTLINE:UNAVAILABLE",
+          "ms": 419,
+          "inr": 0.01064
+        },
+        {
+          "id": "pl-04",
+          "domain": "math-quadratics",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "concept-only",
+          "failReason": "",
+          "ms": 1731,
+          "inr": 0.05002
+        },
+        {
+          "id": "pl-05",
+          "domain": "hi-physics-motion",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "OUTLINE:UNAVAILABLE",
+          "ms": 452,
+          "inr": 0.01018
+        },
+        {
+          "id": "pl-06",
+          "domain": "bio-digestion-enzymes",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "concept-only",
+          "failReason": "CHECK_REJECTED",
+          "ms": 1922,
+          "inr": 0.04222
+        },
+        {
+          "id": "pl-07",
+          "domain": "softskill-tech-demo",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "OUTLINE:UNAVAILABLE",
+          "ms": 423,
+          "inr": 0.0096
+        },
+        {
+          "id": "pl-08",
+          "domain": "cross-chem-ocean",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "concept-only",
+          "failReason": "CHECK_REJECTED",
+          "ms": 1443,
+          "inr": 0.04012
+        },
+        {
+          "id": "pl-09",
+          "domain": "india-tax-slabs",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "concept-only",
+          "failReason": "CHECK_REJECTED",
+          "ms": 2210,
+          "inr": 0.08768
+        },
+        {
+          "id": "pl-10",
+          "domain": "hinglish-db-btree",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "SEC:ANSWER_LEAK_DETECTED",
+          "ms": 1243,
+          "inr": 0.03274
+        }
+      ]
+    },
+    {
+      "candidate": "P_B_repair_loop",
+      "outlines": "9/10",
+      "sectionsVerified": "5/10",
+      "langMatched": "5/10",
+      "visualFit": "1/10",
+      "medianMs": 2659,
+      "totalInr": 0.63614,
+      "rows": [
+        {
+          "id": "pl-01",
+          "domain": "cross-cdn-lb",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "concept-only",
+          "failReason": "",
+          "ms": 2082,
+          "inr": 0.05514
+        },
+        {
+          "id": "pl-02",
+          "domain": "hi-compound-interest",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "concept-only",
+          "failReason": "",
+          "ms": 1999,
+          "inr": 0.05176
+        },
+        {
+          "id": "pl-03",
+          "domain": "hinglish-upi-rollback",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "concept-only",
+          "failReason": "OUTLINE:UNAVAILABLE",
+          "ms": 818,
+          "inr": 0.0184
+        },
+        {
+          "id": "pl-04",
+          "domain": "math-quadratics",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "concept-only",
+          "failReason": "",
+          "ms": 1638,
+          "inr": 0.04284
+        },
+        {
+          "id": "pl-05",
+          "domain": "hi-physics-motion",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "concept-only",
+          "failReason": "",
+          "ms": 2911,
+          "inr": 0.08674
+        },
+        {
+          "id": "pl-06",
+          "domain": "bio-digestion-enzymes",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "concept-only",
+          "failReason": "CHECK_REJECTED",
+          "ms": 2673,
+          "inr": 0.0698
+        },
+        {
+          "id": "pl-07",
+          "domain": "softskill-tech-demo",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "concept-only",
+          "failReason": "",
+          "ms": 1688,
+          "inr": 0.0418
+        },
+        {
+          "id": "pl-08",
+          "domain": "cross-chem-ocean",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "concept-only",
+          "failReason": "CHECK_REJECTED",
+          "ms": 4626,
+          "inr": 0.08778
+        },
+        {
+          "id": "pl-09",
+          "domain": "india-tax-slabs",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "concept-only",
+          "failReason": "CHECK_REJECTED",
+          "ms": 2659,
+          "inr": 0.06378
+        },
+        {
+          "id": "pl-10",
+          "domain": "hinglish-db-btree",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "concept-only",
+          "failReason": "CHECK_REJECTED",
+          "ms": 4634,
+          "inr": 0.1181
+        }
+      ]
+    },
+    {
+      "candidate": "P_C_two_stage_gen",
+      "outlines": "3/10",
+      "sectionsVerified": "2/10",
+      "langMatched": "2/10",
+      "visualFit": "2/10",
+      "medianMs": 1391,
+      "totalInr": 0.50622,
+      "rows": [
+        {
+          "id": "pl-01",
+          "domain": "cross-cdn-lb",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "OUTLINE_FAIL",
+          "ms": 1391,
+          "inr": 0.02556
+        },
+        {
+          "id": "pl-02",
+          "domain": "hi-compound-interest",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "growth",
+          "failReason": "",
+          "ms": 3789,
+          "inr": 0.10372
+        },
+        {
+          "id": "pl-03",
+          "domain": "hinglish-upi-rollback",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "interactive-flow",
+          "failReason": "",
+          "ms": 4638,
+          "inr": 0.1358
+        },
+        {
+          "id": "pl-04",
+          "domain": "math-quadratics",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "OUTLINE_FAIL",
+          "ms": 889,
+          "inr": 0.0194
+        },
+        {
+          "id": "pl-05",
+          "domain": "hi-physics-motion",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "motion",
+          "failReason": "CHECK_REJECTED",
+          "ms": 3483,
+          "inr": 0.08338
+        },
+        {
+          "id": "pl-06",
+          "domain": "bio-digestion-enzymes",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "OUTLINE_FAIL",
+          "ms": 943,
+          "inr": 0.01972
+        },
+        {
+          "id": "pl-07",
+          "domain": "softskill-tech-demo",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "OUTLINE_FAIL",
+          "ms": 1003,
+          "inr": 0.01976
+        },
+        {
+          "id": "pl-08",
+          "domain": "cross-chem-ocean",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "OUTLINE_FAIL",
+          "ms": 716,
+          "inr": 0.0145
+        },
+        {
+          "id": "pl-09",
+          "domain": "india-tax-slabs",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "OUTLINE_FAIL",
+          "ms": 819,
+          "inr": 0.01742
+        },
+        {
+          "id": "pl-10",
+          "domain": "hinglish-db-btree",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "OUTLINE_FAIL",
+          "ms": 2048,
+          "inr": 0.06696
+        }
+      ]
+    },
+    {
+      "candidate": "P_C2_two_stage_calibrated",
+      "outlines": "9/10",
+      "sectionsVerified": "6/10",
+      "langMatched": "6/10",
+      "visualFit": "6/10",
+      "medianMs": 5902,
+      "totalInr": 1.631,
+      "rows": [
+        {
+          "id": "pl-01",
+          "domain": "cross-cdn-lb",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "interactive-flow",
+          "failReason": "TRUNCATED",
+          "ms": 13549,
+          "inr": 0.32044
+        },
+        {
+          "id": "pl-02",
+          "domain": "hi-compound-interest",
+          "outlineOk": false,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "none",
+          "failReason": "OUT:TRUNC",
+          "ms": 3695,
+          "inr": 0.11132
+        },
+        {
+          "id": "pl-03",
+          "domain": "hinglish-upi-rollback",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "interactive-flow",
+          "failReason": "",
+          "ms": 7552,
+          "inr": 0.13818
+        },
+        {
+          "id": "pl-04",
+          "domain": "math-quadratics",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "equation-steps",
+          "failReason": "",
+          "ms": 4611,
+          "inr": 0.10054
+        },
+        {
+          "id": "pl-05",
+          "domain": "hi-physics-motion",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "motion",
+          "failReason": "",
+          "ms": 2356,
+          "inr": 0.05586
+        },
+        {
+          "id": "pl-06",
+          "domain": "bio-digestion-enzymes",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "interactive-flow",
+          "failReason": "",
+          "ms": 9334,
+          "inr": 0.25008
+        },
+        {
+          "id": "pl-07",
+          "domain": "softskill-tech-demo",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "concept-only",
+          "failReason": "",
+          "ms": 3205,
+          "inr": 0.07062
+        },
+        {
+          "id": "pl-08",
+          "domain": "cross-chem-ocean",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "interactive-flow",
+          "failReason": "TRUNCATED",
+          "ms": 9812,
+          "inr": 0.3118
+        },
+        {
+          "id": "pl-09",
+          "domain": "india-tax-slabs",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "slab",
+          "failReason": "CHECK(ambiguous defensibleOptions=; verifier answered unclear instead of option-1)",
+          "ms": 5902,
+          "inr": 0.19448
+        },
+        {
+          "id": "pl-10",
+          "domain": "hinglish-db-btree",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "interactive-flow",
+          "failReason": "",
+          "ms": 3175,
+          "inr": 0.07768
+        }
+      ]
+    },
+    {
+      "candidate": "P_D_parallel_split",
+      "outlines": "10/10",
+      "sectionsVerified": "9/10",
+      "langMatched": "9/10",
+      "visualFit": "8/10",
+      "medianMs": 3725,
+      "totalInr": 1.1849,
+      "rows": [
+        {
+          "id": "pl-01",
+          "domain": "cross-cdn-lb",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "interactive-flow",
+          "failReason": "",
+          "ms": 3306,
+          "inr": 0.08684
+        },
+        {
+          "id": "pl-02",
+          "domain": "hi-compound-interest",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "growth",
+          "failReason": "",
+          "ms": 4193,
+          "inr": 0.14734
+        },
+        {
+          "id": "pl-03",
+          "domain": "hinglish-upi-rollback",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "interactive-flow",
+          "failReason": "",
+          "ms": 3725,
+          "inr": 0.12652
+        },
+        {
+          "id": "pl-04",
+          "domain": "math-quadratics",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "equation-steps",
+          "failReason": "",
+          "ms": 4578,
+          "inr": 0.15336
+        },
+        {
+          "id": "pl-05",
+          "domain": "hi-physics-motion",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "motion",
+          "failReason": "",
+          "ms": 3166,
+          "inr": 0.08118
+        },
+        {
+          "id": "pl-06",
+          "domain": "bio-digestion-enzymes",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "interactive-flow",
+          "failReason": "",
+          "ms": 3485,
+          "inr": 0.1081
+        },
+        {
+          "id": "pl-07",
+          "domain": "softskill-tech-demo",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "concept-only",
+          "failReason": "",
+          "ms": 2761,
+          "inr": 0.068
+        },
+        {
+          "id": "pl-08",
+          "domain": "cross-chem-ocean",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "concept-only",
+          "failReason": "",
+          "ms": 5737,
+          "inr": 0.20474
+        },
+        {
+          "id": "pl-09",
+          "domain": "india-tax-slabs",
+          "outlineOk": true,
+          "sectionPass": true,
+          "sectionLangOk": true,
+          "sectionVisual": "slab",
+          "failReason": "",
+          "ms": 2374,
+          "inr": 0.06722
+        },
+        {
+          "id": "pl-10",
+          "domain": "hinglish-db-btree",
+          "outlineOk": true,
+          "sectionPass": false,
+          "sectionLangOk": false,
+          "sectionVisual": "interactive-flow",
+          "failReason": "CHECK(answer disclosed)",
+          "ms": 4791,
+          "inr": 0.1416
+        }
+      ]
+    }
+  ],
+  "policyStats": {
+    "calls": 89,
+    "reservedInr": 7.12,
+    "settled": 89,
+    "failed": 0,
+    "timeouts": 0
+  }
+}

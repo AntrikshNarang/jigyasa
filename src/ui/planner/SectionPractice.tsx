@@ -7,19 +7,32 @@ import type { ExpandedSection } from '../../learning/contracts/course'
 import { cn } from '../cn'
 import type { PlannerCopy } from './copy'
 import { Listen } from './Listen'
+import { SectionMentor } from './SectionMentor'
 import type { Progress } from './storage'
 import { primary } from './styles'
 
 // The visuals are large, so load them only when a section has one.
 const SectionVisual = dynamic(() => import('./SectionVisual'), { ssr: false })
 
-export function SectionPractice({ section, progress, onProgress, onNext, isLast, aiVoice, t }: {
+export function SectionPractice({
+  courseGoal,
+  section,
+  progress,
+  onProgress,
+  onNext,
+  isLast,
+  aiVoice,
+  canAskLive = false,
+  t,
+}: {
+  courseGoal?: string
   section: ExpandedSection
   progress: Progress
   onProgress: (progress: Progress) => void
   onNext: () => void
   isLast: boolean
   aiVoice: boolean
+  canAskLive?: boolean
   t: PlannerCopy
 }) {
   const { choice, lastAttempt, hintsShown } = progress
@@ -38,10 +51,12 @@ export function SectionPractice({ section, progress, onProgress, onNext, isLast,
   return <div className="border-t border-border p-5">
     <p className="max-w-[62ch] whitespace-pre-line leading-relaxed">{section.instruction}</p>
     <Listen text={section.instruction} locale={section.locale} aiVoice={aiVoice} t={t} />
-    {section.visual && <section aria-label={t.tryIt} className="course-visual mt-6">
-      <h3 className="mb-2.5 font-semibold">{t.tryIt}</h3>
-      <SectionVisual visual={section.visual} locale={section.locale} />
-    </section>}
+    {(section.visual || section.flow || (section.equationSteps && section.equationSteps.length >= 2)) && (
+      <section aria-label={t.tryIt} className="course-visual mt-6">
+        <h3 className="mb-2.5 font-semibold">{t.tryIt}</h3>
+        <SectionVisual section={section} locale={section.locale} />
+      </section>
+    )}
     <form className="mt-6" onSubmit={event => {
       event.preventDefault()
       if (solved) return onNext()
@@ -81,5 +96,11 @@ export function SectionPractice({ section, progress, onProgress, onNext, isLast,
         </button>}
       </div>
     </form>
+    <SectionMentor
+      courseGoal={courseGoal ?? section.title}
+      section={section}
+      solved={solved}
+      canAskLive={canAskLive}
+    />
   </div>
 }

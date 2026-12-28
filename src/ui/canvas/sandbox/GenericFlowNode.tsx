@@ -32,6 +32,7 @@ export interface GenericFlowNodeData extends Record<string, unknown> {
   label: string
   detail: string
   active?: boolean
+  highlighted?: boolean
   stepNumber?: number
 }
 
@@ -94,9 +95,11 @@ export function GenericFlowNode({ data, selected }: NodeProps<GenericFlowNodeTyp
         'relative w-[196px] rounded-control border-2 bg-node px-3 py-2.5 text-on-canvas shadow-md transition-all',
         data.active
           ? 'border-signal ring-2 ring-signal/60'
-          : selected
-            ? 'border-highlight ring-2 ring-highlight/40'
-            : 'border-node hover:border-highlight/60',
+          : data.highlighted
+            ? 'border-highlight ring-2 ring-highlight ring-offset-2 ring-offset-canvas'
+            : selected
+              ? 'border-highlight ring-2 ring-highlight/40'
+              : 'border-node hover:border-highlight/60',
       )}
     >
       {typeof data.stepNumber === 'number' && (

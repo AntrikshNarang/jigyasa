@@ -3,6 +3,7 @@ import type { ActionResult, CanvasIntent, GraphScene, RepairRubricResult } from 
 
 export const APP_ROUTES = {
   home: '/',
+  lab: '/lab',
   course: (courseId: string) => `/courses/${encodeURIComponent(courseId)}`,
   lesson: (lessonId: string) => `/lessons/${encodeURIComponent(lessonId)}`,
   authCallback: '/auth/callback',

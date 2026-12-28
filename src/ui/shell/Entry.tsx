@@ -16,7 +16,7 @@ export function Breadcrumbs({ course, lesson }: { course: Course, lesson?: strin
       <ChevronRight aria-hidden="true" />
       <Link href={`${APP_ROUTES.home}#courses`}>Explore</Link>
       <ChevronRight aria-hidden="true" />
-      {lesson ? <>
+      {lesson && lesson !== course.title.en ? <>
         <Link href={APP_ROUTES.course(course.id)}>{course.title.en}</Link>
         <ChevronRight aria-hidden="true" />
         <span aria-current="page">{lesson}</span>

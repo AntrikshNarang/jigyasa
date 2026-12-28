@@ -3,6 +3,7 @@ import { gradeDraw } from '../../learning/grading'
 import { hasEdge } from '../../learning/simulation'
 import type { StepView } from '../../learning/checkpoints'
 import type { CanvasIntent } from '../../learning/contracts/graph'
+import type { ProposedAction } from '../../learning/contracts/mentor'
 
 export type Journey = {
   state: LessonPlayerState
@@ -16,6 +17,7 @@ export type Action =
   | { type: 'summary' }
   | { type: 'replay' }
   | { type: 'failure'; server: 'A' | 'B' }
+  | { type: 'mentorApply'; proposal: ProposedAction }
 
 export function stage({ scene, submitted }: LessonPlayerState) {
   if (submitted) return 'feedback'
@@ -152,6 +154,26 @@ export function update(j: Journey, action: Action): Journey {
       hint = true
       send(action)
       break
+    case 'mentorApply': {
+      const p = action.proposal
+      if (p.sceneRevision !== s.scene.revision) return j
+      if (p.type === 'setAvailability') {
+        if (s.scene.mode !== 'learn') return j
+        send({
+          type: 'intent',
+          intent: {
+            type: 'setAvailability',
+            target: p.target,
+            online: p.online,
+            sceneRevision: s.scene.revision,
+          },
+        })
+      } else if (p.type === 'checkHealth') {
+        intent('checkHealth')
+      }
+      if (!s.lastRejection) hint = replay = false
+      break
+    }
     case 'setLocale':
       send(action)
   }

@@ -66,6 +66,19 @@ export const MentorRequestSchema = z.strictObject({
   selectedNode: NodeIdSchema.nullable(),
   predictionPending: z.boolean(),
   idempotencyKey: ShortIdSchema,
+  /** Optional live scene summary + present nodes (strictly additive for backward compatibility with #7/#11). */
+  sceneSummary: z.string().trim().min(1).max(600).optional(),
+  presentNodes: z.array(NodeIdSchema).min(1).max(4).optional(),
+  /** Optional prior conversation turns (<=6) for multi-turn follow-ups (strictly additive). */
+  history: z
+    .array(
+      z.strictObject({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().trim().min(1).max(400),
+      }),
+    )
+    .max(6)
+    .optional(),
 })
 export type MentorRequest = z.infer<typeof MentorRequestSchema>
 

@@ -204,27 +204,37 @@ export interface RuntimeVerificationResult {
   extractedSkillInput: Record<string, unknown> | null
 }
 
-const HINGLISH_CHECK_RE =
-  /\b(hai|hain|hota|hoti|mein|ke|ka|ki|aur|ya|jab|toh|se|ko|par|kyun|kaise|kya|agar|jaata|jaati|kar|karta|karti|nahi|wala|chahiye|banata|rakhta)\b/i
-
 export function verifyRuntimeLesson(
   lesson: RuntimeLesson,
-  expectedLanguage?: 'en' | 'hi' | 'hinglish',
 ): RuntimeVerificationResult {
   const issues: string[] = []
   let extractedSkillInput: Record<string, unknown> | null = null
 
-  if (expectedLanguage === 'hinglish') {
-    if (!HINGLISH_CHECK_RE.test(lesson.mcq.question)) {
-      issues.push('MCQ question is in English instead of Hinglish')
-    }
-    const labelsText = lesson.mcq.options.map(o => o.label).join(' ')
-    if (!HINGLISH_CHECK_RE.test(labelsText)) {
-      issues.push('MCQ option labels are in English instead of Hinglish')
+  // 0. Structural prompt-leak & broken-JSON artifact check (no NL intent/language regexes!)
+  const allStrings = [
+    lesson.title,
+    lesson.summary,
+    lesson.keyTakeaway,
+    lesson.mcq.question,
+    lesson.mcq.correctConcept,
+    lesson.mcq.hint,
+    lesson.socraticQuestion,
+    ...lesson.mcq.options.flatMap(o => [o.label, o.feedback]),
+  ]
+  for (const s of allStrings) {
+    const low = s.toLowerCase()
+    if (
+      low.includes('system prompt') ||
+      low.includes('you are now jigyasa') ||
+      low.includes("','socraticquestion'") ||
+      low.includes('","socraticquestion"')
+    ) {
+      issues.push('Model output leaked prompt instructions or malformed JSON fragment')
+      break
     }
   }
 
-  // 1. MCQ integrity & anti-leak check
+  // 1. MCQ integrity & structural anti-leak check
   const optionIds = new Set(lesson.mcq.options.map(o => o.id))
   if (optionIds.size !== lesson.mcq.options.length) {
     issues.push('Duplicate MCQ option IDs')
@@ -252,6 +262,12 @@ export function verifyRuntimeLesson(
     }
   }
   for (const opt of lesson.mcq.options) {
+    if (opt.id !== lesson.mcq.correctOptionId) {
+      const wrongFb = opt.feedback.trim().toLowerCase()
+      if (/^(correct|bilkul sahi|exactly right|spot on|सही उत्तर|बिल्कुल सही)[!.,\s]/i.test(wrongFb)) {
+        issues.push(`Incorrect MCQ option ${opt.id} feedback contradicts itself by affirming correctness`)
+      }
+    }
     if (/[,:]$/.test(opt.feedback.trim())) {
       issues.push(`Option ${opt.id} feedback appears truncated mid-sentence`)
     }
@@ -431,10 +447,42 @@ export function computeFlowLayers(flow: InteractiveFlow): Map<string, number> {
 }
 
 /**
- * Aligns walkthrough steps monotonically with topological visual columns so clicking
- * Next Step progresses left-to-right cleanly instead of jumping backwards (e.g. 1->2->4->5->3).
+ * Aligns walkthrough steps monotonically with topological visual columns ONLY for acyclic DAGs.
+ * When a graph contains a retry/feedback cycle (e.g. payment rollback or auth retry loop),
+ * preserves the LLM's authored sequential step order so final stages are never scrambled ahead of cycles.
  */
 export function alignFlowStepsTopologically(flow: InteractiveFlow): InteractiveFlow {
+  // Detect cycles via Kahn's algorithm remaining inDegree
+  const inDegree = new Map<string, number>()
+  const adj = new Map<string, string[]>()
+  for (const n of flow.nodes) {
+    inDegree.set(n.id, 0)
+    adj.set(n.id, [])
+  }
+  for (const e of flow.edges) {
+    if (adj.has(e.from) && inDegree.has(e.to)) {
+      adj.get(e.from)!.push(e.to)
+      inDegree.set(e.to, (inDegree.get(e.to) ?? 0) + 1)
+    }
+  }
+  const queue: string[] = []
+  for (const [id, deg] of inDegree.entries()) {
+    if (deg === 0) queue.push(id)
+  }
+  let visited = 0
+  for (let i = 0; i < queue.length; i++) {
+    visited++
+    for (const nxt of adj.get(queue[i]) ?? []) {
+      const nextDeg = (inDegree.get(nxt) ?? 1) - 1
+      inDegree.set(nxt, nextDeg)
+      if (nextDeg === 0) queue.push(nxt)
+    }
+  }
+  const hasCycle = visited < flow.nodes.length
+  if (hasCycle) {
+    return flow
+  }
+
   const layers = computeFlowLayers(flow)
   const sortedSteps = flow.steps
     .map((step, originalIndex) => ({

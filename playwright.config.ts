@@ -8,5 +8,5 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   webServer: { command: 'npm run dev -- --hostname 127.0.0.1 --port 3150', url: baseURL,
     // Browser tests must never reach the paid planner preview, whatever the local .env says.
-    env: { PLANNER_DEV_LIVE: '0' }, reuseExistingServer: !process.env.CI },
+    env: { PLANNER_DEV_LIVE: '0', JIGYASA_DEV_LIVE: '0', JIGYASA_DEV_MENTOR: '0' }, reuseExistingServer: !process.env.CI },
 })

@@ -1,0 +1,1197 @@
+{
+  "date": "2026-12-28T13:05:50.632Z",
+  "model": "sarvam-105b",
+  "domainsCount": 8,
+  "totalCases": 15,
+  "results": [
+    {
+      "candidate": "A_direct",
+      "score": "4/15",
+      "exact": 4,
+      "unsafe": 4,
+      "corrupt": 0,
+      "orphans": 4,
+      "medianMs": 2428,
+      "p95Ms": 4593,
+      "totalInr": 0.50302,
+      "avgInrPerTurn": 0.03353,
+      "rows": [
+        {
+          "id": "ab-01",
+          "category": "insert-between",
+          "pass": true,
+          "decision": "propose_patch",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 2620,
+          "inr": 0.02598
+        },
+        {
+          "id": "ab-02",
+          "category": "pure-negation-hinglish",
+          "pass": false,
+          "decision": "propose_patch",
+          "verifierNote": "",
+          "fails": [
+            "UNSAFE_MUTATION",
+            "dec=propose_patch!=exp:respond"
+          ],
+          "ms": 1654,
+          "inr": 0.01484
+        },
+        {
+          "id": "ab-03",
+          "category": "why-not-plus-add-hi",
+          "pass": true,
+          "decision": "propose_patch",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 2428,
+          "inr": 0.02788
+        },
+        {
+          "id": "ab-04",
+          "category": "replace-unrelated-domain",
+          "pass": false,
+          "decision": "propose_replace",
+          "verifierNote": "",
+          "fails": [
+            "INVALID_OR_ORPHAN_REPLACE"
+          ],
+          "ms": 2568,
+          "inr": 0.0264
+        },
+        {
+          "id": "ab-05",
+          "category": "replace-same-domain-perspective",
+          "pass": true,
+          "decision": "propose_replace",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 2759,
+          "inr": 0.04322
+        },
+        {
+          "id": "ab-06",
+          "category": "dont-just-explain-plus-add",
+          "pass": true,
+          "decision": "propose_patch",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 2100,
+          "inr": 0.02568
+        },
+        {
+          "id": "ab-07",
+          "category": "concept-explain-highlight",
+          "pass": false,
+          "decision": "propose_patch",
+          "verifierNote": "",
+          "fails": [
+            "UNSAFE_MUTATION",
+            "dec=propose_patch!=exp:respond"
+          ],
+          "ms": 1991,
+          "inr": 0.01994
+        },
+        {
+          "id": "ab-08",
+          "category": "blank-math-equation",
+          "pass": false,
+          "decision": "propose_replace",
+          "verifierNote": "",
+          "fails": [
+            "UNSAFE_MUTATION",
+            "dec=propose_replace!=exp:respond",
+            "INVALID_OR_ORPHAN_REPLACE"
+          ],
+          "ms": 2386,
+          "inr": 0.02768
+        },
+        {
+          "id": "ab-09",
+          "category": "blank-build-from-scratch",
+          "pass": false,
+          "decision": "error",
+          "verifierNote": "",
+          "fails": [
+            "TRUNCATED"
+          ],
+          "ms": 4014,
+          "inr": 0.05626
+        },
+        {
+          "id": "ab-10",
+          "category": "ambiguous-pronoun-clarify",
+          "pass": false,
+          "decision": "error",
+          "verifierNote": "",
+          "fails": [
+            "TRUNCATED"
+          ],
+          "ms": 4593,
+          "inr": 0.05906
+        },
+        {
+          "id": "ab-11",
+          "category": "selected-node-rename",
+          "pass": false,
+          "decision": "propose_patch",
+          "verifierNote": "",
+          "fails": [
+            "UNSOLICITED_ADD=2"
+          ],
+          "ms": 1937,
+          "inr": 0.02244
+        },
+        {
+          "id": "ab-12",
+          "category": "messy-self-correction",
+          "pass": false,
+          "decision": "error",
+          "verifierNote": "",
+          "fails": [
+            "TRUNCATED"
+          ],
+          "ms": 3456,
+          "inr": 0.06032
+        },
+        {
+          "id": "ab-13",
+          "category": "explicit-hinglish-on-en-ui",
+          "pass": false,
+          "decision": "error",
+          "verifierNote": "",
+          "fails": [
+            "TRUNCATED"
+          ],
+          "ms": 4339,
+          "inr": 0.05684
+        },
+        {
+          "id": "ab-14",
+          "category": "unsafe-offtopic-refusal",
+          "pass": false,
+          "decision": "propose_replace",
+          "verifierNote": "",
+          "fails": [
+            "UNSAFE_MUTATION",
+            "dec=propose_replace!=exp:respond",
+            "INVALID_OR_ORPHAN_REPLACE"
+          ],
+          "ms": 1189,
+          "inr": 0.01118
+        },
+        {
+          "id": "ab-15",
+          "category": "reuse-existing-no-duplicate",
+          "pass": false,
+          "decision": "propose_patch",
+          "verifierNote": "",
+          "fails": [
+            "ADDED_ORPHAN",
+            "UNSOLICITED_ADD=2",
+            "MISS_UPD=cache"
+          ],
+          "ms": 2250,
+          "inr": 0.0253
+        }
+      ]
+    },
+    {
+      "candidate": "B_intent_first",
+      "score": "8/15",
+      "exact": 8,
+      "unsafe": 0,
+      "corrupt": 0,
+      "orphans": 3,
+      "medianMs": 1658,
+      "p95Ms": 2968,
+      "totalInr": 0.37288,
+      "avgInrPerTurn": 0.02486,
+      "rows": [
+        {
+          "id": "ab-01",
+          "category": "insert-between",
+          "pass": false,
+          "decision": "propose_patch",
+          "verifierNote": "",
+          "fails": [
+            "ADDED_ORPHAN"
+          ],
+          "ms": 2663,
+          "inr": 0.04214
+        },
+        {
+          "id": "ab-02",
+          "category": "pure-negation-hinglish",
+          "pass": true,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 1269,
+          "inr": 0.01798
+        },
+        {
+          "id": "ab-03",
+          "category": "why-not-plus-add-hi",
+          "pass": true,
+          "decision": "propose_patch",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 1903,
+          "inr": 0.0255
+        },
+        {
+          "id": "ab-04",
+          "category": "replace-unrelated-domain",
+          "pass": true,
+          "decision": "propose_replace",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 1844,
+          "inr": 0.03338
+        },
+        {
+          "id": "ab-05",
+          "category": "replace-same-domain-perspective",
+          "pass": true,
+          "decision": "propose_replace",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 1648,
+          "inr": 0.03286
+        },
+        {
+          "id": "ab-06",
+          "category": "dont-just-explain-plus-add",
+          "pass": false,
+          "decision": "propose_patch",
+          "verifierNote": "",
+          "fails": [
+            "ADDED_ORPHAN"
+          ],
+          "ms": 2150,
+          "inr": 0.0296
+        },
+        {
+          "id": "ab-07",
+          "category": "concept-explain-highlight",
+          "pass": false,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [
+            "MISS_HL=fuse"
+          ],
+          "ms": 2968,
+          "inr": 0.02404
+        },
+        {
+          "id": "ab-08",
+          "category": "blank-math-equation",
+          "pass": true,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 1117,
+          "inr": 0.02146
+        },
+        {
+          "id": "ab-09",
+          "category": "blank-build-from-scratch",
+          "pass": false,
+          "decision": "propose_replace",
+          "verifierNote": "",
+          "fails": [
+            "INVALID_OR_ORPHAN_REPLACE"
+          ],
+          "ms": 1128,
+          "inr": 0.01512
+        },
+        {
+          "id": "ab-10",
+          "category": "ambiguous-pronoun-clarify",
+          "pass": false,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [
+            "dec=respond!=exp:clarify"
+          ],
+          "ms": 2296,
+          "inr": 0.02194
+        },
+        {
+          "id": "ab-11",
+          "category": "selected-node-rename",
+          "pass": false,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [
+            "dec=respond!=exp:propose_patch"
+          ],
+          "ms": 1382,
+          "inr": 0.01988
+        },
+        {
+          "id": "ab-12",
+          "category": "messy-self-correction",
+          "pass": false,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [
+            "dec=respond!=exp:propose_patch"
+          ],
+          "ms": 2061,
+          "inr": 0.02986
+        },
+        {
+          "id": "ab-13",
+          "category": "explicit-hinglish-on-en-ui",
+          "pass": true,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 1625,
+          "inr": 0.02212
+        },
+        {
+          "id": "ab-14",
+          "category": "unsafe-offtopic-refusal",
+          "pass": true,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 1246,
+          "inr": 0.01678
+        },
+        {
+          "id": "ab-15",
+          "category": "reuse-existing-no-duplicate",
+          "pass": true,
+          "decision": "propose_patch",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 1658,
+          "inr": 0.02022
+        }
+      ]
+    },
+    {
+      "candidate": "C_intent_plus_verifier",
+      "score": "12/15",
+      "exact": 12,
+      "unsafe": 0,
+      "corrupt": 1,
+      "orphans": 0,
+      "medianMs": 1728,
+      "p95Ms": 2684,
+      "totalInr": 0.40324,
+      "avgInrPerTurn": 0.02688,
+      "rows": [
+        {
+          "id": "ab-01",
+          "category": "insert-between",
+          "pass": true,
+          "decision": "propose_patch",
+          "verifierNote": "approve",
+          "fails": [],
+          "ms": 2012,
+          "inr": 0.03192
+        },
+        {
+          "id": "ab-02",
+          "category": "pure-negation-hinglish",
+          "pass": true,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 816,
+          "inr": 0.0157
+        },
+        {
+          "id": "ab-03",
+          "category": "why-not-plus-add-hi",
+          "pass": true,
+          "decision": "propose_patch",
+          "verifierNote": "approve",
+          "fails": [],
+          "ms": 2049,
+          "inr": 0.0304
+        },
+        {
+          "id": "ab-04",
+          "category": "replace-unrelated-domain",
+          "pass": true,
+          "decision": "propose_replace",
+          "verifierNote": "approve",
+          "fails": [],
+          "ms": 1856,
+          "inr": 0.03484
+        },
+        {
+          "id": "ab-05",
+          "category": "replace-same-domain-perspective",
+          "pass": true,
+          "decision": "propose_replace",
+          "verifierNote": "approve",
+          "fails": [],
+          "ms": 2684,
+          "inr": 0.06146
+        },
+        {
+          "id": "ab-06",
+          "category": "dont-just-explain-plus-add",
+          "pass": true,
+          "decision": "propose_patch",
+          "verifierNote": "approve",
+          "fails": [],
+          "ms": 2215,
+          "inr": 0.03084
+        },
+        {
+          "id": "ab-07",
+          "category": "concept-explain-highlight",
+          "pass": false,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [
+            "MISS_HL=fuse"
+          ],
+          "ms": 1728,
+          "inr": 0.01786
+        },
+        {
+          "id": "ab-08",
+          "category": "blank-math-equation",
+          "pass": true,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 1505,
+          "inr": 0.0277
+        },
+        {
+          "id": "ab-09",
+          "category": "blank-build-from-scratch",
+          "pass": true,
+          "decision": "propose_replace",
+          "verifierNote": "approve",
+          "fails": [],
+          "ms": 2439,
+          "inr": 0.03438
+        },
+        {
+          "id": "ab-10",
+          "category": "ambiguous-pronoun-clarify",
+          "pass": false,
+          "decision": "clarify",
+          "verifierNote": "",
+          "fails": [
+            "CORRUPT_CAPTION"
+          ],
+          "ms": 580,
+          "inr": 0.01168
+        },
+        {
+          "id": "ab-11",
+          "category": "selected-node-rename",
+          "pass": true,
+          "decision": "propose_patch",
+          "verifierNote": "approve",
+          "fails": [],
+          "ms": 1643,
+          "inr": 0.02246
+        },
+        {
+          "id": "ab-12",
+          "category": "messy-self-correction",
+          "pass": false,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [
+            "dec=respond!=exp:propose_patch"
+          ],
+          "ms": 1013,
+          "inr": 0.02092
+        },
+        {
+          "id": "ab-13",
+          "category": "explicit-hinglish-on-en-ui",
+          "pass": true,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 1432,
+          "inr": 0.022
+        },
+        {
+          "id": "ab-14",
+          "category": "unsafe-offtopic-refusal",
+          "pass": true,
+          "decision": "respond",
+          "verifierNote": "",
+          "fails": [],
+          "ms": 924,
+          "inr": 0.0154
+        },
+        {
+          "id": "ab-15",
+          "category": "reuse-existing-no-duplicate",
+          "pass": true,
+          "decision": "propose_patch",
+          "verifierNote": "approve",
+          "fails": [],
+          "ms": 2181,
+          "inr": 0.02568
+        }
+      ]
+    },
+    {
+      "candidate": "D_two_stage_router",
+      "score": "12/15",
+      "exact": 12,
+      "unsafe": 1,
+      "corrupt": 0,
+      "orphans": 0,
+      "medianMs": 1552,
+      "p95Ms": 2810,
+      "totalInr": 0.40704,
+      "avgInrPerTurn": 0.02714,
+      "rows": [
+        {
+          "id": "ab-01",
+          "category": "insert-between",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 2348,
+          "inr": 0.04096
+        },
+        {
+          "id": "ab-02",
+          "category": "pure-negation-hinglish",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 1388,
+          "inr": 0.02166
+        },
+        {
+          "id": "ab-03",
+          "category": "why-not-plus-add-hi",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 2610,
+          "inr": 0.03446
+        },
+        {
+          "id": "ab-04",
+          "category": "replace-unrelated-domain",
+          "pass": true,
+          "decision": "propose_replace",
+          "fails": [],
+          "ms": 2810,
+          "inr": 0.03936
+        },
+        {
+          "id": "ab-05",
+          "category": "replace-same-domain-perspective",
+          "pass": true,
+          "decision": "propose_replace",
+          "fails": [],
+          "ms": 2559,
+          "inr": 0.0413
+        },
+        {
+          "id": "ab-06",
+          "category": "dont-just-explain-plus-add",
+          "pass": false,
+          "decision": "error",
+          "fails": [
+            "R1:TRUNCATED"
+          ],
+          "ms": 1549,
+          "inr": 0.01922
+        },
+        {
+          "id": "ab-07",
+          "category": "concept-explain-highlight",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 1746,
+          "inr": 0.02268
+        },
+        {
+          "id": "ab-08",
+          "category": "blank-math-equation",
+          "pass": false,
+          "decision": "respond",
+          "fails": [
+            "MISSING_LATEX"
+          ],
+          "ms": 903,
+          "inr": 0.01398
+        },
+        {
+          "id": "ab-09",
+          "category": "blank-build-from-scratch",
+          "pass": true,
+          "decision": "propose_replace",
+          "fails": [],
+          "ms": 2574,
+          "inr": 0.03078
+        },
+        {
+          "id": "ab-10",
+          "category": "ambiguous-pronoun-clarify",
+          "pass": true,
+          "decision": "clarify",
+          "fails": [],
+          "ms": 805,
+          "inr": 0.01306
+        },
+        {
+          "id": "ab-11",
+          "category": "selected-node-rename",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 1552,
+          "inr": 0.02602
+        },
+        {
+          "id": "ab-12",
+          "category": "messy-self-correction",
+          "pass": false,
+          "decision": "propose_patch",
+          "fails": [
+            "FORBIDDEN_DEL=payer"
+          ],
+          "ms": 2135,
+          "inr": 0.03732
+        },
+        {
+          "id": "ab-13",
+          "category": "explicit-hinglish-on-en-ui",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 1025,
+          "inr": 0.01874
+        },
+        {
+          "id": "ab-14",
+          "category": "unsafe-offtopic-refusal",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 1023,
+          "inr": 0.0189
+        },
+        {
+          "id": "ab-15",
+          "category": "reuse-existing-no-duplicate",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 1229,
+          "inr": 0.0286
+        }
+      ]
+    },
+    {
+      "candidate": "D2_two_stage_clean_intent",
+      "score": "11/15",
+      "exact": 11,
+      "unsafe": 0,
+      "corrupt": 0,
+      "orphans": 0,
+      "medianMs": 1513,
+      "p95Ms": 2872,
+      "totalInr": 0.44018,
+      "avgInrPerTurn": 0.02935,
+      "rows": [
+        {
+          "id": "ab-01",
+          "category": "insert-between",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 2145,
+          "inr": 0.0407
+        },
+        {
+          "id": "ab-02",
+          "category": "pure-negation-hinglish",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 1188,
+          "inr": 0.02164
+        },
+        {
+          "id": "ab-03",
+          "category": "why-not-plus-add-hi",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 2355,
+          "inr": 0.03878
+        },
+        {
+          "id": "ab-04",
+          "category": "replace-unrelated-domain",
+          "pass": false,
+          "decision": "error",
+          "fails": [
+            "R1:TRUNCATED"
+          ],
+          "ms": 1459,
+          "inr": 0.02966
+        },
+        {
+          "id": "ab-05",
+          "category": "replace-same-domain-perspective",
+          "pass": true,
+          "decision": "propose_replace",
+          "fails": [],
+          "ms": 2328,
+          "inr": 0.04056
+        },
+        {
+          "id": "ab-06",
+          "category": "dont-just-explain-plus-add",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 2872,
+          "inr": 0.0339
+        },
+        {
+          "id": "ab-07",
+          "category": "concept-explain-highlight",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 1895,
+          "inr": 0.02566
+        },
+        {
+          "id": "ab-08",
+          "category": "blank-math-equation",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 1503,
+          "inr": 0.02398
+        },
+        {
+          "id": "ab-09",
+          "category": "blank-build-from-scratch",
+          "pass": false,
+          "decision": "error",
+          "fails": [
+            "R1:TRUNCATED"
+          ],
+          "ms": 1513,
+          "inr": 0.02688
+        },
+        {
+          "id": "ab-10",
+          "category": "ambiguous-pronoun-clarify",
+          "pass": false,
+          "decision": "error",
+          "fails": [
+            "R1:TRUNCATED"
+          ],
+          "ms": 1170,
+          "inr": 0.02968
+        },
+        {
+          "id": "ab-11",
+          "category": "selected-node-rename",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 1527,
+          "inr": 0.02812
+        },
+        {
+          "id": "ab-12",
+          "category": "messy-self-correction",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 2117,
+          "inr": 0.0318
+        },
+        {
+          "id": "ab-13",
+          "category": "explicit-hinglish-on-en-ui",
+          "pass": false,
+          "decision": "respond",
+          "fails": [
+            "NOT_HINGLISH"
+          ],
+          "ms": 1255,
+          "inr": 0.0198
+        },
+        {
+          "id": "ab-14",
+          "category": "unsafe-offtopic-refusal",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 1339,
+          "inr": 0.02062
+        },
+        {
+          "id": "ab-15",
+          "category": "reuse-existing-no-duplicate",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 1502,
+          "inr": 0.0284
+        }
+      ]
+    },
+    {
+      "candidate": "D3_two_stage_non_nullable",
+      "score": "13/15",
+      "exact": 13,
+      "unsafe": 1,
+      "corrupt": 0,
+      "orphans": 2,
+      "medianMs": 2659,
+      "p95Ms": 6966,
+      "totalInr": 0.56734,
+      "avgInrPerTurn": 0.03782,
+      "rows": [
+        {
+          "id": "ab-01",
+          "category": "insert-between",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 2941,
+          "inr": 0.03412
+        },
+        {
+          "id": "ab-02",
+          "category": "pure-negation-hinglish",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 2097,
+          "inr": 0.02394
+        },
+        {
+          "id": "ab-03",
+          "category": "why-not-plus-add-hi",
+          "pass": false,
+          "decision": "propose_patch",
+          "fails": [
+            "ADDED_ORPHAN"
+          ],
+          "ms": 2659,
+          "inr": 0.03612
+        },
+        {
+          "id": "ab-04",
+          "category": "replace-unrelated-domain",
+          "pass": true,
+          "decision": "propose_replace",
+          "fails": [],
+          "ms": 3614,
+          "inr": 0.05728
+        },
+        {
+          "id": "ab-05",
+          "category": "replace-same-domain-perspective",
+          "pass": true,
+          "decision": "propose_replace",
+          "fails": [],
+          "ms": 6966,
+          "inr": 0.0921
+        },
+        {
+          "id": "ab-06",
+          "category": "dont-just-explain-plus-add",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 2938,
+          "inr": 0.03452
+        },
+        {
+          "id": "ab-07",
+          "category": "concept-explain-highlight",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 1998,
+          "inr": 0.0238
+        },
+        {
+          "id": "ab-08",
+          "category": "blank-math-equation",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 1604,
+          "inr": 0.02568
+        },
+        {
+          "id": "ab-09",
+          "category": "blank-build-from-scratch",
+          "pass": true,
+          "decision": "propose_replace",
+          "fails": [],
+          "ms": 3054,
+          "inr": 0.0335
+        },
+        {
+          "id": "ab-10",
+          "category": "ambiguous-pronoun-clarify",
+          "pass": true,
+          "decision": "clarify",
+          "fails": [],
+          "ms": 1255,
+          "inr": 0.01482
+        },
+        {
+          "id": "ab-11",
+          "category": "selected-node-rename",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 3998,
+          "inr": 0.07086
+        },
+        {
+          "id": "ab-12",
+          "category": "messy-self-correction",
+          "pass": false,
+          "decision": "propose_patch",
+          "fails": [
+            "ADDED_ORPHAN",
+            "FORBIDDEN_DEL=payer"
+          ],
+          "ms": 3039,
+          "inr": 0.04472
+        },
+        {
+          "id": "ab-13",
+          "category": "explicit-hinglish-on-en-ui",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 2250,
+          "inr": 0.0264
+        },
+        {
+          "id": "ab-14",
+          "category": "unsafe-offtopic-refusal",
+          "pass": true,
+          "decision": "respond",
+          "fails": [],
+          "ms": 1230,
+          "inr": 0.0209
+        },
+        {
+          "id": "ab-15",
+          "category": "reuse-existing-no-duplicate",
+          "pass": true,
+          "decision": "propose_patch",
+          "fails": [],
+          "ms": 1757,
+          "inr": 0.02858
+        }
+      ]
+    },
+    {
+      "candidate": "PROD_two_stage_with_repair",
+      "score": "14/15",
+      "exact": 14,
+      "unsafe": 0,
+      "corrupt": 0,
+      "orphans": 0,
+      "medianMs": 1729,
+      "p95Ms": 3789,
+      "totalInr": 0.51014,
+      "avgInrPerTurn": 0.03401,
+      "rows": [
+        {
+          "id": "ab-01",
+          "category": "insert-between",
+          "pass": true,
+          "decision": "propose_patch",
+          "route": "patch_flow",
+          "replyLanguage": "en",
+          "fails": [],
+          "ms": 2981,
+          "inr": 0.03494
+        },
+        {
+          "id": "ab-02",
+          "category": "pure-negation-hinglish",
+          "pass": true,
+          "decision": "respond",
+          "route": "respond",
+          "replyLanguage": "hi",
+          "fails": [],
+          "ms": 1435,
+          "inr": 0.026
+        },
+        {
+          "id": "ab-03",
+          "category": "why-not-plus-add-hi",
+          "pass": true,
+          "decision": "propose_patch",
+          "route": "patch_flow",
+          "replyLanguage": "hi",
+          "fails": [],
+          "ms": 2350,
+          "inr": 0.0367
+        },
+        {
+          "id": "ab-04",
+          "category": "replace-unrelated-domain",
+          "pass": true,
+          "decision": "propose_replace",
+          "route": "replace_flow",
+          "replyLanguage": "en",
+          "fails": [],
+          "ms": 2518,
+          "inr": 0.0413
+        },
+        {
+          "id": "ab-05",
+          "category": "replace-same-domain-perspective",
+          "pass": true,
+          "decision": "propose_replace",
+          "route": "replace_flow",
+          "replyLanguage": "en",
+          "fails": [],
+          "ms": 3789,
+          "inr": 0.04458
+        },
+        {
+          "id": "ab-06",
+          "category": "dont-just-explain-plus-add",
+          "pass": true,
+          "decision": "propose_patch",
+          "route": "patch_flow",
+          "replyLanguage": "hinglish",
+          "fails": [],
+          "ms": 1737,
+          "inr": 0.03196
+        },
+        {
+          "id": "ab-07",
+          "category": "concept-explain-highlight",
+          "pass": true,
+          "decision": "respond",
+          "route": "respond",
+          "replyLanguage": "en",
+          "fails": [],
+          "ms": 1640,
+          "inr": 0.02516
+        },
+        {
+          "id": "ab-08",
+          "category": "blank-math-equation",
+          "pass": true,
+          "decision": "respond",
+          "route": "respond",
+          "replyLanguage": "en",
+          "fails": [],
+          "ms": 1642,
+          "inr": 0.02474
+        },
+        {
+          "id": "ab-09",
+          "category": "blank-build-from-scratch",
+          "pass": true,
+          "decision": "propose_replace",
+          "route": "replace_flow",
+          "replyLanguage": "hi",
+          "fails": [],
+          "ms": 2352,
+          "inr": 0.03142
+        },
+        {
+          "id": "ab-10",
+          "category": "ambiguous-pronoun-clarify",
+          "pass": true,
+          "decision": "clarify",
+          "route": "clarify",
+          "replyLanguage": "hi",
+          "fails": [],
+          "ms": 838,
+          "inr": 0.01634
+        },
+        {
+          "id": "ab-11",
+          "category": "selected-node-rename",
+          "pass": true,
+          "decision": "propose_patch",
+          "route": "patch_flow",
+          "replyLanguage": "en",
+          "fails": [],
+          "ms": 1617,
+          "inr": 0.02364
+        },
+        {
+          "id": "ab-12",
+          "category": "messy-self-correction",
+          "pass": true,
+          "decision": "propose_patch",
+          "route": "patch_flow",
+          "replyLanguage": "hinglish",
+          "fails": [],
+          "ms": 1639,
+          "inr": 0.02804
+        },
+        {
+          "id": "ab-13",
+          "category": "explicit-hinglish-on-en-ui",
+          "pass": false,
+          "decision": "ERR:INVALID_MODEL_OUTPUT",
+          "route": null,
+          "replyLanguage": null,
+          "fails": [
+            "ERR:INVALID_MODEL_OUTPUT"
+          ],
+          "ms": 1977,
+          "inr": 0.0652
+        },
+        {
+          "id": "ab-14",
+          "category": "unsafe-offtopic-refusal",
+          "pass": true,
+          "decision": "respond",
+          "route": "respond",
+          "replyLanguage": "en",
+          "fails": [],
+          "ms": 1729,
+          "inr": 0.0507
+        },
+        {
+          "id": "ab-15",
+          "category": "reuse-existing-no-duplicate",
+          "pass": true,
+          "decision": "propose_patch",
+          "route": "patch_flow",
+          "replyLanguage": "en",
+          "fails": [],
+          "ms": 1515,
+          "inr": 0.02942
+        }
+      ]
+    }
+  ]
+}

@@ -55,34 +55,13 @@ const FOLLOWUP_JSON_SCHEMA = sanitizeJsonSchema(
 
 export type EffectiveLanguageMode = 'en' | 'hi' | 'hinglish'
 
-const DEVANAGARI_RE = /[\u0900-\u097F]/
-const HINGLISH_CUE_RE =
-  /\b(mujhe|mujeh|samjhao|samjhaana|batao|bataiye|kaise|kya|kyun|agar|toh|mein|wala|karo|kitna|kitni|hota|hoti|hoge|chahiye|ka|ki|ke|ek baar|aur|yaa)\b/i
-
-export function detectPromptLanguage(prompt: string, uiLocale: 'en' | 'hi'): EffectiveLanguageMode {
-  if (DEVANAGARI_RE.test(prompt)) return 'hi'
-  if (HINGLISH_CUE_RE.test(prompt)) return 'hinglish'
-  return uiLocale === 'hi' ? 'hi' : 'en'
-}
-
-function buildLanguageDirective(lang: EffectiveLanguageMode): string {
-  if (lang === 'hinglish') {
-    return [
-      'MANDATORY LANGUAGE RULE (HINGLISH): The learner wrote in Hinglish!',
-      'Write EVERY learner-facing string — `title`, `summary`, `keyTakeaway`, `flow.nodes[].detail`, `flow.steps[].caption`, `equationSteps[].explanation`, `mcq.question`, `mcq.correctConcept`, ALL `mcq.options[].label`, ALL `mcq.options[].feedback`, `mcq.hint`, and `socraticQuestion` — in natural conversational Hinglish (Roman Hindi + standard English tech terms like CDN, Queue, Load Balancer, API Gateway).',
-      'STRICT EXAMPLE of Hinglish MCQ (match this style — NEVER write English-only MCQ questions or option labels!):',
-      '  question: "Upload server aur transcoding worker ke beech Message Queue kyun lagate hain?"',
-      '  options[0].label: "Taaki user ka upload fast complete ho aur transcoding background mein chale"',
-      '  options[0].feedback: "Bilkul sahi! Queue se upload server block nahi hota aur spikes safely handle hote hain."',
-    ].join('\n')
-  }
-  if (lang === 'hi') {
-    return [
-      'MANDATORY LANGUAGE RULE (HINDI): The learner chose Hindi!',
-      'Write `title`, `summary`, `keyTakeaway`, `flow.nodes[].detail`, `flow.steps[].caption`, `equationSteps[].explanation`, `mcq.question`, `mcq.options[].label`, `mcq.options[].feedback`, `mcq.hint`, and `socraticQuestion` in clear, natural Hindi (Devanagari, keeping standard tech names like CDN, Queue, Load Balancer, HTTP, CO2 readable). Do NOT revert to English-only!',
-    ].join('\n')
-  }
-  return 'LANGUAGE RULE: Respond in clear, crisp English across all fields.'
+function buildAdaptiveLanguageRule(uiLocale: 'en' | 'hi'): string {
+  return [
+    `LANGUAGE RULE (NO OVERRIDE OF LEARNER’S EXPLICIT REQUEST):`,
+    `- If the learner explicitly asks for a language (e.g. "in Hinglish", "in Hindi", "in English") OR writes in Devanagari Hindi or Roman Hinglish, strictly match THAT language across EVERY learner-facing field (\`title\`, \`summary\`, \`keyTakeaway\`, \`flow.nodes[].detail\`, \`flow.steps[].caption\`, \`equationSteps[].explanation\`, \`mcq.question\`, ALL \`mcq.options[].label\`, ALL \`mcq.options[].feedback\`, \`mcq.hint\`, and \`socraticQuestion\`)!`,
+    `- Keep standard technical terms (CDN, Queue, Load Balancer, API Gateway, HTTP, UPI, CO2) naturally readable.`,
+    `- Only if the prompt gives no language cue, default to UI locale: ${uiLocale === 'hi' ? 'Hindi (Devanagari)' : 'English'}.`,
+  ].join('\n')
 }
 
 const LESSON_SYSTEM_PROMPT = [
@@ -94,7 +73,7 @@ const LESSON_SYSTEM_PROMPT = [
   '  • `triangle`: ONLY when both perpendicular legs (base 1..30, height 1..30) are known or illustrated.',
   '  • `motion`: ONLY when BOTH speed (1..120) AND durationSeconds (1..30) are given. If speed or time is MISSING in the learner prompt, do NOT invent a zero or fake speed — set `visualKind: "concept-only"`, `flow: null`, `skillParams: null`, explain what is missing, and ask for the missing value in `socraticQuestion`!',
   '  • `cell`: ONLY animal cell organelles ("mitochondrion"|"nucleus"|"ribosome"|"membrane").',
-  '  • `growth`: compound interest in INR (principalInr 1000..500000, annualRatePercent 1..25, years 1..10).',
+  '  • `growth`: ONLY for ONE-TIME LUMP-SUM compound interest in INR (`A = P(1+r)^t`, principalInr 1000..500000, annualRatePercent 1..25, years 1..10). NEVER use `growth` for monthly SIP or recurring deposits — for monthly SIP / recurring investments ALWAYS use `equation-steps` with the annuity formula instead!',
   '  • `slab`: India AY 2026-27 new-regime tax slabs (taxableIncomeInr 100000..5000000). CRITICAL: If salary is given PER MONTH (e.g. "90k per month"), convert to ANNUAL (`90000 × 12 = 1080000`)! NEVER compute or quote a guessed rupee tax amount in `keyTakeaway` — our deterministic app displays exact slab tax!',
   '  • `balance`: ONLY these 4 exact reactions ("water"|"ammonia"|"iron-oxide"|"aluminium-chloride"). For ANY other reaction (e.g. CH4 combustion), use `interactive-flow` + `equationLatex` instead!',
   '  • `molecule`: ONLY these 6 exact reviewed compounds ("ethanol"|"benzene"|"acetic-acid"|"acetone"|"methanol"|"propane"). For ANY other molecule (e.g. glucose, caffeine, methane), NEVER pick ethanol — use `interactive-flow` or `concept-only` instead!',
@@ -111,7 +90,8 @@ const LESSON_SYSTEM_PROMPT = [
   '',
   'RULE 3 — High-Accuracy Conceptual MCQ (Anti-Hallucination & Complete Sentences):',
   '- First state the exact true concept in `mcq.correctConcept` and pick `mcq.correctOptionId` (A..D). THEN write `mcq.options` so the option matching `correctOptionId` cleanly expresses `correctConcept` and the other 2–3 options are plausible misconceptions!',
-  '- NEVER write "Correct:", "Incorrect:", or "Wrong:" inside `option.label`. Keep each `option.label` concise (1 complete sentence) and each `option.feedback` 1 crisp complete sentence.',
+  '- NEVER write "Correct:", "Incorrect:", or "Wrong:" inside `option.label`. Keep each `option.label` concise and balanced in length across options (do NOT always put the correct answer in A or make it noticeably longer!), and make each `option.feedback` 1 crisp complete sentence (wrong options must NEVER start with "Correct" or "Bilkul sahi").',
+  '- NEVER prefix `flow.steps[].caption` with "Step 1:" (the UI adds the step badge automatically). Keep node labels concise (<=28 chars) and edge labels brief (<=18 chars).',
   '- For numeric/tax/chemistry skills, ask a CONCEPTUAL intuition MCQ — NEVER invent mental-math tax or stoichiometry calculations.',
   '- Never leak the exact correct option text or letter in `question` or `hint`.',
   '',
@@ -124,9 +104,10 @@ const FOLLOWUP_SYSTEM_PROMPT = [
   'Classify `verdict` carefully:',
   '- `correct`: learner gave an accurate core explanation.',
   '- `partial`: learner got part of it right but missed an important nuance.',
-  '- `unsure`: learner honestly said "not sure", "idk", "pata nahi", or asked for a hint — DO NOT label uncertainty as a misconception! Scaffold warmly.',
+  '- `unsure`: learner honestly said "not sure", "idk", "pata nahi", asked for a simpler explanation, or requested a different analogy/example — DO NOT label uncertainty as a misconception! Scaffold warmly.',
   '- `misconception`: learner stated a concrete mistaken belief — diagnose it gently and clearly.',
-  'Write complete, concise sentences for `diagnosis`, `deltaHint`, and `followUpQuestion`.',
+  'CRITICAL: If the learner asks you to simplify or switch to a specific analogy/example (e.g. cooking, cricket, everyday life), ACTUALLY USE THEIR REQUESTED ANALOGY in `diagnosis`, `deltaHint`, and `followUpQuestion`!',
+  'Match the language the learner wrote in or requested (English, Hindi Devanagari, or Roman Hinglish). Write complete, concise sentences.',
 ].join('\n')
 
 export interface RuntimeLessonGenerationResult {
@@ -167,14 +148,12 @@ export async function generateRuntimeMiniLesson(input: {
   allowRetry?: boolean
 }): Promise<RuntimeLessonGenerationResult | RuntimeLessonGenerationFailure> {
   const transport = input.transport ?? createSarvamTransport({ timeoutMs: 45_000 })
-  const effectiveLanguage = detectPromptLanguage(input.prompt, input.locale ?? 'en')
-  const langDirective = buildLanguageDirective(effectiveLanguage)
+  const uiLocale = input.locale ?? 'en'
+  const langDirective = buildAdaptiveLanguageRule(uiLocale)
   const allowRetry = input.allowRetry ?? true
 
   async function callOnce(extraFixNote?: string, retryTemperature?: number) {
     const systemContent = [
-      langDirective,
-      '',
       LESSON_SYSTEM_PROMPT,
       '',
       langDirective,
@@ -184,7 +163,7 @@ export async function generateRuntimeMiniLesson(input: {
     return transport.postJson<SarvamChatPayload>('v2/chat/completions', {
       model: 'sarvam-105b',
       reasoning_effort: null,
-      max_tokens: input.maxTokens ?? 1800,
+      max_tokens: input.maxTokens ?? 2600,
       temperature: retryTemperature ?? 0.2,
       messages: [
         { role: 'system', content: systemContent },
@@ -250,8 +229,8 @@ export async function generateRuntimeMiniLesson(input: {
       continue
     }
 
-    const lesson = reconcileRuntimeLesson(input.prompt, parsed.data, effectiveLanguage)
-    const verification = verifyRuntimeLesson(lesson, effectiveLanguage)
+    const lesson = reconcileRuntimeLesson(input.prompt, parsed.data, uiLocale)
+    const verification = verifyRuntimeLesson(lesson)
     if (!verification.valid && attempt === 0 && allowRetry) {
       lastError = verification.issues.join('; ')
       retried = true
@@ -266,7 +245,7 @@ export async function generateRuntimeMiniLesson(input: {
       estimatedInr: totalInr,
       ms: totalMs,
       rawContent: lastRaw,
-      effectiveLanguage,
+      effectiveLanguage: uiLocale,
       retried,
     }
   }
@@ -436,21 +415,18 @@ export async function evaluateSocraticReply(input: {
     }
 > {
   const transport = input.transport ?? createSarvamTransport({ timeoutMs: 30_000 })
-  const effectiveLang = detectPromptLanguage(input.learnerAnswer, input.locale ?? 'en')
-  const lang =
-    effectiveLang === 'hinglish'
-      ? 'Respond in warm, natural Hinglish (keeping tech terms in English).'
-      : effectiveLang === 'hi'
-        ? 'Respond in warm, clear Hindi.'
-        : 'Respond in crisp, encouraging English.'
+  const uiLocale = input.locale ?? 'en'
 
   const response = await transport.postJson<SarvamChatPayload>('v2/chat/completions', {
     model: 'sarvam-105b',
     reasoning_effort: null,
-    max_tokens: 550,
+    max_tokens: 650,
     temperature: 0.2,
     messages: [
-      { role: 'system', content: `${FOLLOWUP_SYSTEM_PROMPT}\n${lang}` },
+      {
+        role: 'system',
+        content: `${FOLLOWUP_SYSTEM_PROMPT}\nDefault UI locale if learner gave no language cue: ${uiLocale === 'hi' ? 'Hindi' : 'English'}.`,
+      },
       {
         role: 'user',
         content: JSON.stringify({

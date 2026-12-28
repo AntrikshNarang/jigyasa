@@ -32,6 +32,18 @@
   fill: currentColor;
 }
 
+.jigyasa-rf .react-flow__attribution {
+  background: color-mix(in srgb, var(--bg-canvas-bar) 88%, transparent);
+  color: var(--fg-on-canvas-muted);
+  font-size: 10px;
+  padding: 2px 6px;
+  border-top-left-radius: 6px;
+}
+
+.jigyasa-rf .react-flow__attribution a {
+  color: var(--fg-on-canvas-muted);
+}
+
 .jigyasa-rf-edge-active {
   animation: route 0.9s linear infinite;
 }

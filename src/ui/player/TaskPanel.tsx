@@ -1,9 +1,11 @@
-import { ArrowRight, CheckCircle2, Lightbulb, RotateCcw } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowRight, Bot, CheckCircle2, Lightbulb, RotateCcw } from 'lucide-react'
+import { APP_ROUTES } from '../../learning/contracts/registry'
 import { stage, type Journey, type Action } from './journey'
 
-type Props = { journey: Journey; act: (action: Action) => void }
+type Props = { journey: Journey; act: (action: Action) => void; onOpenMentor?: () => void }
 
-export function TaskPanel({ journey, act }: Props) {
+export function TaskPanel({ journey, act, onOpenMentor }: Props) {
   const { state: s, views } = journey
   const { scene, locale, lesson, activeStepId } = s
   const text = (en: string, hi: string) => (locale === 'hi' ? hi : en)
@@ -194,6 +196,12 @@ export function TaskPanel({ journey, act }: Props) {
             {text('Show hint', 'हिंट देखें')}
           </button>
         ))}
+      {onOpenMentor && (
+        <button type="button" className="lp-link" data-testid="lesson-open-mentor-btn" onClick={onOpenMentor}>
+          <Bot size={16} />
+          {text('Ask AI Mentor about this diagram', 'इस डायग्राम के बारे में AI मेंटर से पूछें')}
+        </button>
+      )}
       <details>
         <summary>{text('How routing works', 'रिक्वेस्ट का रास्ता कैसे तय होता है?')}</summary>
         <p>{lesson.assumptions[locale]}</p>
@@ -245,6 +253,22 @@ export function Results({ journey: { state: s }, act }: Props) {
           <ArrowRight size={17} />
         </button>
       ))}
+      <Link
+        href={APP_ROUTES.lab}
+        data-testid="lesson-results-lab-link"
+        className="lp-review mt-2"
+      >
+        <span>
+          {text('Explore 9 Visual Labs & Open Sandbox', '9 विज़ुअल लैब और ओपन सैंडबॉक्स आज़माएँ')}
+          <small>
+            {text(
+              'Add Server C, build your own flows, or try science & finance labs',
+              'Server C जोड़ें, अपना फ़्लो बनाएँ, या गणित और विज्ञान की लैब देखें',
+            )}
+          </small>
+        </span>
+        <ArrowRight size={17} />
+      </Link>
     </article>
   )
 }

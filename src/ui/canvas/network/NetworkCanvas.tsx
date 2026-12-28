@@ -52,8 +52,9 @@ function InnerNetworkCanvas({
   lastTrace,
   lastRejection,
   onIntent,
+  highlightedNode = null,
 }: CanvasViewProps) {
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, fitView } = useReactFlow()
   const [dropPositions, setDropPositions] = useState<Partial<Record<NodeId, { x: number; y: number }>>>({})
 
   const canConnect = allowedIntents.includes('connectEdge')
@@ -112,19 +113,33 @@ function InnerNetworkCanvas({
               served: serverId ? scene.counts[serverId] : undefined,
               active,
               failed,
+              highlighted: highlightedNode === node.id,
               editable: canConnect || canRemove,
             },
           }
         })
     },
-    [scene, dropPositions, nodeLabels, locale, lastTrace, canConnect, canRemove],
+    [scene, dropPositions, nodeLabels, locale, lastTrace, canConnect, canRemove, highlightedNode],
   )
 
   const [flowNodes, setFlowNodes] = useState<NetworkFlowNode[]>(() => buildNodes([]))
 
+  const presentNodeIds = scene.nodes
+    .filter(n => n.present)
+    .map(n => n.id)
+    .join(',')
+
   useEffect(() => {
     setFlowNodes(prev => buildNodes(prev))
   }, [buildNodes])
+
+  // Re-center diagram cleanly when switching modes (e.g. Draw -> Learn adds Server B) or resetting.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      void fitView({ padding: 0.22, duration: 0 })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [mode, presentNodeIds, fitView])
 
   const flowEdges = useMemo<NetworkFlowEdge[]>(() => {
     const routePath = lastTrace?.kind === 'route' ? lastTrace.path : []
@@ -225,7 +240,7 @@ function InnerNetworkCanvas({
     <section
       aria-label={locale === 'hi' ? 'इंटरैक्टिव नेटवर्क सिम्युलेटर' : 'Interactive network simulator'}
       data-testid="network-canvas"
-      className="jigyasa-rf overflow-hidden rounded-card border border-border bg-canvas text-on-canvas shadow-sm"
+      className="jigyasa-rf flex h-full flex-col overflow-hidden rounded-card border border-border bg-canvas text-on-canvas"
     >
       {/* Top toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-canvas-bar px-4 py-2.5 text-sm">
@@ -267,30 +282,32 @@ function InnerNetworkCanvas({
 
       {/* Interactive React Flow viewport */}
       <div
-        className="relative h-[320px] w-full bg-canvas sm:h-[360px]"
+        className="relative min-h-[300px] w-full flex-1 bg-canvas sm:min-h-[330px] lg:min-h-[355px]"
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       >
         <p className="sr-only">{describeGraphScene(scene, locale)}</p>
-        <ReactFlow
-          nodes={flowNodes}
-          edges={flowEdges}
-          nodeTypes={NETWORK_NODE_TYPES}
-          edgeTypes={NETWORK_EDGE_TYPES}
-          onNodesChange={handleNodesChange}
-          onConnect={handleConnect}
-          connectionMode={ConnectionMode.Loose}
-          nodesConnectable={canConnect}
-          elementsSelectable
-          panOnScroll={false}
-          zoomOnScroll={false}
-          preventScrolling={false}
-          fitView
-          fitViewOptions={{ padding: 0.24 }}
-        >
-          <Background gap={18} size={1} color="rgba(255,255,255,0.12)" />
-          <Controls showInteractive={false} position="bottom-right" />
-        </ReactFlow>
+        <div className="absolute inset-0">
+          <ReactFlow
+            nodes={flowNodes}
+            edges={flowEdges}
+            nodeTypes={NETWORK_NODE_TYPES}
+            edgeTypes={NETWORK_EDGE_TYPES}
+            onNodesChange={handleNodesChange}
+            onConnect={handleConnect}
+            connectionMode={ConnectionMode.Loose}
+            nodesConnectable={canConnect}
+            elementsSelectable
+            panOnScroll={false}
+            zoomOnScroll={false}
+            preventScrolling={false}
+            fitView
+            fitViewOptions={{ padding: 0.22 }}
+          >
+            <Background gap={18} size={1} color="rgba(255,255,255,0.12)" />
+            <Controls showInteractive={false} position="bottom-left" />
+          </ReactFlow>
+        </div>
       </div>
 
       {/* Draw mode Server B palette when Server B has not been placed yet */}

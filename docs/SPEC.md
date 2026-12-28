@@ -301,3 +301,8 @@ Track only the operational events needed to verify these outcomes. Separate a gu
 | Separate development through personal forks. | Assign A and B, agree on the merge owner and review the public build together. |
 
 **Next milestone.** S0 landed in [PR #1](https://github.com/Root-Access-Devs/jigyasa/pull/1) and research evidence landed in [PR #2](https://github.com/Root-Access-Devs/jigyasa/pull/2). Ownership is locked under the **Option A Full Vertical Split** in [HANDOFF.md](HANDOFF.md). Land `S0.5` shared TypeScript contracts and mock fixtures next, then start `#3`/`#8` (Krisha) and `#4`/`#10` (Antriksh) in parallel. Follow the [dependency map](DELIVERY.md#dependency-map) and [research follow-up](DELIVERY.md#research-follow-up). The [multi-subject experiments](VISUAL_LEARNING.md) inform the generic `ActivityRegistry` boundary without expanding the system design hackathon release scope.
+
+### Future prospects (post-hackathon roadmap)
+
+- **Regional Indian language i18n:** Extend beyond English, Hindi, and Hinglish to full multi-language UI and lesson i18n across Indian regional languages (Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, Assamese) with a per-language capability matrix across UI chrome, reviewed lesson strings, Saaras STT, and Bulbul TTS while preserving canonical English technical identifiers.
+- **Generic multi-domain interactive flow authoring:** Expand the Open Sandbox Flow Mentor and runtime generator beyond specialist lesson templates so learners can iteratively generate, edit, simulate, and discuss arbitrary domain flows with multi-turn memory and automatic schema-repair fallback (e.g., retrying when a model selects `interactive-flow` with a `null` flow payload).

@@ -1,7 +1,12 @@
 // Everything the planner keeps on this device. Reads never throw and ignore anything malformed.
 import { z } from 'zod'
 import { LabelSchema, LocaleSchema, LongTextSchema, ShortIdSchema, type Locale } from '../../learning/contracts/common'
-import { ExpandedSectionSchema, PlannedObjectiveSchema } from '../../learning/contracts/course'
+import {
+  CourseLanguageSchema,
+  ExpandedSectionSchema,
+  PlannedObjectiveSchema,
+  type CourseLanguage,
+} from '../../learning/contracts/course'
 
 export const PLANNER_ROUTE = '/courses/plan'
 export const STUDY_TIMES = [10, 20, 30, 45, 60] as const
@@ -15,12 +20,13 @@ export interface LearningGoal {
   experience: string
   minutes: number
   locale: Locale
+  courseLanguage?: CourseLanguage
 }
 export const emptyGoal: LearningGoal = { goal: '', experience: '', minutes: 20, locale: 'en' }
 
 const StoredGoalSchema = z.object({
   topic: z.string(),
-  language: z.enum(['English', 'Hindi']),
+  language: z.enum(['English', 'Hindi', 'Hinglish']),
   time: z.enum(['10', '20', '30', '45', '60']),
   experience: z.string().max(256).optional(),
 })
@@ -43,6 +49,7 @@ export const PlanSchema = z.strictObject({
   experience: LabelSchema,
   minutes: z.number().int().min(5).max(60),
   locale: LocaleSchema,
+  courseLanguage: CourseLanguageSchema.optional(),
   outline: z.array(PlannedObjectiveSchema).min(3).max(5),
   sections: z.record(z.string(), ExpandedSectionSchema),
   progress: z.record(z.string(), ProgressSchema),
@@ -70,11 +77,19 @@ export function readGoal(): LearningGoal | null {
   const stored = StoredGoalSchema.safeParse(read(GOAL_KEY))
   if (!stored.success) return null
   const { topic, language, time, experience } = stored.data
+  if (language === 'Hinglish') {
+    return { goal: topic, experience: experience ?? '', minutes: Number(time), locale: 'en', courseLanguage: 'hinglish' }
+  }
   return { goal: topic, experience: experience ?? '', minutes: Number(time), locale: language === 'Hindi' ? 'hi' : 'en' }
 }
 
-export const writeGoal = ({ goal, experience, minutes, locale }: LearningGoal) =>
-  write(GOAL_KEY, { topic: goal, language: locale === 'hi' ? 'Hindi' : 'English', time: String(minutes), experience })
+export const writeGoal = ({ goal, experience, minutes, locale, courseLanguage }: LearningGoal) =>
+  write(GOAL_KEY, {
+    topic: goal,
+    language: courseLanguage === 'hinglish' ? 'Hinglish' : locale === 'hi' ? 'Hindi' : 'English',
+    time: String(minutes),
+    experience,
+  })
 
 export const readPlan = (): Plan | null => PlanSchema.safeParse(read(PLAN_KEY)).data ?? null
 export const writePlan = (plan: Plan) => write(PLAN_KEY, plan)

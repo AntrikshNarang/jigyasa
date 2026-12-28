@@ -15,6 +15,7 @@ export interface NetworkNodeData extends Record<string, unknown> {
   served?: number
   active?: boolean
   failed?: boolean
+  highlighted?: boolean
   editable?: boolean
 }
 
@@ -65,6 +66,7 @@ export function NetworkNode({ data, selected }: NodeProps<NetworkFlowNode>) {
             : 'border-node bg-node text-on-canvas',
         data.active && !data.failed && 'ring-2 ring-signal',
         data.failed && 'ring-2 ring-offline',
+        data.highlighted && !data.failed && 'ring-2 ring-highlight ring-offset-2 ring-offset-canvas',
         selected && 'outline-2 outline-offset-2 outline-focus',
       )}
     >

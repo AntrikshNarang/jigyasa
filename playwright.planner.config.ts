@@ -11,6 +11,6 @@ export default defineConfig({
     command: 'npm run dev -- --hostname 127.0.0.1 --port 3151',
     url: baseURL,
     reuseExistingServer: false,
-    env: { PLANNER_DEV_LIVE: '', SARVAM_KEY: '', SARVAM_API_KEY: '' },
+    env: { PLANNER_DEV_LIVE: '', JIGYASA_DEV_LIVE: '', JIGYASA_DEV_MENTOR: '', SARVAM_KEY: '', SARVAM_API_KEY: '' },
   },
 })
