@@ -9,6 +9,7 @@ test.use({ channel: 'chromium', launchOptions: { args: ['--use-fake-device-for-m
 const heard = 'Server A down ho gaya toh traffic kahan jayega?'
 const caption = 'Server B takes the next request.'
 const box = '#mentor-question-input'
+const reply = { ok: true, transcript: heard, detectedLanguage: 'codemix', uncertain: false, matchedTerms: ['Server A'], durationSec: 2 }
 type Reply = { status?: number, json: unknown, delay?: number }
 
 /** A short silent clip, long enough to press Stop. */
@@ -34,7 +35,7 @@ async function openMentor(page: Page, options: { signedIn?: boolean, mic?: boole
     } })
     Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class { constructor(public text: string) {} } })
   })
-  const calls = { transcribe: [] as Buffer[], mentor: [] as { question: string, sceneRevision: number }[], speech: 0, other: 0 }
+  const calls = { transcribe: [] as Buffer[], mentor: [] as { question: string, sceneRevision: number, sceneSummary: string }[], speech: 0, other: 0 }
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname
     const send = async (reply: Reply) => {
@@ -43,7 +44,7 @@ async function openMentor(page: Page, options: { signedIn?: boolean, mic?: boole
     }
     if (path === '/api/speech/transcribe') {
       calls.transcribe.push(route.request().postDataBuffer()!)
-      return send(options.transcribe ?? { json: { ok: true, transcript: heard, detectedLanguage: 'codemix', uncertain: false, matchedTerms: ['Server A'], durationSec: 2 } })
+      return send(options.transcribe ?? { json: reply })
     }
     if (path === '/api/mentor/turn') {
       const body = route.request().postDataJSON()
@@ -81,7 +82,7 @@ async function askAloud(page: Page) {
 for (const width of [360, 1440]) for (const locale of ['en', 'hi']) {
   test(`spoken question is reviewed, answered and replayed at ${width}px in ${locale}`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 360 ? 780 : 900 })
-    const calls = await openMentor(page)
+    const calls = await openMentor(page, process.env.EVIDENCE ? { transcribe: { delay: 1500, json: reply } } : {})
     const shot = (name: string) => page.screenshot({ path: `docs/evidence/issue-11/${name}-${locale}-${width}.png` })
     if (locale === 'hi') await page.getByLabel('Lesson language').selectOption('hi')
     await speak(page).click()
@@ -89,6 +90,10 @@ for (const width of [360, 1440]) for (const locale of ['en', 'hi']) {
     if (process.env.EVIDENCE) await shot('listening')
     await page.waitForTimeout(700)
     await done(page).click()
+    if (process.env.EVIDENCE) {
+      await state(page, 'transcribing')
+      await shot('transcribing')
+    }
     await expect(page.locator(box)).toHaveValue(heard)
     await expect(page.locator(box)).toBeFocused()
     await expect(page.getByTestId('voice-review')).toContainText('Hinglish')
@@ -106,6 +111,7 @@ for (const width of [360, 1440]) for (const locale of ['en', 'hi']) {
     await page.locator(box).press('Enter')
     await expect(page.getByTestId('mentor-reply')).toContainText(caption)
     expect(calls.mentor.map(c => c.question)).toEqual(['Server A down, ab kya?'])
+    expect(calls.mentor[0].sceneSummary).toContain('Load balancer eligible list: Server A, Server B.')
     expect(calls.speech).toBe(0)
     await expect(page.locator(box)).toHaveValue('')
 
@@ -189,15 +195,19 @@ test('discarding a transcript restores what was typed', async ({ page }) => {
   await expect(page.locator(box)).toHaveValue('Typed first')
 })
 
-test('a blocked microphone keeps the draft and offers typing', async ({ page }) => {
-  await openMentor(page, { mic: false })
-  await page.locator(box).fill('Typed first')
-  await speak(page).click()
-  await expect(page.getByText('The microphone is blocked.')).toBeVisible()
-  if (process.env.EVIDENCE) await page.screenshot({ path: 'docs/evidence/issue-11/blocked-en.png' })
-  await expect(page.locator(box)).toHaveValue('Typed first')
-  await expect(speak(page)).toBeEnabled()
-})
+for (const width of [360, 1440]) for (const locale of ['en', 'hi']) {
+  test(`a blocked microphone keeps the draft and offers typing at ${width}px in ${locale}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 360 ? 780 : 900 })
+    await openMentor(page, { mic: false })
+    if (locale === 'hi') await page.getByLabel('Lesson language').selectOption('hi')
+    await page.locator(box).fill('Typed first')
+    await speak(page).click()
+    await expect(page.getByText(locale === 'hi' ? 'माइक्रोफ़ोन बंद है।' : 'The microphone is blocked.')).toBeVisible()
+    if (process.env.EVIDENCE) await page.screenshot({ path: `docs/evidence/issue-11/blocked-${locale}-${width}.png` })
+    await expect(page.locator(box)).toHaveValue('Typed first')
+    await expect(speak(page)).toBeEnabled()
+  })
+}
 
 test('limits and voice failures explain themselves and keep the draft', async ({ page }) => {
   const calls = await openMentor(page, {
