@@ -793,6 +793,24 @@ export function PlanWorkspace({
                             {origin ? ` · ${origin}` : ''}
                           </span>
                         </span>
+                        {!item.skipped && !done && (
+                          <span
+                            className={cn(
+                              'hidden shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium sm:inline-flex',
+                              section
+                                ? 'bg-healthy/10 text-healthy'
+                                : 'bg-surface-muted text-ink-muted',
+                            )}
+                          >
+                            {section
+                              ? hi
+                                ? 'तैयार'
+                                : 'Ready'
+                              : hi
+                                ? 'तैयार करें (~5s)'
+                                : 'Generate (~5s)'}
+                          </span>
+                        )}
                         <ChevronDown
                           size={18}
                           aria-hidden="true"
@@ -984,13 +1002,13 @@ export function PlanWorkspace({
         )}
       </div>
 
-      {/* Mobile Floating Thumb-Zone AI Mentor Pill (< 1024px) */}
+      {/* Mobile Floating Thumb-Zone AI Mentor Pill (< 1024px, sits cleanly above 56px mobile bottom nav) */}
       {!editing && activeSection && !mobileMentorOpen && (
         <button
           type="button"
           data-testid="mobile-mentor-pill"
           onClick={() => setMobileMentorOpen(true)}
-          className="fixed bottom-4 right-4 z-30 inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-accent-hover lg:hidden"
+          className="fixed bottom-[72px] right-4 z-30 inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-accent-hover md:bottom-5 lg:hidden"
         >
           <Bot className="h-4 w-4" aria-hidden="true" />
           <span>{hasFlow ? (hi ? 'फ़्लो मेंटर' : 'Flow Mentor') : hi ? 'AI ट्यूटर' : 'AI Tutor'}</span>
