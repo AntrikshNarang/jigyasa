@@ -183,10 +183,13 @@ export async function listPublicCourses(
     const ids = mapped.map(c => c.id).filter(id => UUID_RE.test(id))
     if (ids.length > 0) {
       try {
-        const { data: statsRows } = await supabase.rpc('get_course_stats', { p_course_ids: ids })
-        if (Array.isArray(statsRows)) {
+        const [statsRes, langsRes] = await Promise.all([
+          supabase.rpc('get_course_stats', { p_course_ids: ids }),
+          supabase.rpc('get_course_available_languages', { p_course_ids: ids }),
+        ])
+        if (Array.isArray(statsRes.data)) {
           const statsMap = new Map<string, { enrolled: number; completed: number }>()
-          for (const row of statsRows as Array<Record<string, unknown>>) {
+          for (const row of statsRes.data as Array<Record<string, unknown>>) {
             statsMap.set(String(row.course_id ?? ''), {
               enrolled: Number(row.enrolled_count ?? 0),
               completed: Number(row.completed_count ?? 0),
@@ -200,8 +203,24 @@ export async function listPublicCourses(
             }
           }
         }
+        if (Array.isArray(langsRes.data)) {
+          const langsMap = new Map<string, CourseLanguage[]>()
+          for (const row of langsRes.data as Array<Record<string, unknown>>) {
+            const rawLangs = Array.isArray(row.languages) ? row.languages : []
+            const validLangs = rawLangs.filter(isContentLanguage)
+            if (validLangs.length > 0) {
+              langsMap.set(String(row.course_id ?? ''), validLangs)
+            }
+          }
+          for (const course of mapped) {
+            const langs = langsMap.get(course.id)
+            if (langs) {
+              course.availableLanguages = langs.filter(l => l !== course.courseLanguage)
+            }
+          }
+        }
       } catch {
-        // Optional aggregate stats — never block catalog reads if RPC is not yet migrated.
+        // Optional aggregate stats / translation badges — never block catalog reads.
       }
     }
     // Keep curated courses surfaced cleanly alongside community courses

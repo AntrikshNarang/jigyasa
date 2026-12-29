@@ -81,7 +81,9 @@ export function createSupabaseBudgetPolicy(
               ? 'bulbul:v4-flash'
               : input.operation === 'speech_transcribe'
                 ? 'saaras:v4'
-                : 'sarvam-105b',
+                : input.operation === 'course_translate' || input.operation === 'section_translate'
+                  ? 'sarvam-translate:v1'
+                  : 'sarvam-105b',
         })
         if (error || !data || typeof data !== 'object') {
           return { ok: false, code: 'BUDGET_STORE_UNAVAILABLE' }

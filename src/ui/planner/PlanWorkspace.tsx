@@ -14,6 +14,8 @@ import {
   Compass,
   FlaskConical,
   Globe,
+  Languages,
+  Loader2,
   Lock,
   Share2,
   Sparkles,
@@ -23,7 +25,13 @@ import {
   X,
 } from 'lucide-react'
 import type { AuthSession } from '../../learning/contracts/auth'
-import type { Course, PlannedObjective } from '../../learning/contracts/course'
+import type { Course, CourseLanguage, ExpandedSection, PlannedObjective } from '../../learning/contracts/course'
+import {
+  CONTENT_LANGUAGES,
+  formatContentLanguageLabel,
+  getContentLanguage,
+  isContentLanguage,
+} from '../../learning/contracts/languages'
 import type { FlowPatch, FlowSnapshot, ReplaceFlowProposal } from '../../learning/contracts/flow-mentor'
 import { APP_ROUTES } from '../../learning/contracts/registry'
 import { applyFlowPatch } from '../../learning/flow-patch'
@@ -135,6 +143,14 @@ export function PlanWorkspace({
   const [draft, setDraft] = useState<PlannedObjective[] | null>(null)
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled())
   const [celebrating, setCelebrating] = useState(false)
+  const baseLanguage: CourseLanguage = plan.courseLanguage ?? plan.locale
+  const [viewLang, setViewLang] = useState<CourseLanguage>(baseLanguage)
+  const [translatedOutlines, setTranslatedOutlines] = useState<
+    Partial<Record<CourseLanguage, { title: string; goal: string; titlesById: Record<string, string>; cacheHit: boolean }>>
+  >({})
+  const [translatedSections, setTranslatedSections] = useState<Record<string, ExpandedSection>>({})
+  const [translatingOutline, setTranslatingOutline] = useState(false)
+  const [translatingSectionKey, setTranslatingSectionKey] = useState<string | null>(null)
   const editing = draft !== null
   const outline = draft ?? plan.outline
   const active = activeObjectives(outline)
@@ -381,6 +397,191 @@ export function PlanWorkspace({
     openId && activeSection && plan.progress[openId]?.lastAttempt === activeSection.correctOptionId,
   )
 
+  const activeTranslatedOutline = viewLang !== baseLanguage ? translatedOutlines[viewLang] ?? null : null
+  const displayGoal = activeTranslatedOutline?.goal ?? plan.goal
+  const displaySectionTitle = (item: PlannedObjective) =>
+    activeTranslatedOutline?.titlesById[item.id] ?? item.title
+  const getDisplayedSection = (id: string): ExpandedSection | undefined => {
+    const canonical = plan.sections[id]
+    if (!canonical) return undefined
+    if (viewLang === baseLanguage) return canonical
+    return translatedSections[`${viewLang}:${id}`] ?? canonical
+  }
+  const activeDisplayedSection = openId ? getDisplayedSection(openId) ?? null : null
+  const contentLangMeta = getContentLanguage(viewLang)
+  const isNonLatinIndic = Boolean(contentLangMeta.scriptRegex)
+
+  async function requestSectionTranslation(section: ExpandedSection, target: CourseLanguage) {
+    if (target === baseLanguage) return
+    const key = `${target}:${section.objectiveId}`
+    if (translatedSections[key] || translatingSectionKey === key) return
+    setTranslatingSectionKey(key)
+    try {
+      const res = await fetch('/api/courses/translate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          scope: 'section',
+          ...(cloudCourseId ? { courseId: cloudCourseId } : {}),
+          section,
+          sourceLanguage: baseLanguage,
+          targetLanguage: target,
+          idempotencyKey: newId(),
+        }),
+      })
+      const data = (await res.json()) as {
+        ok: boolean
+        code?: string
+        section?: ExpandedSection
+        cacheHit?: boolean
+      }
+      if (!data.ok) {
+        if (data.code === 'AUTH_REQUIRED') {
+          onRequireAuth?.('Sign in with Google to translate this section into another Indian language.')
+        } else if (data.code === 'QUOTA_EXCEEDED') {
+          emitQuotaExceededToast(plan.locale)
+        } else {
+          emitLearningToast({
+            tone: 'error',
+            title: hi ? 'अनुवाद पूरा नहीं हो सका' : 'Translation unavailable right now',
+            detail: hi ? 'मूल भाषा में पाठ दिखाया जा रहा है।' : 'Showing the original section instead.',
+          })
+        }
+        return
+      }
+      if (data.section) {
+        setTranslatedSections(prev => ({ ...prev, [key]: data.section! }))
+        notifyUsageUpdated()
+      }
+    } catch {
+      emitLearningToast({
+        tone: 'error',
+        title: hi ? 'अनुवाद विफल' : 'Could not translate section',
+        detail: hi ? 'मूल भाषा में पाठ जारी रखें।' : 'Continuing in the original language.',
+      })
+    } finally {
+      setTranslatingSectionKey(prev => (prev === key ? null : prev))
+    }
+  }
+
+  async function handleSelectViewLanguage(nextLang: CourseLanguage) {
+    if (nextLang === viewLang) return
+    if (nextLang === baseLanguage) {
+      setViewLang(baseLanguage)
+      try {
+        const url = new URL(window.location.href)
+        url.searchParams.delete('lang')
+        window.history.replaceState(null, '', url.pathname + url.search)
+      } catch {
+        // Ignore history errors
+      }
+      return
+    }
+
+    if (translatedOutlines[nextLang]) {
+      setViewLang(nextLang)
+      try {
+        const url = new URL(window.location.href)
+        url.searchParams.set('lang', nextLang)
+        window.history.replaceState(null, '', url.pathname + url.search)
+      } catch {
+        // Ignore
+      }
+      if (openId && plan.sections[openId]) {
+        void requestSectionTranslation(plan.sections[openId], nextLang)
+      }
+      return
+    }
+
+    setTranslatingOutline(true)
+    try {
+      const res = await fetch('/api/courses/translate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          scope: 'outline',
+          ...(cloudCourseId ? { courseId: cloudCourseId } : {}),
+          title: plan.goal.slice(0, 200),
+          goal: plan.goal,
+          outline: plan.outline.map(o => ({ id: o.id, title: o.title })),
+          sourceLanguage: baseLanguage,
+          targetLanguage: nextLang,
+          idempotencyKey: newId(),
+        }),
+      })
+      const data = (await res.json()) as {
+        ok: boolean
+        code?: string
+        cacheHit?: boolean
+        translation?: { title: string; goal: string; outline: { id: string; title: string }[] }
+      }
+      if (!data.ok || !data.translation) {
+        if (data.code === 'AUTH_REQUIRED') {
+          onRequireAuth?.(
+            `Sign in with Google to translate this course into ${formatContentLanguageLabel(nextLang)}.`,
+          )
+        } else if (data.code === 'QUOTA_EXCEEDED') {
+          emitQuotaExceededToast(plan.locale)
+        } else {
+          emitLearningToast({
+            tone: 'error',
+            title: hi ? 'कोर्स अनुवाद उपलब्ध नहीं' : 'Could not translate course right now',
+            detail: hi ? 'कृपया थोड़ी देर बाद फिर कोशिश करें।' : 'Try again in a moment.',
+          })
+        }
+        return
+      }
+      const titlesById: Record<string, string> = {}
+      for (const item of data.translation.outline) titlesById[item.id] = item.title
+      setTranslatedOutlines(prev => ({
+        ...prev,
+        [nextLang]: {
+          title: data.translation!.title,
+          goal: data.translation!.goal,
+          titlesById,
+          cacheHit: Boolean(data.cacheHit),
+        },
+      }))
+      setViewLang(nextLang)
+      notifyUsageUpdated()
+      try {
+        const url = new URL(window.location.href)
+        url.searchParams.set('lang', nextLang)
+        window.history.replaceState(null, '', url.pathname + url.search)
+      } catch {
+        // Ignore
+      }
+      emitLearningToast({
+        tone: 'success',
+        title: `${formatContentLanguageLabel(nextLang)} ${data.cacheHit ? '· Instant cached translation' : 'ready'}`,
+        detail: 'Open any section below to view it in this language.',
+      })
+      if (openId && plan.sections[openId]) {
+        void requestSectionTranslation(plan.sections[openId], nextLang)
+      }
+    } catch {
+      emitLearningToast({
+        tone: 'error',
+        title: 'Translation failed',
+        detail: 'Please check your connection and try again.',
+      })
+    } finally {
+      setTranslatingOutline(false)
+    }
+  }
+
+  // Whenever the learner opens an already-expanded section while reading in a translated language,
+  // lazily translate that section on demand (0 calls if already cached!).
+  useEffect(() => {
+    if (viewLang === baseLanguage || !openId) return
+    const canonical = plan.sections[openId]
+    if (!canonical) return
+    const key = `${viewLang}:${openId}`
+    if (!translatedSections[key] && translatingSectionKey !== key) {
+      void requestSectionTranslation(canonical, viewLang)
+    }
+  }, [viewLang, baseLanguage, openId, plan.sections, translatedSections, translatingSectionKey])
+
   const courseFinished = active.length > 0 && completedCount === active.length
   const wasFinishedRef = useRef(courseFinished)
   useEffect(() => {
@@ -549,9 +750,9 @@ export function PlanWorkspace({
           <div className="flex-1">
             <SectionMentor
               courseId={cloudCourseId ?? plan.id}
-              courseGoal={plan.goal}
-              courseLanguage={plan.courseLanguage ?? plan.locale}
-              section={activeSection}
+              courseGoal={displayGoal}
+              courseLanguage={viewLang}
+              section={activeDisplayedSection ?? activeSection}
               solved={activeSolved}
               canAskLive={canAskLive}
               persistCloud={persistCloud}
@@ -565,7 +766,7 @@ export function PlanWorkspace({
 
   return (
     <main lang={plan.locale} className="mx-auto max-w-[1320px] px-4 pb-24 pt-4 sm:px-6 lg:pb-16">
-      <IndicFontLoader language={plan.courseLanguage ?? plan.locale} />
+      <IndicFontLoader language={viewLang} />
       {/* Compact Breadcrumb & Course Controls Bar */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm">
@@ -583,6 +784,36 @@ export function PlanWorkspace({
         </nav>
 
         <div className="flex flex-wrap items-center gap-2">
+          <label
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 text-xs font-medium text-ink"
+            title={hi ? 'कोर्स की भाषा बदलें या अनुवाद करें' : 'Read or translate this course in another Indian language'}
+          >
+            {translatingOutline ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
+            ) : (
+              <Languages className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            )}
+            <span className="sr-only">Course reading language</span>
+            <select
+              aria-label="Read course in language"
+              data-testid="course-translate-select"
+              value={viewLang}
+              disabled={translatingOutline}
+              onChange={e => {
+                const v = e.target.value
+                if (isContentLanguage(v)) void handleSelectViewLanguage(v)
+              }}
+              className="min-h-9 bg-transparent pr-1 text-xs font-semibold text-ink focus:outline-none"
+            >
+              {CONTENT_LANGUAGES.map(item => (
+                <option key={item.code} value={item.code} lang={item.bcp47}>
+                  {item.code === baseLanguage
+                    ? `${formatContentLanguageLabel(item.code)} (Original)`
+                    : formatContentLanguageLabel(item.code)}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             aria-pressed={soundOn}
@@ -658,7 +889,24 @@ export function PlanWorkspace({
                 <h1 tabIndex={-1} data-stage-heading className="font-display text-3xl font-medium tracking-tight text-ink">
                   {sample ? t.sampleTitle : t.planTitle}
                 </h1>
-                <p className="mt-1.5 text-base leading-snug text-ink [overflow-wrap:anywhere]">{plan.goal}</p>
+                <p
+                  lang={contentLangMeta.bcp47}
+                  className={cn(
+                    'mt-1.5 text-base text-ink [overflow-wrap:anywhere]',
+                    isNonLatinIndic ? 'leading-[1.7]' : 'leading-snug',
+                  )}
+                >
+                  {displayGoal}
+                </p>
+                {activeTranslatedOutline && (
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-surface-selected px-2.5 py-0.5 text-[11px] font-medium text-ink">
+                    <Languages className="h-3 w-3 text-accent" aria-hidden="true" />
+                    <span>
+                      Reading in {formatContentLanguageLabel(viewLang)}
+                      {activeTranslatedOutline.cacheHit ? ' · cached' : ''}
+                    </span>
+                  </p>
+                )}
                 <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-muted">
                   <span className="font-medium text-ink">{t.summary(active.length, totalMinutes(outline))}</span>
                   <span aria-hidden="true">·</span>
@@ -787,8 +1035,15 @@ export function PlanWorkspace({
                           {done ? <Check size={15} aria-hidden="true" /> : idx + 1}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <strong className={cn('block font-semibold text-ink [overflow-wrap:anywhere]', item.skipped && 'line-through')}>
-                            {item.title}
+                          <strong
+                            lang={contentLangMeta.bcp47}
+                            className={cn(
+                              'block font-semibold text-ink [overflow-wrap:anywhere]',
+                              isNonLatinIndic && 'leading-[1.65]',
+                              item.skipped && 'line-through',
+                            )}
+                          >
+                            {displaySectionTitle(item)}
                           </strong>
                           <span className="mt-0.5 block text-xs text-ink-muted">
                             {item.estimatedMinutes} {t.min}
@@ -826,34 +1081,47 @@ export function PlanWorkspace({
 
                       {item.expanded &&
                         (section ? (
-                          <SectionPractice
-                            courseId={cloudCourseId ?? plan.id}
-                            courseGoal={plan.goal}
-                            section={section}
-                            t={t}
-                            aiVoice={aiVoice}
-                            canAskLive={canAskLive}
-                            persistCloud={persistCloud}
-                            hideInlineMentor
-                            liveFlowOverride={mentorFlowOverrides[item.id] ?? null}
-                            highlightedNodeIds={highlightedNodesBySection[item.id] ?? []}
-                            isModifiedByMentor={Boolean(mentorFlowOverrides[item.id])}
-                            onResetFlow={() => {
-                              setMentorFlowOverrides(prev => {
-                                const nextMap = { ...prev }
-                                delete nextMap[item.id]
-                                return nextMap
-                              })
-                              setHighlightedNodesBySection(prev => ({ ...prev, [item.id]: [] }))
-                              setFlowRevisions(prev => ({ ...prev, [item.id]: (prev[item.id] ?? 1) + 1 }))
-                            }}
-                            progress={plan.progress[item.id] ?? noProgress}
-                            isLast={!active.some(other => other.id !== item.id && !isDone(plan, other.id))}
-                            onProgress={progress =>
-                              update(now => ({ ...now, progress: { ...now.progress, [item.id]: progress } }))
-                            }
-                            onNext={() => next(item.id)}
-                          />
+                          <div lang={contentLangMeta.bcp47} className={cn(isNonLatinIndic && 'leading-[1.7]')}>
+                            {translatingSectionKey === `${viewLang}:${item.id}` && (
+                              <div
+                                role="status"
+                                className="flex items-center gap-2 border-t border-border bg-surface-selected px-5 py-2.5 text-xs font-medium text-ink"
+                              >
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
+                                <span>
+                                  Translating this section into {formatContentLanguageLabel(viewLang)}…
+                                </span>
+                              </div>
+                            )}
+                            <SectionPractice
+                              courseId={cloudCourseId ?? plan.id}
+                              courseGoal={displayGoal}
+                              section={getDisplayedSection(item.id) ?? section}
+                              t={t}
+                              aiVoice={aiVoice}
+                              canAskLive={canAskLive}
+                              persistCloud={persistCloud}
+                              hideInlineMentor
+                              liveFlowOverride={mentorFlowOverrides[item.id] ?? null}
+                              highlightedNodeIds={highlightedNodesBySection[item.id] ?? []}
+                              isModifiedByMentor={Boolean(mentorFlowOverrides[item.id])}
+                              onResetFlow={() => {
+                                setMentorFlowOverrides(prev => {
+                                  const nextMap = { ...prev }
+                                  delete nextMap[item.id]
+                                  return nextMap
+                                })
+                                setHighlightedNodesBySection(prev => ({ ...prev, [item.id]: [] }))
+                                setFlowRevisions(prev => ({ ...prev, [item.id]: (prev[item.id] ?? 1) + 1 }))
+                              }}
+                              progress={plan.progress[item.id] ?? noProgress}
+                              isLast={!active.some(other => other.id !== item.id && !isDone(plan, other.id))}
+                              onProgress={progress =>
+                                update(now => ({ ...now, progress: { ...now.progress, [item.id]: progress } }))
+                              }
+                              onNext={() => next(item.id)}
+                            />
+                          </div>
                         ) : state?.status === 'loading' ? (
                           <SectionLoadingSkeleton title={item.title} locale={plan.locale} />
                         ) : state?.status === 'failed' ? (
