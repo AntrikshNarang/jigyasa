@@ -92,7 +92,7 @@ export function GenericFlowNode({ data, selected }: NodeProps<GenericFlowNodeTyp
     <div
       data-generic-node-kind={data.kind}
       className={cn(
-        'relative w-[196px] rounded-control border-2 bg-node px-3 py-2.5 text-on-canvas shadow-md transition-all',
+        'relative w-[214px] rounded-control border-2 bg-node px-3.5 py-3 text-on-canvas shadow-md transition-all',
         data.active
           ? 'border-signal ring-2 ring-signal/60'
           : data.highlighted
@@ -117,18 +117,20 @@ export function GenericFlowNode({ data, selected }: NodeProps<GenericFlowNodeTyp
         position={Position.Left}
         className="!h-3 !w-3 !border-2 !border-canvas !bg-highlight"
       />
-      <div className="flex items-start gap-2">
+      <div className="flex items-start gap-2.5">
         <span className={cn('mt-0.5 shrink-0', accentClass)} aria-hidden="true">
           <Icon className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-xs font-semibold text-on-canvas">{data.label}</span>
+            <span className="truncate text-[13px] font-semibold leading-tight text-on-canvas">
+              {data.label}
+            </span>
           </div>
-          <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-on-canvas-muted">
+          <p className="mt-1 line-clamp-2 text-xs leading-snug text-on-canvas-muted">
             {data.detail}
           </p>
-          <span className="mt-1 inline-block rounded bg-canvas px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-on-canvas-muted">
+          <span className="mt-1.5 inline-block rounded bg-canvas px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-on-canvas-muted">
             {data.kind}
           </span>
         </div>

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import {
+  getSupabasePublicConfig,
   isSupabaseConfigured,
   resolveRequestOrigin,
   safeReturnTo,
@@ -8,6 +9,8 @@ import { createSupabaseServerClient, type CookieWrite } from '../../../server/au
 import { logAuthEvent } from '../../../server/observability/dev-log.ts'
 
 export const runtime = 'nodejs'
+
+const LOCAL_SUPABASE_RE = /^http:\/\/(127\.0\.0\.1|localhost)(?::\d+)?$/i
 
 export async function GET(request: Request): Promise<Response> {
   const started = Date.now()
@@ -20,6 +23,29 @@ export async function GET(request: Request): Promise<Response> {
     const fallback = new URL(returnTo, origin)
     fallback.searchParams.set('auth', 'unconfigured')
     return NextResponse.redirect(fallback, 302)
+  }
+
+  // In local development pointed at local Docker Supabase (`127.0.0.1:54321`), check whether
+  // Google OAuth is enabled in local GoTrue; if not, seamlessly route to `/auth/dev-local`
+  // so local testing signs into local Postgres with a real JWT instead of hitting a 400 error.
+  const cfg = getSupabasePublicConfig()
+  if (process.env.NODE_ENV === 'development' && cfg && LOCAL_SUPABASE_RE.test(cfg.url)) {
+    try {
+      const settingsRes = await fetch(`${cfg.url}/auth/v1/settings`, {
+        headers: { apikey: cfg.anonKey },
+        signal: AbortSignal.timeout(2000),
+      })
+      if (settingsRes.ok) {
+        const settings = (await settingsRes.json()) as { external?: { google?: boolean } }
+        if (!settings?.external?.google) {
+          const localAuth = new URL('/auth/dev-local', origin)
+          localAuth.searchParams.set('returnTo', returnTo)
+          return NextResponse.redirect(localAuth, 302)
+        }
+      }
+    } catch {
+      // Fall through to standard OAuth flow
+    }
   }
 
   const pendingCookies: CookieWrite[] = []

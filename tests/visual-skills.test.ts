@@ -18,6 +18,7 @@ import {
   alignFlowStepsTopologically,
   computeAutoFlowPositions,
   GENERIC_PALETTE,
+  getStepFocusNodeIds,
   verifyRuntimeLesson,
   type RuntimeLesson,
 } from '../src/learning/skills/runtime-schema.ts'
@@ -336,5 +337,40 @@ describe('#5B deterministic visual skill calculators & registry', () => {
     expect(check.valid).toBe(false)
     expect(check.issues.some(i => i.includes('Orphan node'))).toBe(true)
     expect(check.issues.some(i => i.includes('leaks answer prefix'))).toBe(true)
+  })
+
+  test('getStepFocusNodeIds frames 3 contextual nodes on opening, middle, and closing steps', () => {
+    const fiveStepFlow = {
+      nodes: [
+        { id: 'n1', kind: 'client' as const, label: 'Browser', detail: 'Starts' },
+        { id: 'n2', kind: 'service' as const, label: 'DNS', detail: 'Resolves' },
+        { id: 'n3', kind: 'gateway' as const, label: 'TLS', detail: 'Handshakes' },
+        { id: 'n4', kind: 'cdn' as const, label: 'CDN Edge', detail: 'Caches' },
+        { id: 'n5', kind: 'server' as const, label: 'Origin', detail: 'Serves' },
+      ],
+      edges: [
+        { from: 'n1', to: 'n2', label: 'query', animated: true },
+        { from: 'n2', to: 'n3', label: 'ip', animated: true },
+        { from: 'n3', to: 'n4', label: 'https', animated: true },
+        { from: 'n4', to: 'n5', label: 'miss', animated: false },
+      ],
+      steps: [
+        { activeNodeId: 'n1', caption: 'Browser starts' },
+        { activeNodeId: 'n2', caption: 'DNS resolves' },
+        { activeNodeId: 'n3', caption: 'TLS encrypts' },
+        { activeNodeId: 'n4', caption: 'Edge serves' },
+        { activeNodeId: 'n5', caption: 'Origin fallback' },
+      ],
+    }
+
+    // Opening step frames first 3 nodes forward
+    expect(getStepFocusNodeIds(fiveStepFlow, 'n1', 3)).toEqual(['n1', 'n2', 'n3'])
+    // Middle step frames prev -> active -> next
+    expect(getStepFocusNodeIds(fiveStepFlow, 'n3', 3)).toEqual(['n3', 'n2', 'n4'])
+    // Closing step frames final 3 nodes
+    expect(getStepFocusNodeIds(fiveStepFlow, 'n5', 3)).toEqual(['n5', 'n4', 'n3'])
+    // Small graphs (<= 3 nodes) stay full-frame
+    const smallFlow = { ...fiveStepFlow, nodes: fiveStepFlow.nodes.slice(0, 3) }
+    expect(getStepFocusNodeIds(smallFlow, 'n1', 3)).toEqual(['n1', 'n2', 'n3'])
   })
 })

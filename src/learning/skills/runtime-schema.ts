@@ -528,3 +528,63 @@ export function computeAutoFlowPositions(
   }
   return positions
 }
+
+/**
+ * Computes a focused 3-node camera neighborhood around `activeNodeId` so guided flow diagrams
+ * zoom in to readable size while keeping immediate context (previous/next steps or connected
+ * neighbors) in frame. If the graph has <= `maxNodes` nodes, returns all node IDs.
+ */
+export function getStepFocusNodeIds(
+  flow: InteractiveFlow,
+  activeNodeId: string | undefined,
+  maxNodes = 3,
+): string[] {
+  const validIds = new Set(flow.nodes.map(n => n.id))
+  if (flow.nodes.length <= maxNodes) {
+    return flow.nodes.map(n => n.id)
+  }
+
+  const center =
+    (activeNodeId && validIds.has(activeNodeId) ? activeNodeId : null) ??
+    flow.steps.find(s => validIds.has(s.activeNodeId))?.activeNodeId ??
+    flow.nodes[0]?.id
+
+  if (!center) return []
+
+  const chosen: string[] = [center]
+  const add = (id: string | undefined) => {
+    if (!id || !validIds.has(id) || chosen.includes(id) || chosen.length >= maxNodes) return
+    chosen.push(id)
+  }
+
+  const stepNodes = flow.steps.map(s => s.activeNodeId).filter(id => validIds.has(id))
+  const stepIdx = stepNodes.indexOf(center)
+
+  if (stepIdx === 0) {
+    // Opening step: frame the first 3 steps forward so the learner sees where the flow starts.
+    add(stepNodes[1])
+    add(stepNodes[2])
+  } else if (stepIdx > 0 && stepIdx === stepNodes.length - 1) {
+    // Final step: frame the closing 3 steps leading into the destination.
+    add(stepNodes[stepIdx - 1])
+    add(stepNodes[stepIdx - 2])
+  } else if (stepIdx > 0) {
+    // Middle step: frame previous -> active -> next for continuous spatial orientation.
+    add(stepNodes[stepIdx - 1])
+    add(stepNodes[stepIdx + 1])
+  }
+
+  // Backfill with direct graph neighbors (outgoing first, then incoming)
+  for (const e of flow.edges) {
+    if (e.from === center) add(e.to)
+  }
+  for (const e of flow.edges) {
+    if (e.to === center) add(e.from)
+  }
+  // Final fallback: nearest nodes in flow order
+  for (const n of flow.nodes) {
+    add(n.id)
+  }
+
+  return chosen
+}
