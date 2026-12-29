@@ -254,6 +254,23 @@ html { scroll-padding-top: 76px }
 .composer textarea::selection { color: var(--ink); background: #ffe6ad }
 .quick-start { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 16px }
 .composer textarea::placeholder { color: #746e69 }
+.composer-field { position: relative }
+.composer textarea.has-animated-placeholder::placeholder { color: transparent }
+.composer-ghost {
+  position: absolute; inset: 0; pointer-events: none;
+  font-size: 16px; line-height: 1.5; color: #746e69;
+  overflow: hidden;
+}
+.composer-ghost-topic { color: var(--fg-primary); font-weight: 500 }
+.composer-caret {
+  display: inline-block; width: 2px; height: 1.05em;
+  vertical-align: -0.14em; margin-left: 1px; border-radius: 1px;
+  background: #ae6008;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .composer-caret { animation: caret-blink 1s steps(1) infinite }
+}
+@keyframes caret-blink { 0%, 50% { opacity: 1 } 50.01%, 100% { opacity: 0 } }
 .options { padding-top: 14px; border-top: 1px solid var(--line); gap: 10px }
 .options label { position: relative; gap: 6px; font-size: 14px; font-weight: 550 }
 .options label svg { position: absolute; left: 12px; pointer-events: none; color: var(--muted) }
