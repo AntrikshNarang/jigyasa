@@ -443,7 +443,7 @@ export function LessonWorkspace({
           )}
         </div>
       )}
-      <LiveAllowanceStrip session={session} locale={locale} className="mx-4 mt-2 sm:mx-6" />
+      <LiveAllowanceStrip session={session} locale={locale} className="mb-5" />
       <div className="lp-grid">
         <nav inert={expanded} className="lp-path" aria-label="Lesson path">
           <h2>Lesson path</h2>

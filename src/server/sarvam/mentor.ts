@@ -197,6 +197,7 @@ const PLACEHOLDER_TOKENS = new Set([
   'summary',
   'text',
   'placeholder',
+  'fill',
   'todo',
   'tbd',
   'null',
@@ -209,6 +210,8 @@ function isSubstantiveText(text: string | null | undefined, question?: string): 
   if (!text) return false
   const trimmed = text.trim()
   if (/^\.{2,}.*\.{2,}$/.test(trimmed)) return false
+  if (/^<[^<>]{1,32}>$/.test(trimmed) || /^\[[^\[\]]{1,32}\]$/.test(trimmed)) return false
+  if (/<\s*(fill|placeholder|todo|tbd)\s*>/i.test(trimmed)) return false
   const lettersOnly = trimmed.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
   if (lettersOnly.length < 4) return false
   if (PLACEHOLDER_TOKENS.has(lettersOnly)) return false
@@ -544,22 +547,33 @@ async function callStructuredMentorModel<T>(
     zodSchema: z.ZodType<T>
     maxTokens: number
     temperature?: number
+    useJsonObjectFallback?: boolean
   },
 ): Promise<{ data: T | null; usage: SarvamUsage; ms: number }> {
+  const requiredKeys = Array.isArray(args.jsonSchema.required)
+    ? (args.jsonSchema.required as string[]).join(', ')
+    : ''
+  const systemPrompt = args.useJsonObjectFallback
+    ? `${args.system}\n\nIMPORTANT: Return ONE valid JSON object with keys: ${requiredKeys}. Write complete, helpful natural-language text — never placeholders like "<FILL>".`
+    : args.system
+  const responseFormat = args.useJsonObjectFallback
+    ? { type: 'json_object' as const }
+    : {
+        type: 'json_schema' as const,
+        json_schema: {
+          name: args.schemaName,
+          strict: true,
+          schema: args.jsonSchema,
+        },
+      }
+
   const reply = await transport.postJson<SarvamChatPayload>('v2/chat/completions', {
     model: 'sarvam-105b',
     reasoning_effort: null,
     temperature: args.temperature ?? 0,
     max_tokens: args.maxTokens,
-    messages: [{ role: 'system', content: args.system }, ...args.messages],
-    response_format: {
-      type: 'json_schema',
-      json_schema: {
-        name: args.schemaName,
-        strict: true,
-        schema: args.jsonSchema,
-      },
-    },
+    messages: [{ role: 'system', content: systemPrompt }, ...args.messages],
+    response_format: responseFormat,
   })
 
   const choice = reply.data.choices?.[0]
@@ -667,6 +681,7 @@ export function createMentorHandler(deps: MentorHandlerDeps) {
                 zodSchema: MentorRouterParseSchema,
                 maxTokens: 460,
                 temperature: attempt === 0 ? 0 : 0.15,
+                useJsonObjectFallback: attempt > 0,
               })
               totalMs += r1.ms
               totalUsage = addUsage(totalUsage, r1.usage)
@@ -753,6 +768,7 @@ export function createMentorHandler(deps: MentorHandlerDeps) {
                   zodSchema: MentorActionParseSchema,
                   maxTokens: 620,
                   temperature: attempt === 0 ? 0.15 : 0.35,
+                  useJsonObjectFallback: attempt > 0,
                 })
                 totalMs += r2.ms
                 totalUsage = addUsage(totalUsage, r2.usage)
@@ -805,6 +821,7 @@ export function createMentorHandler(deps: MentorHandlerDeps) {
                 zodSchema: MentorRespondParseSchema,
                 maxTokens: 600,
                 temperature: attempt === 0 ? 0.15 : 0.35,
+                useJsonObjectFallback: attempt > 0,
               })
               totalMs += r2.ms
               totalUsage = addUsage(totalUsage, r2.usage)
