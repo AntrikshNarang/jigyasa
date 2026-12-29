@@ -27,10 +27,8 @@ import {
 import type { AuthSession } from '../../learning/contracts/auth'
 import type { Course, CourseLanguage, ExpandedSection, PlannedObjective } from '../../learning/contracts/course'
 import {
-  CONTENT_LANGUAGES,
   formatContentLanguageLabel,
   getContentLanguage,
-  isContentLanguage,
 } from '../../learning/contracts/languages'
 import type { FlowPatch, FlowSnapshot, ReplaceFlowProposal } from '../../learning/contracts/flow-mentor'
 import { APP_ROUTES } from '../../learning/contracts/registry'
@@ -47,6 +45,7 @@ import { IndicFontLoader } from '../shell/IndicFontLoader'
 import { LiveAllowanceStrip, notifyUsageUpdated } from '../usage/LiveAllowanceStrip'
 import { applyExpansion, requestSection, type FailureCode } from './api'
 import { ConfettiBurst } from './ConfettiBurst'
+import { CourseLanguageMenu } from './CourseLanguageMenu'
 import { COPY, SECTION_FAILURE } from './copy'
 import { OutlineEditor } from './OutlineEditor'
 import { SectionMentor } from './SectionMentor'
@@ -797,36 +796,14 @@ export function PlanWorkspace({
         </nav>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 text-xs font-medium text-ink"
-            title={hi ? 'कोर्स की भाषा बदलें या अनुवाद करें' : 'Read or translate this course in another Indian language'}
-          >
-            {translatingOutline ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
-            ) : (
-              <Languages className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            )}
-            <span className="sr-only">Course reading language</span>
-            <select
-              aria-label="Read course in language"
-              data-testid="course-translate-select"
-              value={viewLang}
-              disabled={translatingOutline}
-              onChange={e => {
-                const v = e.target.value
-                if (isContentLanguage(v)) void handleSelectViewLanguage(v)
-              }}
-              className="min-h-9 bg-transparent pr-1 text-xs font-semibold text-ink focus:outline-none"
-            >
-              {CONTENT_LANGUAGES.map(item => (
-                <option key={item.code} value={item.code} lang={item.bcp47}>
-                  {item.code === baseLanguage
-                    ? `${formatContentLanguageLabel(item.code)} (Original)`
-                    : formatContentLanguageLabel(item.code)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CourseLanguageMenu
+            value={viewLang}
+            baseLanguage={baseLanguage}
+            cachedLanguages={Object.keys(translatedOutlines) as CourseLanguage[]}
+            busy={translatingOutline}
+            uiLocale={plan.locale}
+            onSelect={nextLang => void handleSelectViewLanguage(nextLang)}
+          />
           <button
             type="button"
             aria-pressed={soundOn}
