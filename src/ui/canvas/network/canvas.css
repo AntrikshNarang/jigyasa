@@ -9,6 +9,8 @@
 }
 
 .jigyasa-rf .react-flow__controls {
+  width: fit-content;
+  height: fit-content;
   box-shadow: none;
   border: 1px solid var(--border-node);
   border-radius: var(--radius-control);
