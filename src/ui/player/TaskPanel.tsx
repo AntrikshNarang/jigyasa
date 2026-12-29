@@ -1,11 +1,18 @@
 import Link from 'next/link'
-import { ArrowRight, Bot, CheckCircle2, Lightbulb, RotateCcw } from 'lucide-react'
+import { ArrowRight, Bot, CheckCircle2, Lightbulb, RotateCcw, Square, Volume2 } from 'lucide-react'
 import { APP_ROUTES } from '../../learning/contracts/registry'
+import { GUIDED_SKILL_LESSONS } from '../../learning/guided-skills'
 import { stage, type Journey, type Action } from './journey'
 
-type Props = { journey: Journey; act: (action: Action) => void; onOpenMentor?: () => void }
+type Props = {
+  journey: Journey
+  act: (action: Action) => void
+  onOpenMentor?: () => void
+  speakingTask?: boolean
+  onToggleSpeakTask?: (spokenText: string) => void
+}
 
-export function TaskPanel({ journey, act, onOpenMentor }: Props) {
+export function TaskPanel({ journey, act, onOpenMentor, speakingTask = false, onToggleSpeakTask }: Props) {
   const { state: s, views } = journey
   const { scene, locale, lesson, activeStepId } = s
   const text = (en: string, hi: string) => (locale === 'hi' ? hi : en)
@@ -54,10 +61,60 @@ export function TaskPanel({ journey, act, onOpenMentor }: Props) {
                   ? text('Connect the servers', 'सर्वर जोड़ें')
                   : step.title[locale]
 
+  const bodyText =
+    phase === 'feedback' && prediction
+      ? correct || view?.replay
+        ? prediction.explanation[locale]
+        : step.hints[0].text[locale]
+      : ['first', 'add', 'repair'].includes(phase)
+        ? step.instruction[locale]
+        : phase === 'second'
+          ? (step.guidedPrompt?.[locale] ?? step.instruction[locale])
+          : phase === 'offline'
+            ? text(
+                'Each server handled one request. Take Server A offline and pause before the next health check.',
+                'दोनों सर्वरों को एक-एक रिक्वेस्ट मिली। Server A को ऑफ़लाइन करें और अगले health check से पहले रुकें।',
+              )
+            : phase === 'connect'
+              ? (step.hints.find((h) => h.level === 'draw_direction')?.text[locale] ?? step.instruction[locale])
+              : phase === 'check'
+                ? text(
+                    'The link is back. Check which servers can receive traffic.',
+                    'कनेक्शन ठीक हो गया है। अब health check चलाएँ। कौन सा सर्वर रिक्वेस्ट ले सकता है?',
+                  )
+                : phase === 'verify'
+                  ? text(
+                      'All three checks passed. Try each failure to see how the other server takes over.',
+                      'तीनों चेक पास हो गए। अब एक-एक करके दोनों रीप्ले देखें। एक सर्वर बंद हो तो रिक्वेस्ट कहाँ जाती है?',
+                    )
+                  : ''
+  const readAloudText = [title, bodyText].filter(Boolean).join('. ').slice(0, 290)
+
   return (
     <article className="lp-task" lang={locale}>
-      <div className="lp-kicker" lang="en">
-        {step.mode} · {index + 1} / {lesson.steps.length}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="lp-kicker" lang="en">
+          {step.mode} · {index + 1} / {lesson.steps.length}
+        </div>
+        {onToggleSpeakTask && readAloudText && (
+          <button
+            type="button"
+            className="lp-listen inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-page px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted"
+            aria-label={
+              speakingTask
+                ? text('Stop reading lesson step', 'लेसन सुनना रोकें')
+                : text('Listen to this lesson step', 'यह चरण सुनें')
+            }
+            onClick={() => onToggleSpeakTask(readAloudText)}
+          >
+            {speakingTask ? (
+              <Square className="h-3 w-3 fill-current text-mentor" aria-hidden="true" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5 text-mentor" aria-hidden="true" />
+            )}
+            {speakingTask ? text('Stop', 'रोकें') : text('Listen', 'सुनें')}
+          </button>
+        )}
       </div>
       <h2 tabIndex={-1} id="task-title">
         {title}
@@ -253,6 +310,24 @@ export function Results({ journey: { state: s }, act }: Props) {
           <ArrowRight size={17} />
         </button>
       ))}
+      <div className="mt-4 border-t border-border pt-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+          {text('Try another guided simulator', 'एक और इंटरैक्टिव लेसन आज़माएँ')}
+        </p>
+        {GUIDED_SKILL_LESSONS.map((other) => (
+          <Link
+            key={other.id}
+            href={APP_ROUTES.lesson(other.id)}
+            className="lp-review"
+          >
+            <span>
+              {other.title[s.locale]}
+              <small>{other.estimatedMinutes} min · {text('Interactive guided lesson', 'इंटरैक्टिव गाइडेड लेसन')}</small>
+            </span>
+            <ArrowRight size={17} />
+          </Link>
+        ))}
+      </div>
       <Link
         href={APP_ROUTES.lab}
         data-testid="lesson-results-lab-link"
