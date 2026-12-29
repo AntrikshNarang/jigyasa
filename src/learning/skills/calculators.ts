@@ -72,7 +72,7 @@ export const OrganelleIdSchema = z.enum(['mitochondrion', 'nucleus', 'ribosome',
 export type OrganelleId = z.infer<typeof OrganelleIdSchema>
 
 export const CellInputSchema = z.strictObject({
-  selectedOrganelle: OrganelleIdSchema,
+  selectedOrganelle: OrganelleIdSchema.nullable().optional(),
 })
 export type CellInput = z.infer<typeof CellInputSchema>
 

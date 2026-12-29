@@ -952,7 +952,13 @@ export function PlanWorkspace({
             )}
 
             <p className={cn('mt-3 text-xs leading-relaxed', sample ? 'rounded-control bg-surface-selected p-3 text-ink' : 'text-ink-muted')}>
-              {sample ? t.sampleNote : plan.source === 'fixture' ? t.savedNote : t.aiNote}
+              {sample
+                ? t.sampleNote
+                : plan.source === 'curated'
+                  ? t.curatedNote
+                  : plan.source === 'fixture'
+                    ? t.savedNote
+                    : t.aiNote}
             </p>
             {cloudCourseId && isOwner && cloudVisibility === 'private' && !canPublishNow && (
               <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-muted">
@@ -994,7 +1000,7 @@ export function PlanWorkspace({
                             ? t.optionalTag
                             : ''
                   const origin =
-                    section && plan.source === 'generated'
+                    section && (plan.source === 'generated' || plan.source === 'curated')
                       ? (() => {
                           const authored = visualLessons.find(
                             lesson => lesson[plan.locale].instruction === section.instruction,

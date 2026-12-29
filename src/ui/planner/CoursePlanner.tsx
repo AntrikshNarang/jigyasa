@@ -25,8 +25,10 @@ import {
   emptyGoal,
   newId,
   readGoal,
+  readGuestCourseProgress,
   readPlan,
   writeGoal,
+  writeGuestCourseProgress,
   writePlan,
   type LearningGoal,
   type Plan,
@@ -71,7 +73,7 @@ function cloudCourseToPlan(
   return {
     version: 1,
     id: course.id.slice(0, 64),
-    source: course.visibility === 'curated' ? 'fixture' : 'generated',
+    source: course.visibility === 'curated' ? 'curated' : 'generated',
     goal: course.goal,
     experience: 'Not specified',
     minutes: Math.max(5, Math.min(60, course.estimatedMinutes || 15)),
@@ -151,9 +153,12 @@ export function CoursePlanner({
   useEffect(() => {
     if (shown.current !== 'loading') return
     if (initialCloudCourse) {
+      const initialProgress = isRealAuthenticated
+        ? initialCloudCourse.enrollmentProgress
+        : readGuestCourseProgress(initialCloudCourse.course.id)
       const hydrated = cloudCourseToPlan(
         initialCloudCourse.course,
-        initialCloudCourse.enrollmentProgress,
+        initialProgress,
       )
       queuedParts.current = serializeParts(hydrated)
       setPlan(hydrated)
@@ -193,8 +198,18 @@ export function CoursePlanner({
   }, [stage])
 
   useEffect(() => {
-    if (plan && plan.source !== 'sample') setSaveFailed(!writePlan(plan, ownerId))
-  }, [plan, ownerId])
+    if (!plan || plan.source === 'sample') return
+    // Opening a curated or shared cloud course (?courseId=...) must NEVER overwrite the learner's
+    // own local plan slot. Signed-in learners sync via Supabase; guests keep per-course progress locally.
+    const openedCloudCourseId = initialCloudCourse?.course.id ?? null
+    if (openedCloudCourseId && plan.id === openedCloudCourseId.slice(0, 64)) {
+      if (!isRealAuthenticated) {
+        setSaveFailed(!writeGuestCourseProgress(openedCloudCourseId, plan.progress))
+      }
+      return
+    }
+    setSaveFailed(!writePlan(plan, ownerId))
+  }, [plan, ownerId, initialCloudCourse, isRealAuthenticated])
 
   const cloudCourseId = cloudMeta && UUID_RE.test(cloudMeta.courseId) ? cloudMeta.courseId : null
   useEffect(() => {

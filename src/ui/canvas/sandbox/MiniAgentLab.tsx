@@ -19,10 +19,13 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  GitBranch,
   HelpCircle,
   Loader2,
   MessageSquare,
   Send,
+  Sigma,
+  SlidersHorizontal,
   Sparkles,
   Wrench,
 } from 'lucide-react'
@@ -471,25 +474,28 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
   return (
     <section
       data-testid="mini-agent-lab"
-      className="space-y-5 overflow-hidden rounded-card border border-border bg-surface text-ink shadow-sm"
+      className="overflow-hidden rounded-card border border-border bg-surface text-ink shadow-sm"
     >
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-canvas-bar px-4 py-3 text-on-canvas">
-        <div>
-          <h2 className="text-base font-semibold text-on-canvas">
-            {locale === 'hi'
-              ? 'कोई भी विषय पूछें — लाइव डायग्राम, MCQ और फॉलो-अप प्रश्न आज़माएँ'
-              : 'Ask any topic — generate live visuals, diagnostic MCQs, equations & follow-ups'}
-          </h2>
-        </div>
+      <div className="bg-canvas-bar px-5 py-4 text-on-canvas sm:px-6">
+        <h2 className="font-display text-xl font-medium tracking-tight text-on-canvas">
+          {locale === 'hi'
+            ? 'किसी भी विषय को तुरंत विज़ुअल लेसन में बदलें'
+            : 'Turn any topic into an interactive visual lesson'}
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-on-canvas-muted">
+          {locale === 'hi'
+            ? 'कोई भी सवाल लिखें — Jigyasa सही आरेख, चरण-दर-चरण समीकरण या सिम्युलेटर और अभ्यास प्रश्न तैयार करता है।'
+            : 'Describe a concept in English, Hindi, or Hinglish — Jigyasa builds the right flow diagram, equation stepper, or simulator with a quick check question.'}
+        </p>
       </div>
 
-      {/* Prompt Input & Quick Samples */}
-      <div className="space-y-3 px-5">
+      {/* Prompt Composer & Quick Samples */}
+      <div className={cn('space-y-5 px-5 pt-5 sm:px-6 sm:pt-6', lesson && runState ? 'pb-4' : 'pb-6 sm:pb-7')}>
         {process.env.NODE_ENV === 'production' && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-control border border-pending/50 bg-surface-selected p-3 text-xs leading-relaxed text-ink"
+            className="flex items-start gap-2 rounded-control border border-pending/50 bg-surface-selected p-3.5 text-xs leading-relaxed text-ink"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-pending" aria-hidden="true" />
             <span>
@@ -499,22 +505,6 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
             </span>
           </div>
         )}
-        <div className="flex flex-wrap gap-1.5">
-          {SAMPLE_PROMPTS.map(item => (
-            <button
-              key={item.label}
-              type="button"
-              disabled={loading || process.env.NODE_ENV === 'production'}
-              onClick={() => {
-                setPrompt(item.prompt)
-                void runGenerate(item.prompt, item.locale ?? locale)
-              }}
-              className="min-h-11 rounded-control border border-border bg-page px-3 py-1.5 text-xs font-medium text-ink hover:border-accent hover:bg-surface-selected disabled:opacity-50"
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
 
         <form
           onSubmit={e => {
@@ -522,45 +512,125 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
             if (process.env.NODE_ENV === 'production') return
             void runGenerate()
           }}
-          className="flex flex-wrap gap-2"
+          className="space-y-2.5"
         >
-          <input
-            type="text"
-            aria-label="Topic prompt for Sarvam mini-agent"
-            value={prompt}
-            onChange={e => setPrompt(e.target.value)}
-            disabled={process.env.NODE_ENV === 'production'}
-            placeholder={
-              locale === 'hi'
-                ? 'जैसे: YouTube system design, Photosynthesis, Binary Search, या 2/3 into 6ths...'
-                : 'Ask e.g. YouTube HLD, Photosynthesis, Binary Search, URL Shortener LLD...'
-            }
-            className="min-h-11 flex-1 rounded-control border border-border bg-page px-3.5 py-2 text-sm text-ink disabled:opacity-60"
-          />
-          <button
-            type="submit"
-            disabled={loading || prompt.trim().length < 3 || process.env.NODE_ENV === 'production'}
-            className="inline-flex min-h-11 items-center gap-2 rounded-control bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+          <label
+            htmlFor="mini-agent-prompt-input"
+            className="block text-xs font-semibold text-ink-muted"
           >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-            )}
-            {loading
-              ? locale === 'hi'
-                ? 'Sarvam बना रहा है...'
-                : 'Generating...'
-              : locale === 'hi'
-                ? 'लाइव मिनी लेसन बनाएँ'
-                : 'Generate live lesson'}
-          </button>
+            {locale === 'hi' ? 'आप क्या समझना चाहते हैं?' : 'What do you want to visualize?'}
+          </label>
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch">
+            <textarea
+              id="mini-agent-prompt-input"
+              rows={2}
+              aria-label="Topic prompt for Sarvam mini-agent"
+              value={prompt}
+              onChange={e => setPrompt(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  if (process.env.NODE_ENV !== 'production' && !loading && prompt.trim().length >= 3) {
+                    void runGenerate()
+                  }
+                }
+              }}
+              disabled={process.env.NODE_ENV === 'production'}
+              placeholder={
+                locale === 'hi'
+                  ? 'जैसे: YouTube system design, Photosynthesis, Binary Search, या 2/3 into 6ths...'
+                  : 'e.g. How YouTube upload & CDN streaming work, solving 2x + 3 = 5, or photosynthesis...'
+              }
+              className="field-sizing-content max-h-36 min-h-[68px] flex-1 resize-none rounded-control border border-border bg-page px-3.5 py-2.5 text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={loading || prompt.trim().length < 3 || process.env.NODE_ENV === 'production'}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-control bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-50 sm:self-end"
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              )}
+              {loading
+                ? locale === 'hi'
+                  ? 'Sarvam बना रहा है...'
+                  : 'Generating...'
+                : locale === 'hi'
+                  ? 'लाइव लेसन बनाएँ'
+                  : 'Generate live lesson'}
+            </button>
+          </div>
         </form>
+
+        <div className="border-t border-border pt-4">
+          <p className="mb-2.5 text-xs font-semibold text-ink-muted">
+            {locale === 'hi' ? 'या एक उदाहरण चुनें:' : 'Try an example:'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {SAMPLE_PROMPTS.map(item => {
+              const isSelected = prompt.trim() === item.prompt.trim()
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  disabled={loading || process.env.NODE_ENV === 'production'}
+                  onClick={() => {
+                    setPrompt(item.prompt)
+                    void runGenerate(item.prompt, item.locale ?? locale)
+                  }}
+                  className={cn(
+                    'min-h-11 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50',
+                    isSelected
+                      ? 'border-accent bg-surface-selected text-ink'
+                      : 'border-border bg-page text-ink hover:border-accent hover:bg-surface-selected',
+                  )}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {loading && !lesson && (
+          <div
+            role="status"
+            className="space-y-3 rounded-control border border-border bg-page p-4 animate-pulse"
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+              <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
+              {locale === 'hi'
+                ? 'विज़ुअल आरेख और अभ्यास प्रश्न तैयार हो रहे हैं…'
+                : 'Building interactive visual and check question…'}
+            </div>
+            <div className="h-44 rounded-control bg-surface-muted" />
+            <div className="h-4 w-2/3 rounded bg-surface-muted" />
+          </div>
+        )}
+
+        {!lesson && !loading && !error && (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-control bg-page px-4 py-3 text-xs text-ink-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <GitBranch className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              {locale === 'hi' ? 'इंटरैक्टिव फ़्लो आरेख' : 'Interactive flow diagrams'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Sigma className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              {locale === 'hi' ? 'चरण-दर-चरण समीकरण' : 'Step-by-step equations'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              {locale === 'hi' ? 'लाइव सिम्युलेटर और क्विज़' : 'Live simulators & MCQ check'}
+            </span>
+          </div>
+        )}
 
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-control border border-offline/40 bg-red-50 p-3 text-sm text-offline"
+            className="flex items-start gap-2 rounded-control border border-offline/40 bg-red-50 p-3.5 text-sm text-offline"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
@@ -570,7 +640,7 @@ export function MiniAgentLab({ locale, onOpenInSandbox }: MiniAgentLabProps) {
 
       {/* Rendered Runtime Lesson */}
       {lesson && runState && (
-        <div className="space-y-5 px-5 pb-6">
+        <div className="space-y-5 border-t border-border px-5 py-6 sm:px-6">
           {/* Title, Verification Badge & Summary */}
           <div className="rounded-control border border-border bg-page p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
