@@ -76,6 +76,7 @@ export function createSupabaseBudgetPolicy(
           p_operation: input.operation,
           p_idempotency_key: input.idempotencyKey,
           p_estimated_inr: input.estimatedMaxInr,
+          p_internal: input.internalStep ?? false,
           p_model:
             input.operation === 'speech_synthesize'
               ? 'bulbul:v4-flash'
@@ -204,7 +205,7 @@ export function createTrackedDevPolicy(
   session: Extract<AuthSession, { status: 'authenticated' }>,
   limits = { dailyCapInr: 15, maxOutlines: 8, maxSections: 30, maxMentorTurns: 60, maxPerMinute: 8 },
 ): PaidGatePolicy {
-  const inflight = new Map<string, { op: PaidOperation; est: number; dayIst: string }>()
+  const inflight = new Map<string, { op: PaidOperation; est: number; dayIst: string; counted: boolean }>()
 
   return {
     async verifySession() {
@@ -213,9 +214,7 @@ export function createTrackedDevPolicy(
     async reserveBudget(input) {
       const dayIst = currentIstDateString()
       const bucket = getDevBucket(input.userId, dayIst)
-      const isSubStep = /-(?:check|rewrite|rewrite-check|repair-\d+|repair-check-\d+)$/.test(
-        input.idempotencyKey,
-      )
+      const isSubStep = input.internalStep ?? false
       if (bucket.seenKeys.has(input.idempotencyKey)) {
         return { ok: false, code: 'IDEMPOTENCY_CONFLICT' }
       }
@@ -243,7 +242,7 @@ export function createTrackedDevPolicy(
       }
       bucket.spentInr = Number((bucket.spentInr + input.estimatedMaxInr).toFixed(6))
       const reservationId = `dev-${dayIst}-${bucket.seenKeys.size}`
-      inflight.set(reservationId, { op: input.operation, est: input.estimatedMaxInr, dayIst })
+      inflight.set(reservationId, { op: input.operation, est: input.estimatedMaxInr, dayIst, counted: !isSubStep })
       return { ok: true, reservationId }
     },
     async reconcile(input) {
@@ -253,7 +252,7 @@ export function createTrackedDevPolicy(
       const bucket = getDevBucket(session.userId, entry.dayIst)
       if (input.status === 'failed') {
         bucket.spentInr = Math.max(0, Number((bucket.spentInr - entry.est).toFixed(6)))
-        bucket.counts[entry.op] = Math.max(0, bucket.counts[entry.op] - 1)
+        if (entry.counted) bucket.counts[entry.op] = Math.max(0, bucket.counts[entry.op] - 1)
       } else if (input.usage) {
         const actual = computeSarvamOperationInr(entry.op, input.usage)
         bucket.spentInr = Math.max(0, Number((bucket.spentInr - entry.est + actual).toFixed(6)))

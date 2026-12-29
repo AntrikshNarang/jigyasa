@@ -8,6 +8,8 @@ import type { SarvamUsage } from '../sarvam/transport.ts'
 export interface PaidGateRequest<TResult> {
   operation: PaidOperation
   idempotencyKey: string
+  /** A follow-up step inside a request that was already counted. Set only by server code, never from request data. */
+  internalStep?: boolean
   estimatedMaxInr: number
   /** Reviewed, non-personal public cache checked before auth (0 paid calls on hit). */
   publicCacheLookup?: () => Promise<TResult | null>
@@ -27,6 +29,7 @@ export interface PaidGatePolicy {
     userId: string
     operation: PaidOperation
     idempotencyKey: string
+    internalStep?: boolean
     estimatedMaxInr: number
   }): Promise<{ ok: true; reservationId: string } | { ok: false; code: PaidGateErrorCode }>
   reconcile(input: {
@@ -161,6 +164,7 @@ export async function withPaidGate<TResult>(
     userId: session.userId,
     operation: request.operation,
     idempotencyKey: request.idempotencyKey,
+    internalStep: request.internalStep ?? false,
     estimatedMaxInr: request.estimatedMaxInr,
   })
   if (!reservation.ok) {

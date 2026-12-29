@@ -203,6 +203,7 @@ export function createPlannerService(deps: { transport: SarvamTransport; policy:
           {
             operation: 'section_expand',
             idempotencyKey: `${request.idempotencyKey}-${step}`,
+            internalStep: true,
             estimatedMaxInr: PLANNER_MAX_INR,
             execute: () => {
               onCall()
@@ -249,6 +250,7 @@ export function createPlannerService(deps: { transport: SarvamTransport; policy:
           {
             operation: 'section_expand',
             idempotencyKey: repairKey,
+            internalStep: true,
             estimatedMaxInr: PLANNER_MAX_INR,
             execute: () => {
               onCall()

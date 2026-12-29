@@ -386,9 +386,13 @@ export async function createOrSaveUserCourse(
   input: SaveCourseInput,
 ): Promise<
   | { ok: true; course: StoredCourseDetail; enrollmentStatus: 'in_progress' | 'completed' }
-  | { ok: false; code: 'AUTH_REQUIRED' | 'DB_UNAVAILABLE' }
+  | { ok: false; code: 'AUTH_REQUIRED' | 'COURSE_INCOMPLETE' | 'DB_UNAVAILABLE' }
 > {
   if (session.status !== 'authenticated') return { ok: false, code: 'AUTH_REQUIRED' }
+  const active = input.outline.filter(o => !o.skipped)
+  if (input.visibility === 'public' && (!active.length || active.some(o => !input.sections[o.id]))) {
+    return { ok: false, code: 'COURSE_INCOMPLETE' }
+  }
   try {
     const supabase = await createSupabaseServerClient()
     if (!supabase) return { ok: false, code: 'DB_UNAVAILABLE' }
@@ -595,7 +599,7 @@ export async function patchCourseOrEnrollment(
     if (patch.progress !== undefined) {
       const counts = countCompletedSections(nextOutline, nextSections, patch.progress)
       sectionsCompleted = counts.completed
-      sectionsTotal = patch.sectionsTotal ?? counts.total
+      sectionsTotal = counts.total
       enrollmentStatus =
         sectionsTotal > 0 && sectionsCompleted >= sectionsTotal ? 'completed' : 'in_progress'
 

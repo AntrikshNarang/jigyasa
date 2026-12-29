@@ -95,7 +95,7 @@ export async function getUserDailyAllowance(
       supabase.from('budget_config').select('*').eq('id', 1).maybeSingle(),
       supabase
         .from('usage_ledger')
-        .select('idempotency_key, operation, status, reserved_inr, actual_inr')
+        .select('*')
         .eq('owner_id', session.userId)
         .eq('day_ist', dayIst)
         .in('status', ['reserved', 'settled', 'unknown_timeout']),
@@ -113,14 +113,11 @@ export async function getUserDailyAllowance(
     const counts = emptyCounts()
     let spentInr = 0
 
-    const isInternalSubStep = (key: unknown) =>
-      typeof key === 'string' && /-(?:check|rewrite|rewrite-check|repair-\d+|repair-check-\d+)$/.test(key)
-
     for (const row of rows ?? []) {
       const amount = Number(row.actual_inr ?? row.reserved_inr ?? 0)
       if (Number.isFinite(amount) && amount > 0) spentInr += amount
       const op = row.operation as PaidOperation
-      if (op in counts && !isInternalSubStep(row.idempotency_key)) counts[op] += 1
+      if (op in counts && row.is_internal !== true) counts[op] += 1
     }
 
     let trackingSource: 'postgres' | 'dev_memory' = 'postgres'
