@@ -442,9 +442,11 @@ body:has(.lp[data-expanded='true']) {
     }
   }
 }
-.lp-board .react-flow__controls {
+.lp-board .react-flow__panel.react-flow__controls {
   display: flex;
   flex-direction: row;
+  width: fit-content;
+  height: fit-content;
   bottom: auto;
   left: auto;
   top: 0;
@@ -490,7 +492,7 @@ body:has(.lp[data-expanded='true']) {
   height: calc(100dvh - 200px);
 }
 @media (max-width: 740px) {
-  .lp-board .react-flow__controls {
+  .lp-board .react-flow__panel.react-flow__controls {
     margin: 6px;
   }
   .lp-board .react-flow__controls-button {
