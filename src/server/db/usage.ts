@@ -27,13 +27,13 @@ export interface DailyAllowanceDetail {
   trackingSource: 'postgres' | 'dev_memory'
 }
 
-const DEFAULT_DAILY_CAP_INR = 5
+const DEFAULT_DAILY_CAP_INR = 15
 const DEFAULT_LIMITS = {
-  course_plan: 3,
-  section_expand: 12,
-  mentor_turn: 25,
-  speech_synthesize_chars: 3000,
-  speech_transcribe_seconds: 120,
+  course_plan: 8,
+  section_expand: 30,
+  mentor_turn: 60,
+  speech_synthesize_chars: 6000,
+  speech_transcribe_seconds: 240,
 }
 
 function emptyCounts(): Record<PaidOperation, number> {

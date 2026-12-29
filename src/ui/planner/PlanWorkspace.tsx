@@ -26,6 +26,7 @@ import { visualLessons } from '../../learning/visualLessons'
 import { emitLearningToast, emitQuotaExceededToast } from '../canvas/FeedbackToast'
 import { cn } from '../cn'
 import { FlowMentorPanel } from '../mentor/FlowMentorPanel'
+import { LiveAllowanceStrip, notifyUsageUpdated } from '../usage/LiveAllowanceStrip'
 import { applyExpansion, requestSection, type FailureCode } from './api'
 import { COPY, SECTION_FAILURE } from './copy'
 import { OutlineEditor } from './OutlineEditor'
@@ -247,6 +248,7 @@ export function PlanWorkspace({
     if (busy.current.get(item.id) !== requestId) return
     busy.current.delete(item.id)
     update(now => applyExpansion(now, item, response))
+    notifyUsageUpdated()
     if (!response.ok && response.code === 'QUOTA_EXCEEDED') {
       emitQuotaExceededToast(plan.locale)
     }
@@ -515,6 +517,8 @@ export function PlanWorkspace({
           )}
         </div>
       </div>
+
+      <LiveAllowanceStrip session={session} locale={plan.locale} className="mb-4" />
 
       {/* Unified 2-Column Studio: Wide Interactive Sections on Left + Sticky AI Companion on Right */}
       <div

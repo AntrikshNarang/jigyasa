@@ -53,7 +53,7 @@ const KNOWN_ERROR_CODES = new Set<PaidGateErrorCode>([
 /**
  * Atomic Postgres budget policy (#12).
  * Every reservation executes `public.reserve_paid_budget(...)` in a single locked transaction
- * checking global cap (₹250), 80% voice pause, per-user daily cap (₹5 IST), per-operation daily
+ * checking global cap (₹250), 80% voice pause, per-user daily cap (₹15 IST), per-operation daily
  * caps, per-user 60s burst limit, and idempotency key deduplication before Sarvam is ever called.
  */
 export function createSupabaseBudgetPolicy(
@@ -178,7 +178,7 @@ export function getDevMemoryAllowance(
 
 export function createTrackedDevPolicy(
   session: Extract<AuthSession, { status: 'authenticated' }>,
-  limits = { dailyCapInr: 5, maxOutlines: 3, maxSections: 12, maxMentorTurns: 25, maxPerMinute: 8 },
+  limits = { dailyCapInr: 15, maxOutlines: 8, maxSections: 30, maxMentorTurns: 60, maxPerMinute: 8 },
 ): PaidGatePolicy {
   const inflight = new Map<string, { op: PaidOperation; est: number; dayIst: string }>()
 

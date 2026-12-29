@@ -58,6 +58,14 @@ describe('Supabase DB schema migrations & RLS invariants', () => {
     resolve(rollbacksDir, '202612290003_rollback.sql'),
     'utf8',
   )
+  const launchQuotaSql = readFileSync(
+    resolve(migrationsDir, '202612290005_launch_quotas_and_catalog_cleanup.sql'),
+    'utf8',
+  )
+  const launchQuotaRollbackSql = readFileSync(
+    resolve(rollbacksDir, '202612290005_rollback.sql'),
+    'utf8',
+  )
 
   it('enables AND forces RLS on every application table', () => {
     const requiredTables = [
@@ -111,6 +119,10 @@ describe('Supabase DB schema migrations & RLS invariants', () => {
     expect(immutabilitySql).toContain("Published courses cannot be reverted to private")
     expect(immutabilitySql).toContain("RATE_LIMITED")
     expect(immutabilityRollbackSql).toContain('drop trigger if exists trg_courses_publish_immutability')
+    expect(launchQuotaSql).toContain("slug = 'compound-interest-hi'")
+    expect(launchQuotaSql).toContain('reviewed = false')
+    expect(launchQuotaSql).toContain('daily_user_cap_inr = 15.0000')
+    expect(launchQuotaRollbackSql).toContain('daily_user_cap_inr = 5.0000')
   })
 })
 

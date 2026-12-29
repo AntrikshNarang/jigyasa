@@ -21,6 +21,7 @@ import { writeGoal } from '../planner/storage.ts'
 import { NetworkCanvas } from './network/NetworkCanvas.tsx'
 import { SignInGate } from '../auth/SignInGate.tsx'
 import { MentorPanel } from '../mentor/MentorPanel.tsx'
+import { LiveAllowanceStrip } from '../usage/LiveAllowanceStrip.tsx'
 import { visualSkillRegistry } from './registry.ts'
 import { MiniAgentLab } from './sandbox/MiniAgentLab.tsx'
 import { OpenCanvasSandbox } from './sandbox/OpenCanvasSandbox.tsx'
@@ -319,6 +320,8 @@ export function LabDemo({
           </div>
         </div>
       </div>
+
+      <LiveAllowanceStrip session={initialSession} locale={locale} />
 
       {workspace === 'skills' && (
         <>
