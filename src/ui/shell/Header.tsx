@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import type { AuthSession } from '../../learning/contracts/auth'
 import { APP_ROUTES } from '../../learning/contracts/registry'
+import { flushAllProgress } from '../progressSaver'
 import { Brand } from './Entry'
 
 const destinations = [
@@ -40,9 +41,20 @@ function clearPrivateClientState() {
         localStorage.removeItem('jigyasa.plan.v1')
       }
     }
+    // Plans and progress are stored per account. The goal box is shared, so clear it for the next person.
+    localStorage.removeItem('jigyasa.goal.v1')
   } catch {
     // Ignore storage access errors cleanly on sign-out
   }
+}
+
+/** Saves pending work before the session ends, because afterwards the account refuses it. */
+async function signOut(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault()
+  const form = event.currentTarget
+  await flushAllProgress()
+  clearPrivateClientState()
+  form.submit()
 }
 
 export function Header({
@@ -138,7 +150,7 @@ export function Header({
             <form
               method="post"
               action="/auth/signout"
-              onSubmit={clearPrivateClientState}
+              onSubmit={event => void signOut(event)}
             >
               <input type="hidden" name="returnTo" value={returnTo} />
               <button

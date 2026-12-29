@@ -10,6 +10,7 @@ import {
   Loader2,
   Send,
   Sparkles,
+  Square,
   Volume2,
   X,
 } from 'lucide-react'
@@ -23,6 +24,7 @@ import type {
   MentorResponse,
   NodeId,
   ProposedAction,
+  VoiceDraft,
 } from '../../learning/contracts/index.ts'
 import { describeGraphScene } from '../../learning/simulation.ts'
 import { emitQuotaExceededToast } from '../canvas/FeedbackToast.tsx'
@@ -188,6 +190,11 @@ export function MentorPanel({
   predictionPending,
   session,
   incomingQuestion,
+  voiceInput,
+  voiceOutput,
+  voiceDraft,
+  speakingText = null,
+  onStopSpeaking,
   guidedPrompt,
   onApplyProposal,
   onSpeakCaption,
@@ -225,6 +232,30 @@ export function MentorPanel({
     },
     [draftStorageKey],
   )
+  // A transcript joins the question box for checking. Nothing is sent until the learner presses Ask.
+  const [review, setReview] = useState<{ draft: VoiceDraft; before: string } | null>(null)
+  const questionRef = useRef<HTMLTextAreaElement | null>(null)
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  useEffect(() => {
+    if (!voiceDraft) return
+    const before = draftRef.current
+    updateDraft(before.trim() ? `${before.trim()} ${voiceDraft.text}` : voiceDraft.text)
+    setReview({ draft: voiceDraft, before })
+    questionRef.current?.focus()
+  }, [voiceDraft, updateDraft])
+
+  /** The request in progress. Cancelling it means a late reply is ignored. */
+  const activeRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => activeRequest.current?.abort(), [])
+  function cancelQuestion() {
+    activeRequest.current?.abort()
+    activeRequest.current = null
+    setLoading(false)
+    setPendingQuestion(null)
+    questionRef.current?.focus()
+  }
+
   const [thread, setThread] = useState<ActiveMentorReply[]>(() =>
     previewReply ? [{ id: 'preview-0', ...previewReply }] : [],
   )
@@ -397,8 +428,11 @@ export function MentorPanel({
         ...(history.length > 0 ? { history: history.slice(-4) } : {}),
       }
 
+      const request = new AbortController()
+      activeRequest.current = request
       setLoading(true)
       setPendingQuestion(trimmed)
+      setReview(null)
       setFallbackNotice(null)
 
       try {
@@ -406,8 +440,10 @@ export function MentorPanel({
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(payload),
+          signal: request.signal,
         })
         const data = (await res.json()) as MentorResponse
+        if (request.signal.aborted) return
 
         if (latestRevisionRef.current !== sentRevision) {
           setFallbackNotice(
@@ -469,14 +505,18 @@ export function MentorPanel({
         onHighlightNode?.(refNode ?? null)
         updateDraft('')
       } catch {
+        if (request.signal.aborted) return
         setFallbackNotice(
           locale === 'hi'
             ? 'लाइव मेंटर से संपर्क नहीं हो सका — गाइडेड उदाहरण जारी रखें।'
             : 'Could not reach the live mentor — continue with the free guided prompts.',
         )
       } finally {
-        setLoading(false)
-        setPendingQuestion(null)
+        if (activeRequest.current === request) {
+          activeRequest.current = null
+          setLoading(false)
+          setPendingQuestion(null)
+        }
       }
     },
     [
@@ -698,9 +738,13 @@ export function MentorPanel({
                     <p className="text-sm font-medium leading-relaxed text-ink">{reply.caption}</p>
                     <button
                       type="button"
-                      aria-label={locale === 'hi' ? 'मेंटर जवाब सुनें' : 'Listen to mentor caption'}
+                      aria-label={
+                        speakingText === reply.caption
+                          ? locale === 'hi' ? 'सुनना रोकें' : 'Stop reading'
+                          : locale === 'hi' ? 'मेंटर जवाब सुनें' : 'Listen to mentor caption'
+                      }
                       onClick={() =>
-                        onSpeakCaption({
+                        speakingText === reply.caption ? onStopSpeaking?.() : onSpeakCaption({
                           text: reply.caption,
                           locale: locale === 'hi' ? 'hi-IN' : 'en-IN',
                           scriptRevision: `${lessonId}-rev${lessonRevision}-${reply.source}`,
@@ -709,8 +753,14 @@ export function MentorPanel({
                       }
                       className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-surface-muted"
                     >
-                      <Volume2 className="h-3.5 w-3.5 text-mentor" aria-hidden="true" />
-                      {locale === 'hi' ? 'सुनें' : 'Listen'}
+                      {speakingText === reply.caption ? (
+                        <Square className="h-3.5 w-3.5 fill-current text-mentor" aria-hidden="true" />
+                      ) : (
+                        <Volume2 className="h-3.5 w-3.5 text-mentor" aria-hidden="true" />
+                      )}
+                      {speakingText === reply.caption
+                        ? locale === 'hi' ? 'रोकें' : 'Stop'
+                        : locale === 'hi' ? 'सुनें' : 'Listen'}
                     </button>
                   </div>
 
@@ -847,6 +897,13 @@ export function MentorPanel({
                   <span>
                     {locale === 'hi' ? 'मेंटर सोच रहा है…' : 'Mentor is thinking…'}
                   </span>
+                  <button
+                    type="button"
+                    onClick={cancelQuestion}
+                    className="ml-auto inline-flex min-h-11 items-center px-2 font-semibold text-ink underline"
+                  >
+                    {locale === 'hi' ? 'रद्द करें' : 'Cancel'}
+                  </button>
                 </div>
               </div>
             )}
@@ -871,23 +928,63 @@ export function MentorPanel({
             ? 'कस्टम सवाल पूछें (जैसे "A down karo, B ko mat chhedo")'
             : 'Ask a custom question (e.g. "A down karo, B ko mat chhedo")'}
         </label>
-        <div className="flex items-center gap-2">
-          <input
+        <textarea
             id="mentor-question-input"
-            type="text"
+            ref={questionRef}
+            rows={1}
             value={draft}
-            onChange={e => updateDraft(e.target.value)}
+            onChange={e => {
+              updateDraft(e.target.value)
+              if (!e.target.value.trim()) setReview(null)
+            }}
+            onKeyDown={e => {
+              if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+              e.preventDefault()
+              e.currentTarget.form?.requestSubmit()
+            }}
             placeholder={
               locale === 'hi'
                 ? 'हिंदी, Hinglish या English में पूछें...'
                 : 'Ask in English, Hindi, or Hinglish...'
             }
-            className="min-h-11 min-w-0 flex-1 rounded-control border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
+            className="field-sizing-content block max-h-36 min-h-11 w-full resize-none rounded-control border border-border bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted"
           />
+        {review && (
+          <div data-testid="voice-review" className="flex flex-wrap items-center gap-x-3 text-xs text-ink">
+            <p role="status" className="min-w-0 flex-1">
+              {review.draft.uncertain
+                ? locale === 'hi'
+                  ? 'पक्का नहीं है कि हमने सही सुना। लिखा हुआ ध्यान से जाँचें, फिर “पूछें” दबाएँ।'
+                  : 'We may have misheard. Check the text carefully, then press Ask.'
+                : locale === 'hi'
+                  ? 'लिखा हुआ जाँचें या बदलें, फिर “पूछें” दबाएँ।'
+                  : 'Check or edit the text, then press Ask.'}
+              {review.draft.language && review.draft.language !== 'unknown' && (
+                <span className="ml-2 inline-block rounded bg-surface-muted px-1.5 py-0.5 font-semibold">
+                  {locale === 'hi' ? 'भाषा: ' : 'Heard: '}
+                  {review.draft.language === 'codemix' ? 'Hinglish' : review.draft.language === 'hi-IN' ? 'हिंदी' : review.draft.language === 'en-IN' ? 'English' : review.draft.language}
+                </span>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                updateDraft(review.before)
+                setReview(null)
+                questionRef.current?.focus()
+              }}
+              className="min-h-11 px-1 font-semibold underline"
+            >
+              {locale === 'hi' ? 'हटाएँ' : 'Discard'}
+            </button>
+          </div>
+        )}
+        <div className="flex items-start gap-2">
+          {voiceInput}
           <button
             type="submit"
             disabled={loading || !draft.trim()}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control bg-accent px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
+            className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control bg-accent px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             {loading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -903,6 +1000,7 @@ export function MentorPanel({
                 : 'Sign in to ask'}
           </button>
         </div>
+        {voiceOutput}
       </form>
     </section>
   )

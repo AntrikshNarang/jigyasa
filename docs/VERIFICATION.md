@@ -216,3 +216,15 @@ The denial tests simulate an expired session or a spent quota, follow the review
 | Automated offline & browser checks | `impeccable detect --json --changed` (`[]`), `npm run test:smoke` (**6/6**), `npm run typecheck` (**0 errors**), `npm test` (**222/222** across 14 Vitest files), `npm run build` (**27/27** routes compiled, **`STATIC_LEAKS=0`**), Playwright E2E on Edge (`canvas.spec.ts` + `lesson.spec.ts` + `planner.spec.ts`: **43/43 passed** in `1.3m` at `360px` & `1440px`, **0 paid calls**). |
 | What remains untested | Hosted Supabase migration push (`0001`–`0008`) + hosted RLS verification on `jcqzukhfufsotpxphftj`, production deployment (`#14`), external-user production Google OAuth callback, live Sarvam dashboard invoice reconciliation, Krisha's `#11` Voice Controls UI & `#21` live adult speech validation, and `#13` final 90-second demo recording on the live URL. |
 | Next decision owner | Antriksh to preview locally, choose Netlify vs Vercel (`#14`), confirm hosted Supabase migration push (`0001`–`0008`), and authorize pushing & merging `feat/launch-prep-batch`. |
+
+## Lesson voice and progress saving (#11), 29 December 2026
+
+| Check | Result |
+| --- | --- |
+| Unit, smoke, types and production build | Pass (230 unit, 6 smoke) |
+| Playwright, including 10 voice tests | 53/53 pass with a fake microphone and Sarvam mocked. No paid calls. |
+| Voice at 360 px and 1440 px in English and Hindi | Review before sending, cancel at each stage, replay with no second request, blocked microphone, reached limit and the 15-second stop. [Screenshots](evidence/issue-11/). |
+| Local Supabase | A second account on the same browser starts clean. Answers survive leaving at once and signing out. A failed save is shown and can be retried. |
+| Real transcription route without a key | Accepts Chrome's recording, then returns the typed fallback and releases the reserved budget. |
+
+**Not tested.** Live Sarvam recognition and narration (#21), a real microphone, Safari and Firefox recording, real phones, screen readers and the hosted project.

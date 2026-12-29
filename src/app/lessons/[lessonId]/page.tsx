@@ -1,5 +1,7 @@
 import { isSupabaseConfigured } from '../../../server/auth/config'
+import { cookies } from 'next/headers'
 import { resolveEffectivePageSession } from '../../../server/auth/supabase'
+import { DEV_LEARNER_COOKIE, plannerSession } from '../../../server/planner/access'
 import { LessonWorkspace } from '../../../ui/player/LessonWorkspace'
 import { content } from '../../../ui/shell/content'
 import { Breadcrumbs, Unavailable } from '../../../ui/shell/Entry'
@@ -12,7 +14,11 @@ export default async function LessonPage({ params }: { params: Promise<{ lessonI
     return <Unavailable />
   }
   const { courses } = await content.getCatalogue()
-  const session = await resolveEffectivePageSession()
+  const realSession = await resolveEffectivePageSession()
+  // Development only: shows signed-in screens for browser tests without opening the paid routes.
+  const showSignedIn = process.env.NODE_ENV === 'development' && realSession.status === 'guest' &&
+    (await cookies()).has(DEV_LEARNER_COOKIE)
+  const session = showSignedIn ? plannerSession(true) : realSession
   const signInAvailable = isSupabaseConfigured()
   for (const course of courses) {
     const ref = course.lessons.find(

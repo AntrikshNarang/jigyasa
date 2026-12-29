@@ -191,6 +191,15 @@ export interface VoiceSubmitPayload {
   turnId: string
 }
 
+/** A finished transcript waiting for the learner to check it. It is never sent automatically. */
+export interface VoiceDraft {
+  text: string
+  turnId: string
+  uncertain: boolean
+  /** Set only when the language was detected instead of chosen. */
+  language: Extract<SpeechTranscribeResponse, { ok: true }>['detectedLanguage'] | null
+}
+
 export interface SpeakCaptionPayload {
   text: string
   locale: TtsLanguage

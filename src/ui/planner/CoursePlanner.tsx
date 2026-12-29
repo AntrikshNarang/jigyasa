@@ -32,9 +32,12 @@ import {
   type Plan,
   type Progress,
 } from './storage'
+import { createProgressSaver, type ProgressSaver, type SaveStatus } from '../progressSaver'
 import { heading, primary, quiet, secondary } from './styles'
 
 type Stage = 'loading' | 'match' | 'details' | 'guest' | 'plan'
+
+type SavedCourse = { ok?: boolean, course?: { id: string, visibility: 'private' | 'public' | 'curated' } }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -42,6 +45,15 @@ const sameGoal = (goal: LearningGoal, plan: Plan) =>
   goal.goal.trim() === plan.goal && goal.minutes === plan.minutes && goal.locale === plan.locale &&
   (goal.courseLanguage ?? goal.locale) === (plan.courseLanguage ?? plan.locale) &&
   (goal.experience.trim() || 'Not specified') === plan.experience
+
+/** Opening and closing a section is not progress, so it never causes a save. */
+const syncParts = (plan: Plan) => ({
+  outline: plan.outline.map(o => ({ ...o, expanded: false })),
+  sections: plan.sections,
+  progress: plan.progress,
+})
+const serializeParts = (plan: Plan) =>
+  Object.fromEntries(Object.entries(syncParts(plan)).map(([part, value]) => [part, JSON.stringify(value)]))
 
 function cloudCourseToPlan(
   course: StoredCourseDetail,
@@ -100,6 +112,7 @@ export function CoursePlanner({
   const initialSectionId = searchParams.get('section')
   const isRealAuthenticated =
     session.status === 'authenticated' && !session.userId.startsWith('local-dev')
+  const ownerId = isRealAuthenticated ? session.userId : null
   const [stage, setStage] = useState<Stage>('loading')
   const [goal, setGoal] = useState<LearningGoal>({ ...emptyGoal, locale: defaultLocale })
   const [plan, setPlan] = useState<Plan | null>(null)
@@ -127,8 +140,13 @@ export function CoursePlanner({
   const declined = useRef<string | null>(null)
   const page = useRef<HTMLDivElement>(null)
   const shown = useRef<Stage>('loading')
-  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const lastSyncedHashRef = useRef<string>('')
+  const saver = useRef<ProgressSaver | null>(null)
+  /** The last version of each part handed to the saver, so only changed parts are sent. */
+  const queuedParts = useRef<Record<string, string>>({})
+  const currentPlanId = useRef<string | null>(null)
+  currentPlanId.current = plan?.id ?? null
+  const [accountSave, setAccountSave] = useState<SaveStatus>('saved')
+  const createCourse = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     if (shown.current !== 'loading') return
@@ -137,15 +155,7 @@ export function CoursePlanner({
         initialCloudCourse.course,
         initialCloudCourse.enrollmentProgress,
       )
-      const initialSyncPayload =
-        initialCloudCourse.isOwner && initialCloudCourse.course.visibility === 'private'
-          ? {
-              outline: hydrated.outline.map(o => ({ ...o, expanded: false })),
-              sections: hydrated.sections,
-              progress: hydrated.progress,
-            }
-          : { progress: hydrated.progress }
-      lastSyncedHashRef.current = JSON.stringify(initialSyncPayload)
+      queuedParts.current = serializeParts(hydrated)
       setPlan(hydrated)
       setGoal({
         goal: hydrated.goal,
@@ -159,7 +169,7 @@ export function CoursePlanner({
     }
 
     const stored = readGoal()
-    const saved = readPlan()
+    const saved = readPlan(ownerId)
     const start = stored ?? { ...emptyGoal, locale: defaultLocale }
     setGoal(start)
     setPlan(saved)
@@ -171,7 +181,7 @@ export function CoursePlanner({
       setStage('details')
     } else if (saved && (!stored?.goal.trim() || sameGoal(stored, saved))) setStage('plan')
     else setStage(matchReviewedCourse(start.goal, reviewedCourses, start.locale) ? 'match' : 'details')
-  }, [defaultLocale, reviewedCourses, openGoal, initialCloudCourse])
+  }, [defaultLocale, reviewedCourses, openGoal, initialCloudCourse, ownerId])
 
   useEffect(() => {
     // Move keyboard and screen reader users to each new screen, but not on first load.
@@ -183,40 +193,41 @@ export function CoursePlanner({
   }, [stage])
 
   useEffect(() => {
-    if (plan && plan.source !== 'sample') setSaveFailed(!writePlan(plan))
-  }, [plan])
+    if (plan && plan.source !== 'sample') setSaveFailed(!writePlan(plan, ownerId))
+  }, [plan, ownerId])
 
-  // Sync changes on cloud-backed courses to Supabase for signed-in users (0 calls for guests!)
-  // Strips UI-only `expanded` state so opening/closing accordions never triggers wasted PATCHes,
-  // and sends ONLY `progress` for published/curated/non-owned courses (since published content is immutable).
+  const cloudCourseId = cloudMeta && UUID_RE.test(cloudMeta.courseId) ? cloudMeta.courseId : null
   useEffect(() => {
-    if (!isRealAuthenticated || !plan || !cloudMeta || !UUID_RE.test(cloudMeta.courseId)) return
-    const syncPayload =
-      cloudMeta.isOwner && cloudMeta.visibility === 'private'
-        ? {
-            outline: plan.outline.map(o => ({ ...o, expanded: false })),
-            sections: plan.sections,
-            progress: plan.progress,
-          }
-        : {
-            progress: plan.progress,
-          }
-    const serialized = JSON.stringify(syncPayload)
-    if (serialized === lastSyncedHashRef.current) return
-
-    if (syncTimerRef.current) clearTimeout(syncTimerRef.current)
-    syncTimerRef.current = setTimeout(() => {
-      lastSyncedHashRef.current = serialized
-      void fetch(`/api/courses/saved/${encodeURIComponent(cloudMeta.courseId)}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: serialized,
-      }).catch(() => undefined)
-    }, 650)
-
+    if (!isRealAuthenticated || !cloudCourseId) return
+    const account = createProgressSaver({
+      url: `/api/courses/saved/${encodeURIComponent(cloudCourseId)}`,
+      method: 'PATCH',
+      delayMs: 650,
+      onStatus: setAccountSave,
+    })
+    saver.current = account
     return () => {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current)
+      saver.current = null
+      account.close()
+      setAccountSave('saved')
     }
+  }, [isRealAuthenticated, cloudCourseId])
+
+  // Save changes for signed-in learners (0 calls for guests!). Published content is fixed, so only its progress is sent.
+  useEffect(() => {
+    if (!saver.current || !plan || !cloudMeta) return
+    const parts = syncParts(plan)
+    const allowed = cloudMeta.isOwner && cloudMeta.visibility === 'private'
+      ? (['outline', 'sections', 'progress'] as const)
+      : (['progress'] as const)
+    const changed: Record<string, unknown> = {}
+    for (const part of allowed) {
+      const serialized = JSON.stringify(parts[part])
+      if (serialized === queuedParts.current[part]) continue
+      queuedParts.current[part] = serialized
+      changed[part] = parts[part]
+    }
+    if (Object.keys(changed).length > 0) saver.current.save(changed)
   }, [isRealAuthenticated, plan, cloudMeta])
 
   const t = COPY[goal.locale]
@@ -283,48 +294,55 @@ export function CoursePlanner({
       sections: {},
       progress: {},
     }
+    currentPlanId.current = nextPlan.id
+    createCourse.current = null
+    setAccountSave('saved')
     setPlan(nextPlan)
     setCloudMeta(null)
     setStage('plan')
 
     // Persist newly generated course to Supabase for signed-in users
     if (isRealAuthenticated) {
-      void fetch('/api/courses/saved', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: wanted.slice(0, 180),
-          goal: wanted,
-          locale,
-          courseLanguage: resolvedCourseLang ?? locale,
-          estimatedMinutes: response.totalMinutes,
-          visibility: 'private',
-          outline: response.outline,
-          sections: {},
-          progress: {},
-        }),
+      const body = JSON.stringify({
+        title: wanted.slice(0, 180),
+        goal: wanted,
+        locale,
+        courseLanguage: resolvedCourseLang ?? locale,
+        estimatedMinutes: response.totalMinutes,
+        visibility: 'private',
+        outline: response.outline,
+        sections: {},
+        progress: {},
       })
-        .then(r => (r.ok ? r.json() : null))
-        .then((saved: { ok?: boolean; course?: { id: string; visibility: 'private' | 'public' | 'curated' } } | null) => {
-          if (saved?.ok && saved.course?.id) {
-            setCloudMeta({
-              courseId: saved.course.id,
-              visibility: saved.course.visibility,
-              isOwner: true,
-            })
-            try {
-              const url = new URL(window.location.href)
-              url.searchParams.set('courseId', saved.course.id)
-              const nextUrl = url.pathname + url.search
-              if (nextUrl !== window.location.pathname + window.location.search) {
-                window.history.replaceState(null, '', nextUrl)
-              }
-            } catch {
-              // Ignore history errors
-            }
+      const saveCourse = async () => {
+        createCourse.current = null
+        const saved: SavedCourse | null = await fetch('/api/courses/saved', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body,
+          keepalive: true,
+        }).then(r => (r.ok ? r.json() : null)).catch(() => null)
+        // The learner may have started another plan in the meantime.
+        if (currentPlanId.current !== nextPlan.id) return
+        if (!saved?.ok || !saved.course?.id) {
+          createCourse.current = () => void saveCourse()
+          return setAccountSave('failed')
+        }
+        queuedParts.current = serializeParts(nextPlan)
+        setAccountSave('saved')
+        setCloudMeta({ courseId: saved.course.id, visibility: saved.course.visibility, isOwner: true })
+        try {
+          const url = new URL(window.location.href)
+          url.searchParams.set('courseId', saved.course.id)
+          const nextUrl = url.pathname + url.search
+          if (nextUrl !== window.location.pathname + window.location.search) {
+            window.history.replaceState(null, '', nextUrl)
           }
-        })
-        .catch(() => undefined)
+        } catch {
+          // Ignore history errors
+        }
+      }
+      void saveCourse()
     }
   }
 
@@ -334,6 +352,7 @@ export function CoursePlanner({
     }
     setVisibilityBusy(true)
     try {
+      await saver.current?.flush()
       // Flush latest outline + expanded sections alongside visibility='public' atomically
       const res = await fetch(`/api/courses/saved/${encodeURIComponent(cloudMeta.courseId)}`, {
         method: 'PATCH',
@@ -367,7 +386,7 @@ export function CoursePlanner({
         })
         return
       }
-      lastSyncedHashRef.current = JSON.stringify({ progress: plan.progress })
+      queuedParts.current = serializeParts(plan)
       setCloudMeta(prev => (prev ? { ...prev, visibility: 'public' } : prev))
       emitLearningToast({
         tone: 'success',
@@ -457,6 +476,12 @@ export function CoursePlanner({
   }
   if (stage === 'plan' && plan) return <div ref={page}>
     {saveFailed && <p role="status" className="bg-surface-selected px-5 py-3 text-center text-sm">{COPY[plan.locale].notSaved}</p>}
+    {accountSave !== 'saved' && plan.source !== 'sample' && <p role="status" data-testid="account-save-notice" lang={plan.locale}
+      className="bg-surface-selected px-5 py-2 text-center text-sm">
+      {accountSave === 'conflict' ? COPY[plan.locale].accountChanged : COPY[plan.locale].accountNotSaved}{' '}
+      {accountSave === 'failed' && <button type="button" className={quiet}
+        onClick={() => createCourse.current ? createCourse.current() : void saver.current?.flush()}>{COPY[plan.locale].retry}</button>}
+    </p>}
     <PlanWorkspace
       key={plan.id}
       plan={plan}

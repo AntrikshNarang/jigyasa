@@ -17,7 +17,7 @@ import {
 import type { AuthSession } from '../../learning/contracts/auth'
 import type { NodeId } from '../../learning/contracts/common'
 import type { BilingualLesson, CheckpointV1 } from '../../learning/contracts/lesson'
-import { guestStore, restore, snapshot } from '../../learning/checkpoints'
+import { claimGuestProgress, learnerStore, restore, snapshot } from '../../learning/checkpoints'
 import { createLessonPlayerState } from '../../learning/player'
 import { NetworkCanvas } from '../canvas/network/NetworkCanvas'
 import { emitLearningToast } from '../canvas/FeedbackToast'
@@ -25,7 +25,8 @@ import { playSoundCue, setSoundEnabled } from '../canvas/sound'
 import { MentorPanel } from '../mentor/MentorPanel'
 import { SignInGate } from '../auth/SignInGate'
 import { LiveAllowanceStrip } from '../usage/LiveAllowanceStrip'
-import { deviceVoice, playDeviceVoice } from '../planner/voice'
+import { useLessonVoice } from '../voice/useLessonVoice'
+import { createProgressSaver, type ProgressSaver, type SaveStatus } from '../progressSaver'
 import { allowed, stage, update, type Action, type Journey } from './journey'
 import { Results, TaskPanel } from './TaskPanel'
 import './player.css'
@@ -67,9 +68,11 @@ export function LessonWorkspace({
     cloud: Journey
     cloudUpdatedAt: string
   } | null>(null)
-  const cloudSyncRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saver = useRef<ProgressSaver | null>(null)
+  const [accountSave, setAccountSave] = useState<SaveStatus>('saved')
   const isRealAuthenticated =
     session.status === 'authenticated' && !session.userId.startsWith('local-dev')
+  const ownerId = isRealAuthenticated ? session.userId : null
   const restart = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
   const { state: s, summary } = journey
@@ -80,12 +83,31 @@ export function LessonWorkspace({
   const step = steps[index]
   const text = (en: string, hi: string) => (locale === 'hi' ? hi : en)
 
+  function requireAuth(reason: string) {
+    if (!signInAvailable) return setAuthNotice(reason)
+    let savedDraft: string | undefined
+    try {
+      savedDraft = sessionStorage.getItem(`jigyasa.mentor.draft.${lesson.id}`) ?? undefined
+    } catch {
+      savedDraft = undefined
+    }
+    setSignInGate({ open: true, reason, draft: savedDraft })
+  }
+  const voice = useLessonVoice({
+    lessonId: lesson.id,
+    locale,
+    signedIn: session.status === 'authenticated',
+    visible: rightTab === 'mentor' && !expanded && !summary,
+    onRequireAuth: requireAuth,
+  })
+
   useEffect(() => {
     setSoundEnabled(false)
     let localJourney: Journey | null = null
     let localUpdatedAt = ''
     try {
-      const saved = guestStore(localStorage).read(lesson.id)
+      if (ownerId) claimGuestProgress(localStorage, ownerId, lesson.id)
+      const saved = learnerStore(localStorage, ownerId).read(lesson.id)
       if (!saved) setStatus('ready')
       else {
         const result = restore(lesson, courseRevision, saved)
@@ -109,6 +131,13 @@ export function LessonWorkspace({
       return () => setSoundEnabled(false)
     }
 
+    const account = createProgressSaver({
+      url: `/api/progress/checkpoints/${encodeURIComponent(lesson.id)}`,
+      method: 'PUT',
+      delayMs: 400,
+      onStatus: setAccountSave,
+    })
+    saver.current = account
     let cancelled = false
     async function syncFromCloud() {
       try {
@@ -127,14 +156,12 @@ export function LessonWorkspace({
         if (!cloudRow) {
           // Only local progress exists -> upload seamlessly to account
           if (localJourney) {
-            void fetch(`/api/progress/checkpoints/${encodeURIComponent(lesson.id)}`, {
-              method: 'PUT',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({
-                checkpoint: snapshot(localJourney.state, courseRevision, localJourney.version),
-                details: { views: localJourney.views, summary: localJourney.summary },
-                totalSteps: lesson.steps.length,
-              }),
+            // The learner may have continued while the account copy was loading.
+            const now = latest.current
+            account.save({
+              checkpoint: snapshot(now.state, courseRevision, now.version),
+              details: { views: now.views, summary: now.summary },
+              totalSteps: lesson.steps.length,
             })
           }
           return
@@ -151,8 +178,8 @@ export function LessonWorkspace({
           setJourney(cloudRestored)
           setStatus('resumed')
           try {
-            await guestStore(localStorage).clear(lesson.id)
-            await guestStore(localStorage).save(
+            await learnerStore(localStorage, ownerId).clear(lesson.id)
+            await learnerStore(localStorage, ownerId).save(
               snapshot(cloudRestored.state, courseRevision, cloudRestored.version),
               { views: cloudRestored.views, summary: cloudRestored.summary },
             )
@@ -167,6 +194,11 @@ export function LessonWorkspace({
           localJourney.state.completedStepIds.length !== cloudRestored.state.completedStepIds.length ||
           localJourney.state.attempts.length !== cloudRestored.state.attempts.length
 
+        if (!differs && cloudRestored.version > localJourney.version) {
+          // Same milestone, but the account copy is newer. Later saves must build on its version.
+          latest.current = { ...latest.current, version: Math.max(latest.current.version, cloudRestored.version) }
+          setJourney(latest.current)
+        }
         if (differs) {
           setCloudConflict({
             local: localJourney,
@@ -182,10 +214,11 @@ export function LessonWorkspace({
     void syncFromCloud()
     return () => {
       cancelled = true
-      if (cloudSyncRef.current) clearTimeout(cloudSyncRef.current)
+      saver.current = null
+      account.close()
       setSoundEnabled(false)
     }
-  }, [lesson, courseRevision, isRealAuthenticated])
+  }, [lesson, courseRevision, isRealAuthenticated, ownerId])
 
   useEffect(() => {
     if (!expanded || !canvas.current) return
@@ -218,7 +251,7 @@ export function LessonWorkspace({
     if (status !== 'conflict') {
       const snap = snapshot(next.state, courseRevision, next.version)
       try {
-        void guestStore(localStorage)
+        void learnerStore(localStorage, ownerId)
           .save(snap, {
             views: next.views,
             summary: next.summary,
@@ -231,18 +264,11 @@ export function LessonWorkspace({
       }
 
       if (isRealAuthenticated && !cloudConflict) {
-        if (cloudSyncRef.current) clearTimeout(cloudSyncRef.current)
-        cloudSyncRef.current = setTimeout(() => {
-          void fetch(`/api/progress/checkpoints/${encodeURIComponent(lesson.id)}`, {
-            method: 'PUT',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              checkpoint: snap,
-              details: { views: next.views, summary: next.summary },
-              totalSteps: lesson.steps.length,
-            }),
-          }).catch(() => undefined)
-        }, 400)
+        saver.current?.save({
+          checkpoint: snap,
+          details: { views: next.views, summary: next.summary },
+          totalSteps: lesson.steps.length,
+        })
       }
     }
     if (sound && action.type !== 'requestHint') {
@@ -290,7 +316,7 @@ export function LessonWorkspace({
   async function startOver() {
     restart.current?.close()
     try {
-      await guestStore(localStorage).clear(lesson.id)
+      await learnerStore(localStorage, ownerId).clear(lesson.id)
       setStatus('ready')
     } catch {
       setStatus('unsaved')
@@ -395,6 +421,26 @@ export function LessonWorkspace({
                   'Progress can’t be saved in this browser. You can continue in this tab.',
                   'इस ब्राउज़र में आपका काम सेव नहीं हो पा रहा है। आप इसी टैब में आगे बढ़ सकते हैं।',
                 )}
+        </div>
+      )}
+      {accountSave !== 'saved' && status !== 'conflict' && (
+        <div className="lp-notice flex flex-wrap items-center gap-x-3 gap-y-1" lang={locale} role="status" data-testid="account-save-notice">
+          <span>
+            {accountSave === 'conflict'
+              ? text(
+                  'Your account has newer progress for this lesson. Reload to choose which to keep.',
+                  'आपके खाते में इस लेसन की नई प्रगति है। पेज रीलोड करके चुनें कि कौन-सी रखनी है।',
+                )
+              : text(
+                  'Couldn’t save to your account. Your work is still on this device.',
+                  'आपके खाते में सेव नहीं हो पाया। आपका काम इस डिवाइस पर सुरक्षित है।',
+                )}
+          </span>
+          {accountSave === 'failed' && (
+            <button type="button" className="min-h-11 font-semibold underline" onClick={() => void saver.current?.flush()}>
+              {text('Try again', 'फिर से कोशिश करें')}
+            </button>
+          )}
         </div>
       )}
       <LiveAllowanceStrip session={session} locale={locale} className="mx-4 mt-2 sm:mx-6" />
@@ -523,24 +569,8 @@ export function LessonWorkspace({
                       setRightTab('task')
                     }
                   }}
-                  onSpeakCaption={({ text: spoken, locale: spokenLocale }) => {
-                    const lang = spokenLocale.startsWith('hi') ? 'hi' : 'en'
-                    const voice = deviceVoice(lang)
-                    if (voice) void playDeviceVoice(spoken, voice)
-                  }}
-                  onRequireAuth={(reason) => {
-                    if (signInAvailable) {
-                      let savedDraft: string | undefined
-                      try {
-                        savedDraft = sessionStorage.getItem(`jigyasa.mentor.draft.${lesson.id}`) ?? undefined
-                      } catch {
-                        savedDraft = undefined
-                      }
-                      setSignInGate({ open: true, reason, draft: savedDraft })
-                    } else {
-                      setAuthNotice(reason)
-                    }
-                  }}
+                  onRequireAuth={requireAuth}
+                  {...voice}
                 />
               </div>
             </div>
@@ -599,8 +629,8 @@ export function LessonWorkspace({
                   latest.current = chosen
                   setJourney(chosen)
                   try {
-                    await guestStore(localStorage).clear(lesson.id)
-                    await guestStore(localStorage).save(
+                    await learnerStore(localStorage, ownerId).clear(lesson.id)
+                    await learnerStore(localStorage, ownerId).save(
                       snapshot(chosen.state, courseRevision, chosen.version),
                       { views: chosen.views, summary: chosen.summary },
                     )
@@ -628,24 +658,21 @@ export function LessonWorkspace({
                   setJourney(nextLocal)
                   const snap = snapshot(nextLocal.state, courseRevision, bumpedVersion)
                   try {
-                    await guestStore(localStorage).clear(lesson.id)
-                    await guestStore(localStorage).save(snap, {
+                    await learnerStore(localStorage, ownerId).clear(lesson.id)
+                    await learnerStore(localStorage, ownerId).save(snap, {
                       views: nextLocal.views,
                       summary: nextLocal.summary,
                     })
                   } catch {
                     // Ignore
                   }
-                  void fetch(`/api/progress/checkpoints/${encodeURIComponent(lesson.id)}`, {
-                    method: 'PUT',
-                    headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify({
-                      checkpoint: snap,
-                      details: { views: nextLocal.views, summary: nextLocal.summary },
-                      totalSteps: lesson.steps.length,
-                      forceOverwrite: true,
-                    }),
+                  saver.current?.save({
+                    checkpoint: snap,
+                    details: { views: nextLocal.views, summary: nextLocal.summary },
+                    totalSteps: lesson.steps.length,
+                    forceOverwrite: true,
                   })
+                  void saver.current?.flush()
                   emitLearningToast({
                     tone: 'success',
                     title: text('Synced this device to account', 'इस डिवाइस की प्रगति सेव हुई'),
