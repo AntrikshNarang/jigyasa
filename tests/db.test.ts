@@ -231,6 +231,7 @@ describe('DB helpers, IST rollover, and visibility validation', () => {
     expect(slugs).toContain('quadratic-equations-en')
     expect(slugs).toContain('chemical-reactions-balancing-hi')
     expect(slugs).toContain('binary-search-recursion-hinglish')
+    expect(slugs).toContain('dns-tls-cdn-en')
     expect(bundled.every(c => c.visibility === 'curated')).toBe(true)
   })
 })

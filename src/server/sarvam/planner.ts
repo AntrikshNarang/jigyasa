@@ -690,10 +690,14 @@ export function reviewSection(
   const wrongLabels = draft.wrongAnswers.map(w => plain(w))
   const labels = [answer, ...wrongLabels]
 
-  // Reject overlong fields instead of silently truncating mid-sentence, and reject inline A)/B)/C) lists or prompt leaks
+  // Reject overlong fields or mid-sentence xgrammar cutoffs instead of silently truncating,
+  // and reject inline A)/B)/C) lists or prompt leaks.
+  const truncatedQuestion =
+    rawQuestion.length > 220 && !/[?.!।'"”’)\]]$/.test(rawQuestion)
   if (
     rawLesson.length > 940 ||
     rawQuestion.length > 315 ||
+    truncatedQuestion ||
     rawExplanation.length > 590 ||
     labels.some(l => l.length > 158) ||
     INLINE_CHOICE_LIST_RE.test(rawQuestion) ||

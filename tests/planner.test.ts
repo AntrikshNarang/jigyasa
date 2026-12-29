@@ -920,5 +920,15 @@ describe('P_D_parallel_split planner upgrades & Inline Section Mentor', () => {
       { objectiveId: 's1', objectiveTitle: 'Aperture', locale: 'en' },
     )
     expect(overlong.ok).toBe(false)
+
+    const midSentenceCutoff = reviewSection(
+      {
+        ...base,
+        question:
+          'A browser requests https://testsite.org/assets/logo.png. The DNS resolver returns the IP address of the nearest CDN edge server, for example 203.0.113.5. The browser then initiates a TLS handshake with that edge server. What happens next if the logo.png file is already cached at',
+      },
+      { objectiveId: 's1', objectiveTitle: 'CDN', locale: 'en' },
+    )
+    expect(midSentenceCutoff.ok).toBe(false)
   })
 })
