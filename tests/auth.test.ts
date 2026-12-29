@@ -46,11 +46,11 @@ describe('#10 Supabase OAuth config & open-redirect protection', () => {
     expect(isSupabaseConfigured({})).toBe(false)
     expect(
       getSupabasePublicConfig({
-        NEXT_PUBLIC_SUPABASE_PROJECT_ID: 'jcqzukhfufsotpxphftj',
+        NEXT_PUBLIC_SUPABASE_PROJECT_ID: 'demo-project-ref',
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'public-anon-demo-key',
       }),
     ).toEqual({
-      url: 'https://jcqzukhfufsotpxphftj.supabase.co',
+      url: 'https://demo-project-ref.supabase.co',
       anonKey: 'public-anon-demo-key',
     })
     expect(
@@ -150,8 +150,8 @@ describe('#10 Supabase session mapping & fail-closed offline behavior', () => {
 
   test('hasSupabaseAuthCookie detects Supabase auth cookies and ignores unrelated cookies', () => {
     expect(hasSupabaseAuthCookie(['theme', 'jigyasa-dev-learner'])).toBe(false)
-    expect(hasSupabaseAuthCookie(['sb-jcqzukhfufsotpxphftj-auth-token'])).toBe(true)
-    expect(hasSupabaseAuthCookie(['sb-jcqzukhfufsotpxphftj-auth-token.0'])).toBe(true)
+    expect(hasSupabaseAuthCookie(['sb-demo-project-ref-auth-token'])).toBe(true)
+    expect(hasSupabaseAuthCookie(['sb-demo-project-ref-auth-token.0'])).toBe(true)
   })
 
   test('getServerAuthSession returns guest cleanly with zero network calls when Supabase is unconfigured', async () => {

@@ -1,8 +1,10 @@
 # Jigyasa
 
-**An interactive, multilingual AI mentor that teaches in the language you think in.**
+**An interactive, voice-enabled multilingual AI learning studio that teaches in the language you think in.**
 
-Jigyasa is an active-learning platform built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) in the **Learn a New Skill** track. Instead of passive walls of text, learners explore live interactive simulations, build custom multi-module courses in English, Hindi, and Hinglish, drag and edit diagrams alongside a grounded AI mentor, and practise with verified step-by-step checks.
+**Live Demo:** [https://jigyasa-sarvam.netlify.app/](https://jigyasa-sarvam.netlify.app/) · **Privacy Policy:** [/privacy](https://jigyasa-sarvam.netlify.app/privacy)
+
+Jigyasa is an active-learning platform built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) in the **Learn a New Skill** track. Instead of passive walls of English-only text, learners manipulate live visual simulations, generate verified multi-module courses across **12 Indian languages and Hinglish**, speak questions in **11 Indian languages**, listen with selectable Sarvam AI voices (**Ritu** & **Shubh**), and edit interactive diagrams alongside a grounded AI mentor.
 
 ---
 
@@ -16,31 +18,41 @@ Imagine learning load balancing and asking *"Agar Server A down ho gaya toh?"* �
 
 ```mermaid
 flowchart LR
-    Learner[Learner · EN / HI / Hinglish] --> UI[Next.js 16 App Router UI]
+    Learner[Learner · 12 Indian Languages + Voice] --> UI[Next.js 16 App Router UI]
     UI --> Free[Free Guest Path · ₹0]
     UI --> Auth[Supabase Google OAuth · SSR Cookies]
-    Free --> Sim[Interactive Simulators + Curated Courses]
+    Free --> Sim[3 Guided Simulators + 7 Curated Courses + 9 Visual Labs]
     Auth --> Gate[withPaidGate · Atomic Postgres Quotas + Burst Guard]
-    Gate --> Sarvam105B[Sarvam-105B · Course Planner, In-Lesson & Flow Mentor]
-    Gate --> Speech[Sarvam Saaras STT & Bulbul TTS · Cached Replay]
-    Auth --> DB[(Supabase Postgres · Strict RLS)]
+    Gate --> Sarvam105B[Sarvam-105B · Course Studio, Flow & In-Lesson Mentors]
+    Gate --> Translate[Sarvam Translate / Mayura · 12-Language Cached Translation]
+    Gate --> Speech[Saaras v4 STT + Bulbul v4 Flash TTS · Ritu & Shubh]
+    Auth --> DB[(Supabase Postgres · FORCE RLS)]
 ```
+
+---
+
+## Sarvam AI Stack Used
+
+| Sarvam Product / Model | Endpoint | What It Powers in Jigyasa |
+| --- | --- | --- |
+| **Sarvam-105B** | `v2/chat/completions` | Multi-module Course Planner, parallel section & React Flow diagram generation, blind answer-leak verification, anti-spoiler Section Tutor, In-Lesson Mentor, two-stage decision-routed Flow Mentor (patch/replace/explain/clarify), and Prompt-to-Visual live lessons |
+| **Saaras v4** (`codemix`) | `speech-to-text` | Unified 11-Indian-language + Auto voice question composer across Guided Lessons, Course Studio, and Open Sandbox with editable transcript confirmation before sending |
+| **Bulbul v4 Flash** | `text-to-speech` | On-demand section narration and AI mentor reply read-aloud across 11 Indian languages with user-selectable **Ritu** (`ritu_hi_edtech`, female default) & **Shubh** (`shubh_enhi_companion`, male) voices in `/profile` and cached replay |
+| **Mayura / Sarvam Translate** | `translate` | On-demand, Postgres-cached translation of full course outlines and individual sections across 12 Indian languages (`en`, `hi`, `hinglish`, `bn`, `gu`, `kn`, `ml`, `mr`, `od`, `pa`, `ta`, `te`) |
 
 ---
 
 ## What Is Built Today
 
-- **Unified Course Studio (`/courses/plan`)**: Goal intake in English, हिन्दी, and Hinglish → editable multi-module outlines → parallel verified section generation (lessons, interactive React Flow diagrams, KaTeX equation steppers, blind answer-leak verification) + sticky desktop / mobile bottom-sheet **Inline AI Tutor & Flow Mentor** + session-only draggable diagrams with one-click layout reset.
-- **Public Catalog (`/explore`) & Curated Courses**: Interactive guided Load Balancing course, **7 human-audited Tier-A curated courses** across System Design (DNS/TLS/CDN), Algebra, Physics, Probability, Chemistry (हिन्दी), Algorithms (Hinglish), and Git, plus community-published courses (`private → public` permanent publishing) and real-time keyword search & category/language filtering.
-- **Interactive Visual Lab (`/lab`)**:
-  - **9 plug-and-play Visual Skills** (`ActivityRegistry`) covering Load Balancing, Equivalent Fractions, Right Triangles, Constant-Speed Motion, Animal Cell, Compound Interest, India Tax Slabs, Chemical Balancing (`KaTeX + mhchem`), and Molecular Bonds (`SmilesDrawer`).
-  - **Open Sandbox** with a two-stage decision-routed **Flow Mentor** (patch, replace, clarify, explain, undo) and **Live Mini Agent** (dev sandbox).
-- **Guided Lesson Player (`/lessons/lb-health`)**: Full **Learn → Draw → Test** bilingual (EN/HI) deterministic simulation with monotonic `sceneRevision` guards, explicit mentor Apply cards, and zero-cost guest checkpoints.
-- **Auth, Persistence, Quotas & Community (`/profile`, `/leaderboard`)**:
-  - Server-verified Google OAuth via `@supabase/ssr` (`getUser()` JWT verification) with **Sign-In-at-Intent** preserving unsent drafts across login.
-  - Strict Postgres Row-Level Security (`FORCE ROW LEVEL SECURITY`) across learner profiles, courses, enrollments, checkpoints, mentor threads, activity events, and usage ledgers.
-  - Atomic Postgres budget reservations (`reserve_paid_budget` / `settle_paid_budget`), per-user daily caps, rolling 60s burst protection, sliding-window API rate limits, and transparent daily allowance UI.
-  - Opt-in public `/leaderboard` and private `/profile` progress + allowance dashboard.
+- **Unified Course Studio (`/courses/plan`)**: Goal intake in **12 Indian languages & Hinglish** (`English`, `हिन्दी`, `Hinglish`, `বাংলা`, `ગુજરાતી`, `ಕನ್ನಡ`, `മലയാളം`, `मराठी`, `ଓଡ଼ିଆ`, `ਪੰਜਾਬੀ`, `தமிழ்`, `తెలుగు`) → editable multi-module outlines → parallel verified section generation (lessons, interactive React Flow diagrams with step-focus camera & fullscreen lightbox, KaTeX equation steppers, blind answer-leak checks) → on-demand 12-language **Sarvam Translate**, 11-language **Voice Ask + Listen**, sticky desktop / mobile bottom-sheet **Inline AI Tutor & Flow Mentor**, and session-only draggable diagrams.
+- **3 Interactive Guided Simulators (`/lessons`)**:
+  - **Computing — Load Balancing & Failover (`/lessons/lb-health`)**: Full **Learn → Draw → Test** bilingual (`EN`/`HI`) failover simulation with task narration, explicit mentor Apply cards, and voice mentor.
+  - **Maths — Equivalent Fractions & Visual Bars (`/lessons/fractions-visual`)**: Interactive fraction-strip slicer, hands-on `2/3 = 4/6` strip builder with live missing-piece / overshoot gap highlights, and visual comparison challenge (`EN`/`HI` + voice mentor).
+  - **Physics — Speed, Unit Conversion & Motion (`/lessons/motion-speed`)**: Animated constant-speed road track with per-second trail dots, hands-on `km/h → m/s` (`÷ 3.6`) `60 m` target challenge, and high-speed train prediction (`EN`/`HI` + voice mentor).
+- **Public Catalog (`/explore`) & Curated Courses**: All **3 guided interactive simulators**, **7 human-audited curated courses** across System Design (DNS/TLS/CDN), Algebra, Physics, Probability, Chemistry (हिन्दी), Algorithms (Hinglish), and Git, plus community-published courses (`private → public` permanent publishing) with real-time search and language/category filtering.
+- **Interactive Visual Lab (`/lab`)**: **9 plug-and-play Visual Skills**, **Open Sandbox** with two-stage decision-routed **Flow Mentor** (voice + text, patch/replace/clarify/explain/undo), and **Prompt-to-Visual AI** live lesson generator.
+- **Auth, Voice Settings, Quotas & Leaderboard (`/profile`, `/leaderboard`)**:
+  - Server-verified Google OAuth via `@supabase/ssr` (`getUser()` JWT verification), `/profile` **Voice & learning preferences** (**Ritu** Female vs **Shubh** Male with live sample preview), strict Postgres `FORCE ROW LEVEL SECURITY`, server-derived leaderboard points, atomic Postgres budget reservations (`₹15/user/day`, `₹250` global cap), Sarvam API key round-robin + automatic failover (`SARVAM_KEY`, `SARVAM_KEY_2`), and an instant `PAID_FEATURES_ENABLED=0` kill switch.
 
 ---
 
@@ -94,7 +106,8 @@ Open [http://localhost:3000](http://localhost:3000):
 
 | Variable | Required | Scope | Purpose |
 | --- | --- | --- | --- |
-| `SARVAM_KEY` | For live AI | Server only | Sarvam API key (`sarvam-105b`, `saaras:v4`, `bulbul:v4-flash`, `mayura`/`translate`) |
+| `SARVAM_KEY` | For live AI | Server only | Primary Sarvam API key (`sarvam-105b`, `saaras:v4`, `bulbul:v4-flash`, `mayura`/`translate`) |
+| `SARVAM_KEY_2` | Optional | Server only | Secondary Sarvam API key — enables automatic round-robin load balancing and quota/rate-limit failover |
 | `NEXT_PUBLIC_SUPABASE_URL` | For Auth/DB | Public | Supabase project URL (or `http://127.0.0.1:54321` locally) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | For Auth/DB | Public | Supabase anon/publishable key (also accepts `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | For live quotas | Server only | Atomic Postgres quota RPCs & server-written translation caches (never expose to client!) |
