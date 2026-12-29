@@ -8,6 +8,7 @@ import {
   PlannedObjectiveSchema,
 } from '../../learning/contracts/course.ts'
 import { CheckpointV1Schema } from '../../learning/contracts/lesson.ts'
+import { VoicePresetIdSchema } from '../../learning/contracts/speech.ts'
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -90,6 +91,7 @@ export type SaveMentorThreadInput = z.infer<typeof SaveMentorThreadInputSchema>
 export const UpdateProfileInputSchema = z.strictObject({
   showOnLeaderboard: z.boolean().optional(),
   preferredLocale: LocaleSchema.optional(),
+  preferredVoice: VoicePresetIdSchema.optional(),
 })
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>
 

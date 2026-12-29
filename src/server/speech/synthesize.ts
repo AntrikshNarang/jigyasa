@@ -1,9 +1,10 @@
 import type { PaidGateErrorCode } from '../../learning/contracts/auth.ts'
-import type {
-  AudioCacheKey,
-  SpeechAudioPayload,
-  SpeechSynthesizeRequest,
-  SpeechSynthesizeResponse,
+import {
+  resolveTtsSpeaker,
+  type AudioCacheKey,
+  type SpeechAudioPayload,
+  type SpeechSynthesizeRequest,
+  type SpeechSynthesizeResponse,
 } from '../../learning/contracts/speech.ts'
 import { withPaidGate, type PaidGatePolicy } from '../policy/gateway.ts'
 import { estimateSynthesizeInr, synthesizeSpeech, TTS_MODEL, TTS_VOICE } from '../sarvam/speech.ts'
@@ -61,8 +62,9 @@ export function createSynthesizer(deps: {
     const glossary = glossaryForLesson(request.lessonId)
     if (!glossary && request.lessonId !== CUSTOM_COURSE) return fail('UNAVAILABLE')
     const dictRevision = glossary?.dictRevision ?? 'none'
+    const voice = request.voice ? resolveTtsSpeaker(request.voice) : (deps.voice ?? TTS_VOICE)
     const key: AudioCacheKey = {
-      text: request.text, model: TTS_MODEL, voice: deps.voice ?? TTS_VOICE, locale: request.locale, dictRevision, scope: 'private',
+      text: request.text, model: TTS_MODEL, voice, locale: request.locale, dictRevision, scope: 'private',
     }
     const publicAudio = published.get(cacheId({ ...key, scope: 'public' })) ?? null
     let claimed: string | null = null

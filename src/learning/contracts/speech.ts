@@ -67,6 +67,42 @@ export type SpeechLanguageInput = z.infer<typeof SpeechLanguageInputSchema>
 export const TtsLanguageSchema = z.enum(SARVAM_SPEECH_LANGUAGE_CODES)
 export type TtsLanguage = z.infer<typeof TtsLanguageSchema>
 
+export const VOICE_PRESET_IDS = ['ritu', 'shubh'] as const
+export const VoicePresetIdSchema = z.enum(VOICE_PRESET_IDS)
+export type VoicePresetId = z.infer<typeof VoicePresetIdSchema>
+export const DEFAULT_VOICE_PRESET: VoicePresetId = 'ritu'
+
+export interface VoicePresetMeta {
+  id: VoicePresetId
+  /** Verified Bulbul v4 Flash speaker ID. */
+  speaker: string
+  label: string
+  gender: 'female' | 'male'
+  tagline: string
+}
+
+export const VOICE_PRESETS: readonly VoicePresetMeta[] = [
+  {
+    id: 'ritu',
+    speaker: 'ritu_hi_edtech',
+    label: 'Ritu',
+    gender: 'female',
+    tagline: 'Warm female tutor voice (Default)',
+  },
+  {
+    id: 'shubh',
+    speaker: 'shubh_enhi_companion',
+    label: 'Shubh',
+    gender: 'male',
+    tagline: 'Clear male companion voice',
+  },
+] as const
+
+export function resolveTtsSpeaker(preset?: VoicePresetId | null): string {
+  const found = preset ? VOICE_PRESETS.find(v => v.id === preset) : undefined
+  return found?.speaker ?? VOICE_PRESETS[0].speaker
+}
+
 export const VoiceTurnStateSchema = z.enum([
   'idle',
   'listening',
@@ -137,6 +173,7 @@ export const SpeechSynthesizeRequestSchema = z.strictObject({
   lessonId: ShortIdSchema,
   scriptRevision: ShortIdSchema,
   idempotencyKey: ShortIdSchema,
+  voice: VoicePresetIdSchema.optional(),
 })
 export type SpeechSynthesizeRequest = z.infer<typeof SpeechSynthesizeRequestSchema>
 
@@ -205,5 +242,6 @@ export interface SpeakCaptionPayload {
   locale: TtsLanguage
   scriptRevision: string
   scope: 'public' | 'private'
+  voice?: VoicePresetId
   label?: z.infer<typeof LabelSchema>
 }
