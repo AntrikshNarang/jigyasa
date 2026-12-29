@@ -4,7 +4,7 @@ import 'katex/dist/katex.min.css'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Bot, ChevronDown, Loader2, Send, Sparkles } from 'lucide-react'
-import type { ExpandedSection, SectionAskResponse } from '../../learning/contracts/course'
+import type { CourseLanguage, ExpandedSection, SectionAskResponse } from '../../learning/contracts/course'
 import { normalizeKatex } from '../../learning/latex'
 import { emitQuotaExceededToast } from '../canvas/FeedbackToast'
 import { newId } from './storage'
@@ -58,6 +58,7 @@ interface TutorTurn {
 export function SectionMentor({
   courseId,
   courseGoal,
+  courseLanguage,
   section,
   solved,
   canAskLive,
@@ -66,6 +67,7 @@ export function SectionMentor({
 }: {
   courseId?: string
   courseGoal: string
+  courseLanguage?: CourseLanguage
   section: ExpandedSection
   solved: boolean
   canAskLive: boolean
@@ -185,6 +187,7 @@ export function SectionMentor({
           correctOptionLabel: correctLabel,
           solved,
           locale: section.locale,
+          ...(courseLanguage ? { courseLanguage } : {}),
           question: trimmed,
           ...(history.length > 0 ? { history } : {}),
           idempotencyKey: newId(),

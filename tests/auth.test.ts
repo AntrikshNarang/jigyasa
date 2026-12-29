@@ -7,10 +7,13 @@ import {
   safeReturnTo,
 } from '../src/server/auth/config.ts'
 import {
+  createPaidDisabledPolicy,
   getServerAuthSession,
   hasSupabaseAuthCookie,
+  isPaidFeaturesDisabled,
   mapSupabaseUserToSession,
 } from '../src/server/auth/supabase.ts'
+import { withPaidGate } from '../src/server/policy/gateway.ts'
 
 describe('#10 Supabase OAuth config & open-redirect protection', () => {
   test('safeReturnTo allows safe relative app paths and blocks open redirects & auth loops', () => {
@@ -154,5 +157,35 @@ describe('#10 Supabase session mapping & fail-closed offline behavior', () => {
   test('getServerAuthSession returns guest cleanly with zero network calls when Supabase is unconfigured', async () => {
     const session = await getServerAuthSession({})
     expect(session).toEqual({ status: 'guest' })
+  })
+
+  test('PAID_FEATURES_ENABLED=0 kill switch blocks paid execution immediately without touching provider', async () => {
+    expect(isPaidFeaturesDisabled({})).toBe(false)
+    expect(isPaidFeaturesDisabled({ PAID_FEATURES_ENABLED: '1' })).toBe(false)
+    expect(isPaidFeaturesDisabled({ PAID_FEATURES_ENABLED: '0' })).toBe(true)
+    expect(isPaidFeaturesDisabled({ PAID_FEATURES_ENABLED: 'false' })).toBe(true)
+    expect(isPaidFeaturesDisabled({ PAID_FEATURES_ENABLED: 'OFF' })).toBe(true)
+
+    let executed = false
+    const policy = createPaidDisabledPolicy({
+      status: 'authenticated',
+      userId: 'user-123',
+      displayName: 'Test Learner',
+      provider: 'google',
+    })
+    const res = await withPaidGate(
+      {
+        operation: 'mentor_turn',
+        idempotencyKey: 'kill-switch-check',
+        estimatedMaxInr: 0.05,
+        execute: async () => {
+          executed = true
+          return { result: 'should-not-run' }
+        },
+      },
+      policy,
+    )
+    expect(executed).toBe(false)
+    expect(res).toEqual({ ok: false, code: 'PAID_DISABLED', fallback: 'guided' })
   })
 })

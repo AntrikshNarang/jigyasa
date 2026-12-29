@@ -21,6 +21,7 @@ import { writeGoal } from '../planner/storage.ts'
 import { NetworkCanvas } from './network/NetworkCanvas.tsx'
 import { SignInGate } from '../auth/SignInGate.tsx'
 import { MentorPanel } from '../mentor/MentorPanel.tsx'
+import { LiveAllowanceStrip } from '../usage/LiveAllowanceStrip.tsx'
 import { visualSkillRegistry } from './registry.ts'
 import { MiniAgentLab } from './sandbox/MiniAgentLab.tsx'
 import { OpenCanvasSandbox } from './sandbox/OpenCanvasSandbox.tsx'
@@ -214,18 +215,18 @@ export function LabDemo({
 
   return (
     <main className="mx-auto max-w-7xl space-y-3 px-4 py-3.5 sm:px-6 lg:px-8">
-      {/* Compact Header + Workspace Switcher + Utility Controls */}
+      {/* Compact Header + 2-Mode Studio Switcher + Utility Controls */}
       <div className="flex flex-col gap-2.5 border-b border-border pb-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-start lg:gap-5">
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-[1.75rem]">
-            {locale === 'hi' ? 'इंटरैक्टिव विज़ुअल लैब' : 'Interactive Visual Lab'}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 lg:justify-start lg:gap-5">
+          <h1 className="font-display text-xl font-semibold tracking-[-0.025em] text-ink sm:text-[1.75rem]">
+            {locale === 'hi' ? 'विज़ुअल लैब' : 'Visual Lab'}
           </h1>
 
-          {/* Top-level Lab Workspace Switcher */}
+          {/* Clean 2-Mode Switcher: Simulations | Canvas Studio */}
           <div
             role="group"
             aria-label="Lab workspace"
-            className="inline-flex flex-wrap items-center gap-1 rounded-control border border-border bg-surface-muted p-1"
+            className="inline-flex items-center gap-1 rounded-control border border-border bg-surface-muted p-1"
           >
             <button
               type="button"
@@ -240,48 +241,34 @@ export function LabDemo({
               )}
             >
               <Layers className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {locale === 'hi' ? `विज़ुअल कौशल (${skills.length})` : `Visual Skills (${skills.length})`}
+              {locale === 'hi' ? `सिम्युलेशन (${skills.length})` : `Simulations (${skills.length})`}
             </button>
             <button
               type="button"
               data-lab-workspace="sandbox"
-              aria-pressed={workspace === 'sandbox'}
+              aria-pressed={workspace === 'sandbox' || workspace === 'agent'}
               onClick={() => selectWorkspace('sandbox')}
               className={cn(
                 'inline-flex min-h-11 items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
-                workspace === 'sandbox'
+                workspace === 'sandbox' || workspace === 'agent'
                   ? 'bg-accent text-white'
                   : 'text-ink-muted hover:bg-surface hover:text-ink',
               )}
             >
               <Shapes className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {locale === 'hi' ? 'ओपन सैंडबॉक्स' : 'Open Sandbox'}
-            </button>
-            <button
-              type="button"
-              data-lab-workspace="agent"
-              aria-pressed={workspace === 'agent'}
-              onClick={() => selectWorkspace('agent')}
-              className={cn(
-                'inline-flex min-h-11 items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
-                workspace === 'agent'
-                  ? 'bg-accent text-white'
-                  : 'text-ink-muted hover:bg-surface hover:text-ink',
-              )}
-            >
-              <Bot className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {locale === 'hi' ? 'लाइव मिनी एजेंट' : 'Live Mini Agent'}
+              {locale === 'hi' ? 'कैनवास स्टूडियो' : 'Canvas Studio'}
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             aria-pressed={soundOn}
+            aria-label={soundOn ? (locale === 'hi' ? 'ध्वनि बंद करें' : 'Mute sound') : locale === 'hi' ? 'ध्वनि चालू करें' : 'Enable sound'}
             onClick={toggleSound}
             className={cn(
-              'inline-flex min-h-11 items-center gap-1.5 rounded-control border px-3 py-1.5 text-xs font-medium sm:text-sm',
+              'inline-flex min-h-11 items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-xs font-medium sm:px-3 sm:text-sm',
               soundOn
                 ? 'border-accent bg-surface-selected text-ink'
                 : 'border-border bg-surface text-ink-muted hover:text-ink',
@@ -292,7 +279,9 @@ export function LabDemo({
             ) : (
               <VolumeX className="h-4 w-4" aria-hidden="true" />
             )}
-            {soundOn ? (locale === 'hi' ? 'ध्वनि: चालू' : 'Sound: On') : locale === 'hi' ? 'ध्वनि: बंद' : 'Sound: Off'}
+            <span className="hidden sm:inline">
+              {soundOn ? (locale === 'hi' ? 'ध्वनि: चालू' : 'Sound: On') : locale === 'hi' ? 'ध्वनि: बंद' : 'Sound: Off'}
+            </span>
           </button>
 
           <div
@@ -307,27 +296,55 @@ export function LabDemo({
                 aria-pressed={locale === lang}
                 onClick={() => setLocale(lang)}
                 className={cn(
-                  'min-h-11 rounded-[8px] px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm',
+                  'min-h-11 rounded-[8px] px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 sm:text-sm',
                   locale === lang
                     ? 'bg-accent text-white'
                     : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                 )}
               >
-                {lang === 'en' ? 'English' : 'हिन्दी (Hindi)'}
+                {lang === 'en' ? 'English' : 'हिन्दी'}
               </button>
             ))}
           </div>
         </div>
       </div>
 
+      <LiveAllowanceStrip session={initialSession} locale={locale} />
+
       {workspace === 'skills' && (
         <>
-          {/* Subject Filter Pills + Build Course Bridge */}
+          {/* Compact Subject Filter (single select on mobile, pill strip on md+) + Build Course Bridge */}
           <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="flex items-center gap-2 text-xs font-medium text-ink-muted md:hidden">
+              <span className="sr-only">{locale === 'hi' ? 'विषय चुनें' : 'Filter by subject'}</span>
+              <select
+                value={subjectFilter}
+                aria-label={locale === 'hi' ? 'विषय फ़िल्टर' : 'Filter by subject'}
+                onChange={e => {
+                  const next = e.target.value as SubjectFilter
+                  setSubjectFilter(next)
+                  const match = SUBJECT_FILTERS.find(f => f.id === next)
+                  if (match && next !== 'all') {
+                    const nextList = skills.filter(s => match.matches.includes(s.subject))
+                    if (nextList.length > 0 && !nextList.some(s => s.id === activeSkillId)) {
+                      selectSkill(nextList[0].id)
+                    }
+                  }
+                }}
+                className="min-h-11 rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink"
+              >
+                {SUBJECT_FILTERS.map(filter => (
+                  <option key={filter.id} value={filter.id}>
+                    {locale === 'hi' ? filter.hi : filter.en}
+                  </option>
+                ))}
+              </select>
+            </label>
+
             <div
               role="group"
               aria-label={locale === 'hi' ? 'विषय फ़िल्टर' : 'Filter by subject'}
-              className="flex flex-wrap items-center gap-1.5"
+              className="hidden flex-wrap items-center gap-1.5 md:flex"
             >
               {SUBJECT_FILTERS.map(filter => (
                 <button
@@ -365,13 +382,14 @@ export function LabDemo({
                     experience: '',
                     minutes: 20,
                     locale,
+                    courseLanguage: locale,
                   })
                   router.push('/courses/plan?intent=goal')
                 }}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent hover:bg-surface-muted"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent hover:bg-surface-muted"
               >
                 <BookOpen className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                {locale === 'hi' ? 'इस विषय पर कोर्स बनाएँ' : 'Build a course on this topic'}
+                <span>{locale === 'hi' ? 'कोर्स बनाएँ' : 'Build course'}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
@@ -540,55 +558,98 @@ export function LabDemo({
         </>
       )}
 
-      {workspace === 'sandbox' && (
+      {(workspace === 'sandbox' || workspace === 'agent') && (
         <div className="space-y-3">
-          {process.env.NODE_ENV !== 'production' && !hasRealSession && (
-            <div className="flex justify-end">
+          {/* Unified Canvas Studio sub-bar: Diagram Canvas | Prompt-to-Visual AI Generator */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border bg-surface px-3 py-2">
+            <div role="group" aria-label="Canvas Studio tool" className="inline-flex items-center gap-1">
               <button
                 type="button"
-                data-testid="sandbox-dev-session-toggle"
-                aria-pressed={devSignedIn}
-                onClick={() => setDevSignedIn(v => !v)}
+                aria-pressed={workspace === 'sandbox'}
+                onClick={() => selectWorkspace('sandbox')}
                 className={cn(
-                  'min-h-11 rounded-control border px-3 py-1.5 text-xs font-medium transition-colors',
-                  devSignedIn
-                    ? 'border-mentor bg-surface-selected text-ink'
-                    : 'border-border bg-surface text-ink-muted hover:text-ink',
+                  'inline-flex min-h-10 items-center gap-1.5 rounded-control px-3 text-xs font-semibold transition-colors',
+                  workspace === 'sandbox'
+                    ? 'bg-surface-selected text-ink ring-1 ring-accent/40'
+                    : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                 )}
-                title="Local dev toggle to preview signed-in live flow mentor when JIGYASA_DEV_MENTOR=1"
               >
-                {devSignedIn ? 'Flow Mentor preview: Signed-In (Dev)' : 'Flow Mentor preview: Guest'}
+                <Shapes className="h-3.5 w-3.5" aria-hidden="true" />
+                {locale === 'hi' ? 'डायग्राम कैनवास + फ़्लो मेंटर' : 'Diagram Canvas + Flow Mentor'}
+              </button>
+              <button
+                type="button"
+                data-lab-workspace="agent"
+                aria-pressed={workspace === 'agent'}
+                onClick={() => selectWorkspace('agent')}
+                className={cn(
+                  'inline-flex min-h-10 items-center gap-1.5 rounded-control px-3 text-xs font-semibold transition-colors',
+                  workspace === 'agent'
+                    ? 'bg-surface-selected text-ink ring-1 ring-accent/40'
+                    : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+                )}
+              >
+                <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+                {locale === 'hi' ? 'प्रॉम्प्ट से विज़ुअल बनाएँ (AI)' : 'Prompt-to-Visual AI'}
               </button>
             </div>
-          )}
-          <OpenCanvasSandbox
-            locale={locale}
-            importedFlow={importedFlow}
-            session={labSession}
-            onRequireAuth={reason => {
-              if (signInAvailable) {
-                setSignInGate({ open: true, reason, returnTo: '/lab?tab=sandbox' })
-              } else {
-                emitLearningToast({
-                  tone: 'hint',
-                  title: locale === 'hi' ? 'साइन इन आवश्यक' : 'Sign in required',
-                  detail: reason,
-                })
-              }
-            }}
-          />
-        </div>
-      )}
+            <div className="flex flex-wrap items-center gap-2">
+              {process.env.NODE_ENV !== 'production' && !hasRealSession && workspace === 'sandbox' && (
+                <button
+                  type="button"
+                  data-testid="sandbox-dev-session-toggle"
+                  aria-pressed={devSignedIn}
+                  onClick={() => setDevSignedIn(v => !v)}
+                  className={cn(
+                    'min-h-10 rounded-control border px-3 py-1 text-xs font-medium transition-colors',
+                    devSignedIn
+                      ? 'border-mentor bg-surface-selected text-ink'
+                      : 'border-border bg-page text-ink-muted hover:text-ink',
+                  )}
+                  title="Local dev toggle to preview signed-in live flow mentor when JIGYASA_DEV_MENTOR=1"
+                >
+                  {devSignedIn ? 'Flow Mentor preview: Signed-In (Dev)' : 'Flow Mentor preview: Guest'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => router.push('/courses/plan?intent=goal')}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-page px-3 text-xs font-semibold text-ink hover:border-accent hover:bg-surface-muted"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                <span>{locale === 'hi' ? 'पूरा कोर्स बनाएँ' : 'Turn into full course'}</span>
+              </button>
+            </div>
+          </div>
 
-      {workspace === 'agent' && (
-        <MiniAgentLab
-          locale={locale}
-          onOpenInSandbox={flow => {
-            setImportedFlow(flow)
-            selectWorkspace('sandbox')
-            playSoundCue('connect')
-          }}
-        />
+          {workspace === 'sandbox' ? (
+            <OpenCanvasSandbox
+              locale={locale}
+              importedFlow={importedFlow}
+              session={labSession}
+              onRequireAuth={reason => {
+                if (signInAvailable) {
+                  setSignInGate({ open: true, reason, returnTo: '/lab?tab=sandbox' })
+                } else {
+                  emitLearningToast({
+                    tone: 'hint',
+                    title: locale === 'hi' ? 'साइन इन आवश्यक' : 'Sign in required',
+                    detail: reason,
+                  })
+                }
+              }}
+            />
+          ) : (
+            <MiniAgentLab
+              locale={locale}
+              onOpenInSandbox={flow => {
+                setImportedFlow(flow)
+                selectWorkspace('sandbox')
+                playSoundCue('connect')
+              }}
+            />
+          )}
+        </div>
       )}
 
       <SignInGate

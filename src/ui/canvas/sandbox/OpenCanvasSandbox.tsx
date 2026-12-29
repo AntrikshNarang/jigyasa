@@ -229,7 +229,7 @@ function InnerOpenCanvasSandbox({
     setHighlightedNodeIds([])
     setSelectedNodeId(null)
     setSelectedEdgeId(null)
-    setTimeout(() => void fitView({ padding: 0.2 }), 50)
+    setTimeout(() => void fitView({ padding: 0.14 }), 50)
   }, [importedFlow, fitView])
 
   const flowSnapshot = useMemo<FlowSnapshot>(
@@ -331,7 +331,7 @@ function InnerOpenCanvasSandbox({
     setSelectedNodeId(null)
     setSelectedEdgeId(null)
     playSoundCue('reset')
-    setTimeout(() => void fitView({ padding: 0.2, duration: 200 }), 50)
+    setTimeout(() => void fitView({ padding: 0.14, duration: 200 }), 50)
   }
 
   function handleApplyMentorPatch(patch: FlowPatch) {
@@ -386,7 +386,7 @@ function InnerOpenCanvasSandbox({
       title: locale === 'hi' ? 'आरेख अपडेट हो गया ✓' : 'Diagram updated ✓',
       detail: patch.summary,
     })
-    setTimeout(() => void fitView({ padding: 0.2, duration: 200 }), 60)
+    setTimeout(() => void fitView({ padding: 0.14, duration: 200 }), 60)
   }
 
   function handleReplaceMentorFlow(proposal: ReplaceFlowProposal) {
@@ -415,7 +415,7 @@ function InnerOpenCanvasSandbox({
       title: locale === 'hi' ? 'नया आरेख लागू हो गया ✓' : 'New diagram applied ✓',
       detail: proposal.title,
     })
-    setTimeout(() => void fitView({ padding: 0.2, duration: 200 }), 60)
+    setTimeout(() => void fitView({ padding: 0.14, duration: 200 }), 60)
   }
 
   function handleDragStart(event: DragEvent<HTMLButtonElement>, kind: GenericNodeKind) {
@@ -455,7 +455,7 @@ function InnerOpenCanvasSandbox({
     setSelectedNodeId(null)
     setSelectedEdgeId(null)
     playSoundCue('tick')
-    setTimeout(() => void fitView({ padding: 0.2 }), 50)
+    setTimeout(() => void fitView({ padding: 0.14 }), 50)
   }
 
   const selectedNode = nodes.find(n => n.id === selectedNodeId) ?? null
@@ -643,7 +643,7 @@ function InnerOpenCanvasSandbox({
               }}
               connectionMode={ConnectionMode.Loose}
               fitView
-              fitViewOptions={{ padding: 0.2 }}
+              fitViewOptions={{ padding: 0.14, maxZoom: 1.08 }}
               zoomOnScroll={false}
             >
               <Background color="#514743" gap={22} size={1} />

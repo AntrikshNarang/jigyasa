@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import { CircleCheck, Lightbulb } from 'lucide-react'
 import type { ExpandedSection } from '../../learning/contracts/course'
 import type { InteractiveFlow } from '../../learning/skills/runtime-schema'
+import { playSoundCue } from '../canvas/sound'
 import { cn } from '../cn'
 import type { PlannerCopy } from './copy'
 import { Listen } from './Listen'
@@ -92,7 +93,10 @@ export function SectionPractice({
     <form className="mt-6" onSubmit={event => {
       event.preventDefault()
       if (solved) return onNext()
-      if (choice) onProgress({ ...progress, firstAttempt: progress.firstAttempt ?? choice, lastAttempt: choice })
+      if (choice) {
+        playSoundCue(choice === section.correctOptionId ? 'correct' : 'error')
+        onProgress({ ...progress, firstAttempt: progress.firstAttempt ?? choice, lastAttempt: choice })
+      }
     }}>
       <fieldset className="min-w-0">
         <legend className="mb-4 font-display text-2xl font-medium leading-snug">{section.predictionQuestion}</legend>

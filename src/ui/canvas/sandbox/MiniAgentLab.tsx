@@ -151,8 +151,9 @@ function InteractiveFlowPreview({
         edges={edges}
         nodeTypes={GENERIC_FLOW_NODE_TYPES}
         fitView
-        fitViewOptions={{ padding: 0.2 }}
+        fitViewOptions={{ padding: 0.14 }}
         zoomOnScroll={false}
+        nodesDraggable={false}
         nodesConnectable={false}
       >
         <Background color="#514743" gap={22} size={1} />

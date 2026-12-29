@@ -24,6 +24,7 @@ import { emitLearningToast } from '../canvas/FeedbackToast'
 import { playSoundCue, setSoundEnabled } from '../canvas/sound'
 import { MentorPanel } from '../mentor/MentorPanel'
 import { SignInGate } from '../auth/SignInGate'
+import { LiveAllowanceStrip } from '../usage/LiveAllowanceStrip'
 import { deviceVoice, playDeviceVoice } from '../planner/voice'
 import { allowed, stage, update, type Action, type Journey } from './journey'
 import { Results, TaskPanel } from './TaskPanel'
@@ -396,6 +397,7 @@ export function LessonWorkspace({
                 )}
         </div>
       )}
+      <LiveAllowanceStrip session={session} locale={locale} className="mx-4 mt-2 sm:mx-6" />
       <div className="lp-grid">
         <nav inert={expanded} className="lp-path" aria-label="Lesson path">
           <h2>Lesson path</h2>

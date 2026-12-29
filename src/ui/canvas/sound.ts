@@ -4,7 +4,7 @@
  * Lightweight zero-asset Web Audio API sound cue helper for interactive learning feedback.
  * Defaults to muted until the user enables sound (respects browser autoplay & classroom use).
  */
-export type SoundCue = 'tick' | 'connect' | 'correct' | 'close' | 'error' | 'reset'
+export type SoundCue = 'tick' | 'connect' | 'correct' | 'close' | 'error' | 'reset' | 'complete'
 
 let soundEnabled = false
 let audioCtx: AudioContext | null = null
@@ -79,6 +79,12 @@ export function playSoundCue(cue: SoundCue): void {
       case 'reset':
         playTone(ctx, 392, 0, 0.07, 0.06, 'sine')
         playTone(ctx, 329.6, 0.05, 0.08, 0.05, 'sine')
+        break
+      case 'complete':
+        playTone(ctx, 523.25, 0, 0.12, 0.09, 'sine')
+        playTone(ctx, 659.25, 0.09, 0.12, 0.09, 'sine')
+        playTone(ctx, 783.99, 0.18, 0.14, 0.1, 'sine')
+        playTone(ctx, 1046.5, 0.28, 0.28, 0.11, 'sine')
         break
     }
   } catch {

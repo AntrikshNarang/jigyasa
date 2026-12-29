@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   ArrowRight,
   BookOpen,
@@ -9,18 +10,28 @@ import {
   Globe,
   PlayCircle,
   PlusCircle,
+  Search,
   Sparkles,
+  Users,
+  X,
 } from 'lucide-react'
-import type { Course } from '../../learning/contracts/course'
+import type { Course, CourseLanguage } from '../../learning/contracts/course'
+import {
+  CONTENT_LANGUAGES,
+  formatContentLanguageLabel,
+  isContentLanguage,
+  toUiLocale,
+} from '../../learning/contracts/languages'
 import { APP_ROUTES } from '../../learning/contracts/registry'
 import type { StoredCourseSummary, StoredEnrollmentWithCourse } from '../../server/db/courses'
 import { visualSkillRegistry } from '../canvas/registry'
 import { cn } from '../cn'
+import { writeGoal } from '../planner/storage'
 
-type LangFilter = 'all' | 'en' | 'hi' | 'hinglish'
+type LangFilter = 'all' | CourseLanguage
 type KindFilter = 'all' | 'guided' | 'curated' | 'community'
 
-const LANG_OPTIONS: readonly { id: LangFilter; label: string }[] = [
+const QUICK_LANG_OPTIONS: readonly { id: LangFilter; label: string }[] = [
   { id: 'all', label: 'All languages' },
   { id: 'en', label: 'English' },
   { id: 'hi', label: 'हिन्दी' },
@@ -34,32 +45,62 @@ const KIND_OPTIONS: readonly { id: KindFilter; label: string }[] = [
   { id: 'community', label: 'Community' },
 ]
 
+function formatCountBucket(n: number): string {
+  if (n >= 100) return '100+'
+  if (n >= 50) return '50+'
+  if (n >= 25) return '25+'
+  if (n >= 10) return '10+'
+  return String(n)
+}
+
+function LearnerCountBadge({ enrolled, completed }: { enrolled?: number; completed?: number }) {
+  if (!enrolled || enrolled <= 0) return null
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted tabular-nums">
+      <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>
+        {formatCountBucket(enrolled)} {enrolled === 1 ? 'learner' : 'learners'}
+        {completed && completed > 0 ? ` · ${formatCountBucket(completed)} completed` : ''}
+      </span>
+    </span>
+  )
+}
+
 export function ExploreCatalog({
   reviewedCourses,
   publicCourses,
   inProgressEnrollments,
   initialLang = 'all',
   initialKind = 'all',
+  initialQuery = '',
 }: {
   reviewedCourses: readonly Course[]
   publicCourses: readonly StoredCourseSummary[]
   inProgressEnrollments: readonly StoredEnrollmentWithCourse[]
   initialLang?: LangFilter
   initialKind?: KindFilter
+  initialQuery?: string
 }) {
+  const router = useRouter()
   const [lang, setLang] = useState<LangFilter>(initialLang)
   const [kind, setKind] = useState<KindFilter>(initialKind)
+  const [query, setQuery] = useState(initialQuery)
   const skills = useMemo(() => visualSkillRegistry.list(), [])
+  const normalizedQuery = query.trim().toLowerCase()
 
-  function updateFilter(nextLang: LangFilter, nextKind: KindFilter) {
+  function updateFilter(nextLang: LangFilter, nextKind: KindFilter, nextQuery: string = query) {
     setLang(nextLang)
     setKind(nextKind)
+    setQuery(nextQuery)
     try {
       const url = new URL(window.location.href)
       if (nextLang === 'all') url.searchParams.delete('lang')
       else url.searchParams.set('lang', nextLang)
       if (nextKind === 'all') url.searchParams.delete('kind')
       else url.searchParams.set('kind', nextKind)
+      const qTrim = nextQuery.trim()
+      if (!qTrim) url.searchParams.delete('q')
+      else url.searchParams.set('q', qTrim)
       const nextUrl = url.pathname + url.search
       if (nextUrl !== window.location.pathname + window.location.search) {
         window.history.replaceState(null, '', nextUrl)
@@ -69,30 +110,72 @@ export function ExploreCatalog({
     }
   }
 
+  function createCourseFromSearch() {
+    const topic = query.trim()
+    if (topic) {
+      const nextLang: CourseLanguage = lang === 'all' ? 'en' : lang
+      writeGoal({
+        goal: topic,
+        experience: '',
+        minutes: 15,
+        locale: toUiLocale(nextLang),
+        courseLanguage: nextLang,
+      })
+    }
+    router.push('/courses/plan?intent=goal')
+  }
+
+  const matchesText = (...fields: (string | undefined | null)[]) => {
+    if (!normalizedQuery) return true
+    return fields.some(f => f?.toLowerCase().includes(normalizedQuery))
+  }
+
   const filteredReviewed = useMemo(() => {
     if (kind !== 'all' && kind !== 'guided') return []
-    if (lang === 'all') return reviewedCourses
-    if (lang === 'hinglish') return []
-    return reviewedCourses.filter(c => c.languages.includes(lang))
-  }, [reviewedCourses, kind, lang])
+    return reviewedCourses.filter(c => {
+      if (lang !== 'all' && lang !== 'en' && lang !== 'hi') return false
+      if ((lang === 'en' || lang === 'hi') && !c.languages.includes(lang)) return false
+      return matchesText(c.title.en, c.title.hi, c.summary.en, c.summary.hi, c.id)
+    })
+  }, [reviewedCourses, kind, lang, normalizedQuery])
 
   const filteredCurated = useMemo(() => {
     if (kind !== 'all' && kind !== 'curated') return []
     return publicCourses.filter(c => {
       if (c.visibility !== 'curated') return false
-      if (lang === 'all') return true
-      return c.courseLanguage === lang || c.locale === lang
+      if (
+        lang !== 'all' &&
+        c.courseLanguage !== lang &&
+        c.locale !== lang &&
+        !(c.availableLanguages ?? []).includes(lang)
+      ) {
+        return false
+      }
+      return matchesText(c.title, c.topic, c.goal, c.slug, formatContentLanguageLabel(c.courseLanguage))
     })
-  }, [publicCourses, kind, lang])
+  }, [publicCourses, kind, lang, normalizedQuery])
 
   const filteredCommunity = useMemo(() => {
     if (kind !== 'all' && kind !== 'community') return []
     return publicCourses.filter(c => {
       if (c.visibility !== 'public') return false
-      if (lang === 'all') return true
-      return c.courseLanguage === lang || c.locale === lang
+      if (
+        lang !== 'all' &&
+        c.courseLanguage !== lang &&
+        c.locale !== lang &&
+        !(c.availableLanguages ?? []).includes(lang)
+      ) {
+        return false
+      }
+      return matchesText(c.title, c.topic, c.goal, c.slug, formatContentLanguageLabel(c.courseLanguage))
     })
-  }, [publicCourses, kind, lang])
+  }, [publicCourses, kind, lang, normalizedQuery])
+
+  const filteredSkills = useMemo(() => {
+    return skills.filter(s =>
+      matchesText(s.title.en, s.title.hi, s.subject, s.id, s.summary?.en, s.summary?.hi),
+    )
+  }, [skills, normalizedQuery])
 
   const totalMatches =
     filteredReviewed.length + filteredCurated.length + filteredCommunity.length
@@ -130,95 +213,157 @@ export function ExploreCatalog({
             </Link>
           </div>
           <div className="mt-2.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {inProgressEnrollments.map(item => (
-              <Link
-                key={item.enrollmentId}
-                href={`/courses/plan?courseId=${encodeURIComponent(item.course.id)}`}
-                className="flex flex-col justify-between gap-3 rounded-card border border-border bg-surface p-4 transition-colors hover:border-accent"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-ink line-clamp-2 [overflow-wrap:anywhere]">
-                    {item.course.title}
-                  </p>
-                  <p className="mt-1 text-xs text-ink-muted">
-                    <span className="font-mono tabular-nums">
-                      {item.sectionsCompleted}/{Math.max(1, item.sectionsTotal)}
-                    </span>{' '}
-                    sections completed · {item.course.estimatedMinutes} min
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
-                  <PlayCircle className="h-4 w-4 text-accent" aria-hidden="true" />
-                  Resume course
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-              </Link>
-            ))}
+            {inProgressEnrollments.map(item => {
+              const total = Math.max(1, item.sectionsTotal)
+              const pct = Math.min(100, Math.round((item.sectionsCompleted / total) * 100))
+              return (
+                <Link
+                  key={item.enrollmentId}
+                  href={`/courses/plan?courseId=${encodeURIComponent(item.course.id)}`}
+                  className="flex flex-col justify-between gap-3 rounded-card border border-border bg-surface p-4 transition-colors hover:border-accent"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-ink line-clamp-2 [overflow-wrap:anywhere]">
+                      {item.course.title}
+                    </p>
+                    <p className="mt-1 text-xs text-ink-muted">
+                      <span className="font-mono tabular-nums">
+                        {item.sectionsCompleted}/{total}
+                      </span>{' '}
+                      sections completed · {item.course.estimatedMinutes} min
+                    </p>
+                    <div
+                      aria-hidden="true"
+                      className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted"
+                    >
+                      <div
+                        className="h-full rounded-full bg-healthy transition-all"
+                        style={{ width: `${Math.max(pct > 0 ? 8 : 0, pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                    <PlayCircle className="h-4 w-4 text-accent" aria-hidden="true" />
+                    Resume course
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </Link>
+              )
+            })}
           </div>
         </section>
       )}
 
-      {/* Compact Filter Bar */}
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface p-3">
-        <div role="group" aria-label="Course category filter" className="flex flex-wrap gap-1.5">
-          {KIND_OPTIONS.map(opt => (
+      {/* Search & Filter Bar */}
+      <div className="mt-7 space-y-3 rounded-card border border-border bg-surface p-3.5">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={e => updateFilter(lang, kind, e.target.value)}
+            placeholder="Search courses, topics, or simulations (e.g. quadratic, Git, Hindi, Bayes)…"
+            aria-label="Search courses and simulations"
+            data-testid="explore-search-input"
+            className="min-h-11 w-full rounded-control border border-border bg-page pl-10 pr-10 text-sm text-ink placeholder:text-ink-muted focus:border-focus focus:outline-none"
+          />
+          {query && (
             <button
-              key={opt.id}
               type="button"
-              aria-pressed={kind === opt.id}
-              onClick={() => updateFilter(lang, opt.id)}
-              className={cn(
-                'min-h-11 rounded-control px-3 py-1.5 text-xs font-semibold transition-colors',
-                kind === opt.id
-                  ? 'bg-accent text-white'
-                  : 'bg-page text-ink-muted hover:bg-surface-muted hover:text-ink',
-              )}
+              aria-label="Clear search"
+              onClick={() => updateFilter(lang, kind, '')}
+              className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted hover:text-ink"
             >
-              {opt.label}
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
-          ))}
+          )}
         </div>
-        <div role="group" aria-label="Language filter" className="flex flex-wrap gap-1.5">
-          {LANG_OPTIONS.map(opt => (
-            <button
-              key={opt.id}
-              type="button"
-              aria-pressed={lang === opt.id}
-              onClick={() => updateFilter(opt.id, kind)}
-              className={cn(
-                'min-h-11 rounded-control border px-3 py-1.5 text-xs font-medium transition-colors',
-                lang === opt.id
-                  ? 'border-accent bg-surface-selected font-semibold text-ink'
-                  : 'border-border bg-page text-ink-muted hover:text-ink',
-              )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div role="group" aria-label="Course category filter" className="flex flex-wrap gap-1.5">
+            {KIND_OPTIONS.map(opt => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={kind === opt.id}
+                onClick={() => updateFilter(lang, opt.id)}
+                className={cn(
+                  'min-h-11 rounded-control px-3 py-1.5 text-xs font-semibold transition-colors',
+                  kind === opt.id
+                    ? 'bg-accent text-white'
+                    : 'bg-page text-ink-muted hover:bg-surface-muted hover:text-ink',
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <div role="group" aria-label="Language filter" className="flex flex-wrap items-center gap-1.5">
+            {QUICK_LANG_OPTIONS.map(opt => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={lang === opt.id}
+                onClick={() => updateFilter(opt.id, kind)}
+                className={cn(
+                  'min-h-11 rounded-control border px-3 py-1.5 text-xs font-medium transition-colors',
+                  lang === opt.id
+                    ? 'border-accent bg-surface-selected font-semibold text-ink'
+                    : 'border-border bg-page text-ink-muted hover:text-ink',
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+            <select
+              aria-label="More Indian languages"
+              value={lang !== 'all' && !['en', 'hi', 'hinglish'].includes(lang) ? lang : ''}
+              onChange={e => {
+                const v = e.target.value
+                updateFilter(isContentLanguage(v) ? v : 'all', kind)
+              }}
+              className="min-h-11 rounded-control border border-border bg-page px-2.5 py-1.5 text-xs font-medium text-ink"
             >
-              {opt.label}
-            </button>
-          ))}
+              <option value="">More Indian languages…</option>
+              {CONTENT_LANGUAGES.filter(l => !['en', 'hi', 'hinglish'].includes(l.code)).map(item => (
+                <option key={item.code} value={item.code} lang={item.bcp47}>
+                  {item.nativeLabel} ({item.englishLabel})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
       {totalMatches === 0 && (
         <div className="mt-8 rounded-card border border-border bg-surface p-6 text-center">
-          <p className="text-sm font-medium text-ink">No courses match these filters yet.</p>
+          <p className="text-sm font-medium text-ink">
+            {query.trim()
+              ? `No courses match "${query.trim()}" yet.`
+              : 'No courses match these filters yet.'}
+          </p>
           <p className="mt-1 text-xs text-ink-muted">
             Reset filters to view all available courses, or generate a custom course in your preferred language.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2.5">
             <button
               type="button"
-              onClick={() => updateFilter('all', 'all')}
+              onClick={() => updateFilter('all', 'all', '')}
               className="inline-flex min-h-11 items-center rounded-control border border-border bg-page px-4 py-2 text-xs font-semibold text-ink hover:bg-surface-muted"
             >
               Show all courses
             </button>
-            <Link
-              href="/courses/plan?intent=goal"
+            <button
+              type="button"
+              onClick={createCourseFromSearch}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
             >
-              Create custom course
+              {query.trim() ? `Generate course on "${query.trim().slice(0, 32)}"` : 'Create custom course'}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+            </button>
           </div>
         </div>
       )}
@@ -280,11 +425,10 @@ export function ExploreCatalog({
                     </span>
                     <span className="text-xs text-ink-muted">
                       {course.sectionsTotal} sections · {course.estimatedMinutes} min ·{' '}
-                      {course.courseLanguage === 'hinglish'
-                        ? 'Hinglish'
-                        : course.locale === 'hi'
-                          ? 'हिन्दी'
-                          : 'English'}
+                      {formatContentLanguageLabel(course.courseLanguage)}
+                      {course.availableLanguages && course.availableLanguages.length > 0
+                        ? ` · +${course.availableLanguages.length} ${course.availableLanguages.length === 1 ? 'lang' : 'langs'}`
+                        : ''}
                     </span>
                   </div>
                   <h3 className="mt-2.5 text-base font-semibold text-ink [overflow-wrap:anywhere]">
@@ -294,10 +438,16 @@ export function ExploreCatalog({
                     {course.goal}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
-                  Open course
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+                    Open course
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <LearnerCountBadge
+                    enrolled={course.enrolledCount}
+                    completed={course.completedCount}
+                  />
+                </div>
               </Link>
             ))}
           </div>
@@ -328,11 +478,10 @@ export function ExploreCatalog({
                     </span>
                     <span className="text-xs text-ink-muted">
                       {course.sectionsTotal} sections · {course.estimatedMinutes} min ·{' '}
-                      {course.courseLanguage === 'hinglish'
-                        ? 'Hinglish'
-                        : course.locale === 'hi'
-                          ? 'हिन्दी'
-                          : 'English'}
+                      {formatContentLanguageLabel(course.courseLanguage)}
+                      {course.availableLanguages && course.availableLanguages.length > 0
+                        ? ` · +${course.availableLanguages.length} ${course.availableLanguages.length === 1 ? 'lang' : 'langs'}`
+                        : ''}
                     </span>
                   </div>
                   <h3 className="mt-2.5 text-base font-semibold text-ink [overflow-wrap:anywhere]">
@@ -342,10 +491,16 @@ export function ExploreCatalog({
                     {course.goal}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
-                  Start learning
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+                    Start learning
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <LearnerCountBadge
+                    enrolled={course.enrolledCount}
+                    completed={course.completedCount}
+                  />
+                </div>
               </Link>
             ))}
           </div>
@@ -372,7 +527,7 @@ export function ExploreCatalog({
           </Link>
         </div>
         <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {skills.map(skill => (
+          {filteredSkills.map(skill => (
             <Link
               key={skill.id}
               href={`/lab?tab=skills&skill=${encodeURIComponent(skill.id)}`}
@@ -386,6 +541,11 @@ export function ExploreCatalog({
             </Link>
           ))}
         </div>
+        {filteredSkills.length === 0 && (
+          <p className="mt-3 text-xs text-ink-muted">
+            No visual simulations match "{query.trim()}".
+          </p>
+        )}
       </section>
     </main>
   )

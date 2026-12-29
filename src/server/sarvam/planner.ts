@@ -10,6 +10,7 @@
 import { z } from 'zod'
 import { toStrictJsonSchema, type Locale } from '../../learning/contracts/common.ts'
 import {
+  CourseLanguageSchema,
   ExpandedSectionSchema,
   type CourseLanguage,
   type ExpandedSection,
@@ -17,13 +18,14 @@ import {
   type PlanCourseRequest,
   type PlannedObjective,
 } from '../../learning/contracts/course.ts'
+import { getContentLanguage } from '../../learning/contracts/languages.ts'
 import { rejectDraft, type Rejection } from '../planner/diagnostics.ts'
 import { normalizeKatex } from '../../learning/latex.ts'
 import {
   buildOutline,
   hasBrokenUnit,
   hintGivesAnswer,
-  isInLanguage,
+  isInContentLanguage,
   leaksAnswer,
   repeatsExample,
   sectionBudget,
@@ -119,7 +121,7 @@ function stripSchema(node: unknown): unknown {
 const planSchema = (maxSections: number) =>
   z.strictObject({
     canPlan: z.boolean(),
-    replyLanguage: z.enum(['en', 'hi', 'hinglish']),
+    replyLanguage: CourseLanguageSchema,
     objectives: z
       .array(
         z.strictObject({
@@ -134,7 +136,7 @@ const planSchema = (maxSections: number) =>
 
 const PlanParseSchema = z.object({
   canPlan: z.boolean(),
-  replyLanguage: z.enum(['en', 'hi', 'hinglish']).optional(),
+  replyLanguage: CourseLanguageSchema.optional(),
   objectives: z
     .array(
       z.object({
@@ -149,7 +151,7 @@ const PlanParseSchema = z.object({
 
 const VisualRouterSchema = z.strictObject({
   rationale: z.string().max(220),
-  replyLanguage: z.enum(['en', 'hi', 'hinglish']),
+  replyLanguage: CourseLanguageSchema,
   visualKind: z.enum([
     'interactive-flow',
     'equation-steps',
@@ -169,7 +171,7 @@ const VisualRouterSchema = z.strictObject({
 
 const VisualRouterParseSchema = z.object({
   rationale: z.string(),
-  replyLanguage: z.enum(['en', 'hi', 'hinglish']),
+  replyLanguage: CourseLanguageSchema,
   visualKind: VisualRouterSchema.shape.visualKind,
   teachingAngle: z.string(),
 })
@@ -269,6 +271,10 @@ function languageDirective(lang: ReplyLanguage, useTokens = false): string {
         : '')
     )
   }
+  if (lang !== 'en') {
+    const meta = getContentLanguage(lang)
+    return `LANGUAGE (${meta.englishLabel.toUpperCase()} — ${meta.scriptName} script): Write every learner-facing string in clear, natural ${meta.englishLabel} using ${meta.scriptName} script (${meta.nativeLabel}). Keep standard technical acronyms, symbols, formulas, units (HTTP, DNS, TLS, API, SQL, km/h, m/s, ₹), and numbers as digits intact. Never reply only in English.`
+  }
   return 'LANGUAGE (ENGLISH): Write every string in clear, simple English. Write numbers as digits.'
 }
 
@@ -280,7 +286,13 @@ const PLAN_PROMPT = (maxSections: number, locale: Locale, lockedLanguage?: Reply
     '- Set `canPlan: true` for EVERY legitimate learning goal across any subject. Set `canPlan: false` ONLY for unreadable gibberish or harmful/illegal requests.',
     '- Order foundational prerequisites (especially concepts the learner says they do NOT understand yet in `alreadyKnows`) BEFORE advanced topics that depend on them.',
     lockedLanguage
-      ? `- MANDATORY COURSE LANGUAGE: Set \`replyLanguage: "${lockedLanguage}"\` and write EVERY objective title strictly in ${lockedLanguage === 'hinglish' ? 'Roman-script Hinglish (ZERO Devanagari)' : lockedLanguage === 'hi' ? 'Devanagari Hindi' : 'clear English'}.`
+      ? `- MANDATORY COURSE LANGUAGE: Set \`replyLanguage: "${lockedLanguage}"\` and write EVERY objective title strictly in ${
+          lockedLanguage === 'hinglish'
+            ? 'Roman-script Hinglish (ZERO Devanagari)'
+            : lockedLanguage === 'en'
+              ? 'clear English'
+              : `${getContentLanguage(lockedLanguage).englishLabel} (${getContentLanguage(lockedLanguage).scriptName} script)`
+        }.`
       : `- Decide \`replyLanguage\` from the learner’s goal and \`locale\`: if \`locale\` is "en", choose ONLY "en" or "hinglish" (NEVER "hi"/Devanagari when \`locale\` is "en"!); if \`locale\` is "hi", choose "hi" for Devanagari or "hinglish" if the goal asks for Hinglish. Write every objective title in \`replyLanguage\`.`,
     '- Respect `alreadyKnows` semantically: mark an objective `optional: true` ONLY if it reviews something the learner already knows (ignore negative clauses like "never used X" — those mean they do NOT know X!).',
     '- Each objective covers one focused idea (concise title <= 8 words). Use `prediction_mcq` when the learner can predict an outcome, else `concept_check`.',
@@ -559,6 +571,7 @@ export async function generateOutline(
             experience,
             {
               allowHinglish: isHinglish || goalIsLatinOnHi,
+              contentLanguage: goalIsLatinOnHi && !effectiveLocked ? 'hinglish' : replyLanguage,
               // When the LLM explicitly provided replyLanguage (live v2), trust its semantic `optional` flag
               // instead of overriding with the brittle `knowsPrimer` regex!
               trustModelOptional: draft.data.replyLanguage !== undefined,
@@ -690,10 +703,14 @@ export function reviewSection(
   const wrongLabels = draft.wrongAnswers.map(w => plain(w))
   const labels = [answer, ...wrongLabels]
 
-  // Reject overlong fields instead of silently truncating mid-sentence, and reject inline A)/B)/C) lists or prompt leaks
+  // Reject overlong fields or mid-sentence xgrammar cutoffs instead of silently truncating,
+  // and reject inline A)/B)/C) lists or prompt leaks.
+  const truncatedQuestion =
+    rawQuestion.length > 220 && !/[?.!।'"”’)\]]$/.test(rawQuestion)
   if (
     rawLesson.length > 940 ||
     rawQuestion.length > 315 ||
+    truncatedQuestion ||
     rawExplanation.length > 590 ||
     labels.some(l => l.length > 158) ||
     INLINE_CHOICE_LIST_RE.test(rawQuestion) ||
@@ -765,11 +782,12 @@ export function reviewSection(
   }
   const prose = [value.instruction, value.predictionQuestion, value.explanation, ...value.hints]
   const coreProse = `${value.instruction} ${value.predictionQuestion} ${value.explanation}`
-  const langOk =
-    locale === 'hi' && !isHinglish
-      ? isInLanguage(coreProse, 'hi', false, 0.45) &&
-        value.hints.every(h => isInLanguage(h, 'hi', false, 0.2))
-      : prose.every(text => isInLanguage(text, locale, isHinglish))
+  const effectiveLang: CourseLanguage = isHinglish ? 'hinglish' : replyLang
+  const hasIndicScript = Boolean(getContentLanguage(effectiveLang).scriptRegex)
+  const langOk = hasIndicScript
+    ? isInContentLanguage(coreProse, effectiveLang, effectiveLang === 'hi' ? 0.45 : 0.35) &&
+      value.hints.every(h => isInContentLanguage(h, effectiveLang, 0.2))
+    : prose.every(text => isInContentLanguage(text, effectiveLang))
   if (!langOk || [...prose, ...labels].some(hasBrokenUnit)) {
     return rejectDraft('TRANSLATION_INTEGRITY_FAILED', 'wrong_language')
   }

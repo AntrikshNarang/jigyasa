@@ -53,7 +53,7 @@ const KNOWN_ERROR_CODES = new Set<PaidGateErrorCode>([
 /**
  * Atomic Postgres budget policy (#12).
  * Every reservation executes `public.reserve_paid_budget(...)` in a single locked transaction
- * checking global cap (₹250), 80% voice pause, per-user daily cap (₹5 IST), per-operation daily
+ * checking global cap (₹250), 80% voice pause, per-user daily cap (₹15 IST), per-operation daily
  * caps, per-user 60s burst limit, and idempotency key deduplication before Sarvam is ever called.
  */
 export function createSupabaseBudgetPolicy(
@@ -81,9 +81,16 @@ export function createSupabaseBudgetPolicy(
               ? 'bulbul:v4-flash'
               : input.operation === 'speech_transcribe'
                 ? 'saaras:v4'
-                : 'sarvam-105b',
+                : input.operation === 'course_translate' || input.operation === 'section_translate'
+                  ? 'sarvam-translate:v1'
+                  : 'sarvam-105b',
         })
         if (error || !data || typeof data !== 'object') {
+          console.error(
+            '[jigyasa:budget] reserve_paid_budget failed:',
+            error?.code ?? 'no_data',
+            error?.message ?? 'unexpected RPC response',
+          )
           return { ok: false, code: 'BUDGET_STORE_UNAVAILABLE' }
         }
         const payload = data as { ok?: boolean; reservationId?: string; code?: string }
@@ -96,7 +103,11 @@ export function createSupabaseBudgetPolicy(
             ? (payload.code as PaidGateErrorCode)
             : 'QUOTA_EXCEEDED'
         return { ok: false, code }
-      } catch {
+      } catch (err) {
+        console.error(
+          '[jigyasa:budget] reserve_paid_budget threw:',
+          err instanceof Error ? err.message : 'unknown error',
+        )
         return { ok: false, code: 'BUDGET_STORE_UNAVAILABLE' }
       }
     },
@@ -111,7 +122,7 @@ export function createSupabaseBudgetPolicy(
             ? computeSarvamOperationInr(op, input.usage)
             : null
       try {
-        await admin.rpc('settle_paid_budget', {
+        const { error } = await admin.rpc('settle_paid_budget', {
           p_reservation_id: input.reservationId,
           p_status: pgStatus,
           p_actual_inr: actualInr,
@@ -121,7 +132,18 @@ export function createSupabaseBudgetPolicy(
           p_characters: input.usage?.characters ?? 0,
           p_audio_seconds: input.usage?.audioSeconds ?? 0,
         })
-      } catch {
+        if (error) {
+          console.error(
+            '[jigyasa:budget] settle_paid_budget failed:',
+            error.code ?? 'rpc_error',
+            error.message ?? 'unknown error',
+          )
+        }
+      } catch (err) {
+        console.error(
+          '[jigyasa:budget] settle_paid_budget threw:',
+          err instanceof Error ? err.message : 'unknown error',
+        )
         // Reservation remains in `reserved` state (conservative fail-safe: never under-counts spend).
       }
     },
@@ -153,6 +175,8 @@ function getDevBucket(userId: string, dayIst: string): DevMeterBucket {
         course_plan: 0,
         section_expand: 0,
         mentor_turn: 0,
+        course_translate: 0,
+        section_translate: 0,
         speech_synthesize: 0,
         speech_transcribe: 0,
       },
@@ -178,7 +202,7 @@ export function getDevMemoryAllowance(
 
 export function createTrackedDevPolicy(
   session: Extract<AuthSession, { status: 'authenticated' }>,
-  limits = { dailyCapInr: 5, maxOutlines: 3, maxSections: 12, maxMentorTurns: 25, maxPerMinute: 8 },
+  limits = { dailyCapInr: 15, maxOutlines: 8, maxSections: 30, maxMentorTurns: 60, maxPerMinute: 8 },
 ): PaidGatePolicy {
   const inflight = new Map<string, { op: PaidOperation; est: number; dayIst: string }>()
 

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { LabelSchema, ShortIdSchema, type Locale } from './common.ts'
+import { SARVAM_SPEECH_LANGUAGE_CODES } from './languages.ts'
 
 export const MAX_AUDIO_DURATION_SEC = 15
 export const MAX_COMPRESSED_AUDIO_BYTES = 512 * 1024 // 512 KB cap for 15 s WebM/Opus or MP4/AAC
@@ -60,10 +61,10 @@ export function validateAudioPayload(bytes: Uint8Array): {
   return { ok: true, container }
 }
 
-export const SpeechLanguageInputSchema = z.enum(['hi-IN', 'en-IN', 'unknown'])
+export const SpeechLanguageInputSchema = z.enum([...SARVAM_SPEECH_LANGUAGE_CODES, 'unknown'])
 export type SpeechLanguageInput = z.infer<typeof SpeechLanguageInputSchema>
 
-export const TtsLanguageSchema = z.enum(['hi-IN', 'en-IN'])
+export const TtsLanguageSchema = z.enum(SARVAM_SPEECH_LANGUAGE_CODES)
 export type TtsLanguage = z.infer<typeof TtsLanguageSchema>
 
 export const VoiceTurnStateSchema = z.enum([
@@ -98,7 +99,7 @@ export const SpeechTranscribeResponseSchema = z.discriminatedUnion('ok', [
   z.strictObject({
     ok: z.literal(true),
     transcript: z.string().trim().min(1).max(500),
-    detectedLanguage: z.enum(['hi-IN', 'en-IN', 'codemix', 'unknown']),
+    detectedLanguage: z.enum([...SARVAM_SPEECH_LANGUAGE_CODES, 'codemix', 'unknown']),
     uncertain: z.boolean(),
     matchedTerms: z.array(z.string().trim().min(1).max(64)),
     durationSec: z.number().positive().max(MAX_AUDIO_DURATION_SEC),

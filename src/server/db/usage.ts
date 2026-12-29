@@ -7,7 +7,7 @@ import {
   type AuthSession,
   type PaidOperation,
 } from '../../learning/contracts/auth.ts'
-import { createSupabaseServerClient } from '../auth/supabase.ts'
+import { createSupabaseServerClient, isPaidFeaturesDisabled } from '../auth/supabase.ts'
 import { getDevMemoryAllowance } from '../policy/supabase-budget.ts'
 import { currentIstDateString, isMissingSchemaError, nextMidnightIstIso } from './helpers.ts'
 
@@ -27,13 +27,13 @@ export interface DailyAllowanceDetail {
   trackingSource: 'postgres' | 'dev_memory'
 }
 
-const DEFAULT_DAILY_CAP_INR = 5
+const DEFAULT_DAILY_CAP_INR = 15
 const DEFAULT_LIMITS = {
-  course_plan: 3,
-  section_expand: 12,
-  mentor_turn: 25,
-  speech_synthesize_chars: 3000,
-  speech_transcribe_seconds: 120,
+  course_plan: 8,
+  section_expand: 30,
+  mentor_turn: 60,
+  speech_synthesize_chars: 6000,
+  speech_transcribe_seconds: 240,
 }
 
 function emptyCounts(): Record<PaidOperation, number> {
@@ -41,6 +41,8 @@ function emptyCounts(): Record<PaidOperation, number> {
     course_plan: 0,
     section_expand: 0,
     mentor_turn: 0,
+    course_translate: 0,
+    section_translate: 0,
     speech_synthesize: 0,
     speech_transcribe: 0,
   }
@@ -53,6 +55,7 @@ export async function getUserDailyAllowance(
   const dayIst = currentIstDateString()
   const resetsAt = nextMidnightIstIso()
   const enforcementActive = Boolean(env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  const envKillSwitchOff = isPaidFeaturesDisabled(env)
 
   const fallback = (dbReady: boolean): DailyAllowanceDetail => {
     const devMem =
@@ -68,7 +71,7 @@ export async function getUserDailyAllowance(
         spentInr: spent,
         remainingInr: remaining,
         resetsAt,
-        mode: remaining <= 0 ? 'guided_only' : 'normal',
+        mode: envKillSwitchOff || remaining <= 0 ? 'guided_only' : 'normal',
         guestFreePath: true,
       }),
       operationCounts: devMem?.counts ?? emptyCounts(),
@@ -138,7 +141,7 @@ export async function getUserDailyAllowance(
 
     spentInr = Number(spentInr.toFixed(4))
     const remainingInr = Number(Math.max(0, dailyCapInr - spentInr).toFixed(4))
-    const mode = !paidEnabled || remainingInr <= 0 ? 'guided_only' : 'normal'
+    const mode = envKillSwitchOff || !paidEnabled || remainingInr <= 0 ? 'guided_only' : 'normal'
 
     return {
       summary: AllowanceSummarySchema.parse({

@@ -1,69 +1,141 @@
 # Jigyasa
 
-**An AI mentor that teaches in the language you think in.**
+**An interactive, multilingual AI mentor that teaches in the language you think in.**
 
-Jigyasa is a multilingual learning companion for students, professionals and curious learners. We’re building it for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) in the **Learn a New Skill** track.
+Jigyasa is an active-learning platform built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) in the **Learn a New Skill** track. Instead of passive walls of text, learners explore live interactive simulations, build custom multi-module courses in English, Hindi, and Hinglish, drag and edit diagrams alongside a grounded AI mentor, and practise with verified step-by-step checks.
 
-## What a lesson looks like
+---
 
-Imagine learning about load balancing and asking, *“Agar Server A down ho gaya toh?”*
+## Core Experience
 
-1. **Learn** — The mentor walks you through a live diagram. Switch off Server A and watch what happens to incoming requests.
-2. **Draw** — Add a backup server, connect it to the load balancer and explain your design by voice or text.
-3. **Test** — Predict where the next request will go. Try the simulation, get feedback and revisit any step that’s unclear.
+Imagine learning load balancing and asking *"Agar Server A down ho gaya toh?"* — or generating a full course on Binary Search in Hinglish, Chemical Reactions in Hindi, or Bayes' Theorem in English:
+
+1. **Learn** — Follow an interactive diagram or equation stepper. Switch off Server A, step through live flows, or manipulate math/physics/chemistry visual labs.
+2. **Draw & Edit** — Drag a backup server from the palette, wire connections with instant coaching hints, or ask the **Flow Mentor** to propose validated diagram patches and replacements (always via an explicit **Apply** card, never silent mutations).
+3. **Test & Verify** — Predict outcomes before seeing the answer, unlock progressive hints, get feedback that explains *why*, and track progress across courses and the community leaderboard.
 
 ```mermaid
 flowchart LR
-    Client --> LB[Load balancer]
-    LB -. Health check fails .-> A["Server A - offline"]
-    LB -->|Next request| B["Server B - online"]
+    Learner[Learner · EN / HI / Hinglish] --> UI[Next.js 16 App Router UI]
+    UI --> Free[Free Guest Path · ₹0]
+    UI --> Auth[Supabase Google OAuth · SSR Cookies]
+    Free --> Sim[Interactive Simulators + Curated Courses]
+    Auth --> Gate[withPaidGate · Atomic Postgres Quotas + Burst Guard]
+    Gate --> Sarvam105B[Sarvam-105B · Course Planner, In-Lesson & Flow Mentor]
+    Gate --> Speech[Sarvam Saaras STT & Bulbul TTS · Cached Replay]
+    Auth --> DB[(Supabase Postgres · Strict RLS)]
 ```
 
-## How we plan to build it
+---
 
-- **Generative UI** turns lesson plans into interactive diagrams, simulation controls and quizzes.
-- **Sarvam’s language model** plans lessons around the learner’s goals and adapts explanations to their questions.
-- **Saaras** transcribes spoken questions and explanations, including Hinglish.
-- **Bulbul** narrates the lesson as the visual examples change.
+## What Is Built Today
 
-System design and computer networks are our first example topics. Our goal is to make personalised mentorship accessible across languages, locations and backgrounds.
+- **Unified Course Studio (`/courses/plan`)**: Goal intake in English, हिन्दी, and Hinglish → editable multi-module outlines → parallel verified section generation (lessons, interactive React Flow diagrams, KaTeX equation steppers, blind answer-leak verification) + sticky desktop / mobile bottom-sheet **Inline AI Tutor & Flow Mentor** + session-only draggable diagrams with one-click layout reset.
+- **Public Catalog (`/explore`) & Curated Courses**: Interactive guided Load Balancing course, **7 human-audited Tier-A curated courses** across System Design (DNS/TLS/CDN), Algebra, Physics, Probability, Chemistry (हिन्दी), Algorithms (Hinglish), and Git, plus community-published courses (`private → public` permanent publishing) and real-time keyword search & category/language filtering.
+- **Interactive Visual Lab (`/lab`)**:
+  - **9 plug-and-play Visual Skills** (`ActivityRegistry`) covering Load Balancing, Equivalent Fractions, Right Triangles, Constant-Speed Motion, Animal Cell, Compound Interest, India Tax Slabs, Chemical Balancing (`KaTeX + mhchem`), and Molecular Bonds (`SmilesDrawer`).
+  - **Open Sandbox** with a two-stage decision-routed **Flow Mentor** (patch, replace, clarify, explain, undo) and **Live Mini Agent** (dev sandbox).
+- **Guided Lesson Player (`/lessons/lb-health`)**: Full **Learn → Draw → Test** bilingual (EN/HI) deterministic simulation with monotonic `sceneRevision` guards, explicit mentor Apply cards, and zero-cost guest checkpoints.
+- **Auth, Persistence, Quotas & Community (`/profile`, `/leaderboard`)**:
+  - Server-verified Google OAuth via `@supabase/ssr` (`getUser()` JWT verification) with **Sign-In-at-Intent** preserving unsent drafts across login.
+  - Strict Postgres Row-Level Security (`FORCE ROW LEVEL SECURITY`) across learner profiles, courses, enrollments, checkpoints, mentor threads, activity events, and usage ledgers.
+  - Atomic Postgres budget reservations (`reserve_paid_budget` / `settle_paid_budget`), per-user daily caps, rolling 60s burst protection, sliding-window API rate limits, and transparent daily allowance UI.
+  - Opt-in public `/leaderboard` and private `/profile` progress + allowance dashboard.
 
-## Project status
+---
 
-The first scaffold includes a four-node guest lesson, a prediction exercise and an isolated Sarvam diagnostic. The lesson uses a fixed view while the editable React Flow canvas is pending. The public-facing UI makes no paid requests. Authentication, cloud progress, live mentoring and deployment are still planned.
+## Local Development & Contributing
 
-## Local development
+### Prerequisites
+- **Node.js `22.18+`** (even LTS release) and `npm`
+- **Optional (for full DB, Auth, Leaderboard & Quota testing):** Docker Desktop (used by `npx supabase start` to run a local Postgres 17 + Supabase stack)
 
-Use a supported even-numbered Node release from 22.18 onward. Start in the folder containing this README. No key is needed to run the guest lesson.
+### Option A — Quick Start in Guest / Offline Mode (Zero Keys Required)
 
-1. Run `npm ci` to install the versions pinned in `package-lock.json`.
-2. Run `npm run dev` and open [localhost:3000](http://localhost:3000).
-3. Send two requests, take A offline, select a destination and check the prediction. Try again to reset.
+```bash
+git clone https://github.com/Root-Access-Devs/jigyasa.git
+cd jigyasa
+npm ci
+npm run dev
+```
 
-The planner offers bilingual offline samples for motion, chemical equations, fractions, cell biology, HTTP caching and public speaking. The separate personal finance example lives in `src/content/sample-plan.json`. It is free and needs no sign-in. Check the handwritten visual lessons at `/courses/plan/lessons`, then set `reviewed` to `true` in `src/content/visual-lessons.json` to approve one. Production ignores unapproved lessons.
+Open [http://localhost:3000](http://localhost:3000):
+- Try `/lessons/lb-health` (Learn, Draw, and Test modes in English & Hindi — **0 paid calls**).
+- Browse `/explore` for all **7 curated multi-module courses** and **9 interactive visual simulations**.
+- Open `/lab` for hands-on simulations and free guided mentor prompts.
 
-For real AI plans, set `SARVAM_KEY` in `.env` and run `PLANNER_DEV_LIVE=1 npm run dev`. It spends real credits, up to 40 calls or ₹5 per server run, and has no effect in a production build. The Listen button uses the same limit for Sarvam’s voice. Set `PLANNER_DEV_LIVE=0` to see what a guest sees.
+### Option B — Full Local Stack (Local Docker Postgres + Live Sarvam AI)
 
-### Local Postgres & Supabase testing (required before touching hosted DB)
+1. **Start local Supabase (Postgres, Auth, PostgREST, Studio):**
+   ```bash
+   npx supabase start
+   npx supabase status
+   ```
+   - Local Postgres runs on `127.0.0.1:54322`, API/Auth on `http://127.0.0.1:54321`, and Studio UI on `http://127.0.0.1:54323`.
+   - Forward migrations in `supabase/migrations/` are applied automatically. Use `npx supabase db reset` to cleanly replay migrations from scratch, and `npx supabase stop` when done. Rollback scripts live in `supabase/rollbacks/`.
+2. **Create `.env` in the repository root** *(git-ignored — never commit secrets)*:
+   ```env
+   SARVAM_KEY=<your-sarvam-api-key>
+   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable-key-from-supabase-status>
+   SUPABASE_SERVICE_ROLE_KEY=<service-role-key-from-supabase-status>
+   ```
+3. **Start the dev server (or production build locally):**
+   ```bash
+   # Development mode (hot reload; sign in via Google OAuth or http://localhost:3000/auth/dev-local)
+   npm run dev
 
-Always test schema migrations, RLS policies, leaderboard RPCs, and persistence flows against a **local Postgres / Supabase stack via Docker** before pushing anything to the hosted Supabase project:
+   # Optional: test production build locally
+   npm run build
+   npm run start
+   ```
 
-1. Start Docker Desktop, then run `npx supabase start` (spins up local Postgres on `:54322`, Auth + PostgREST on `http://127.0.0.1:54321`, and Studio on `http://127.0.0.1:54323`, automatically applying forward migrations in `supabase/migrations/`).
-2. Point local dev testing at the local URL & publishable/anon key printed by `npx supabase status` (keep hosted project env values untouched in production/preview).
-3. Use `npx supabase db reset` to cleanly replay `supabase/migrations/` from scratch, and run `npx supabase stop` when done. Rollback scripts live in `supabase/rollbacks/` (outside `supabase/migrations/` so CLI never auto-runs rollbacks).
+### Environment Variables Reference
 
-| Check | Command |
-| --- | --- |
-| Offline provider fixtures, no install or key required | `npm run test:smoke` |
-| TypeScript, lesson tests and production build | `npm run typecheck`, `npm test`, `npm run build` |
-| Real planner routes with offline samples (stop other Next dev servers for this checkout first) | `npm run test:e2e -- --config playwright.planner.config.ts` |
-| Browser checks at 360 and 1440 pixels | `npx playwright install chromium` once, then `npm run test:e2e` |
-| Opt-in live diagnostic, spends credits | See [verification notes](docs/VERIFICATION.md) before running |
+| Variable | Required | Scope | Purpose |
+| --- | --- | --- | --- |
+| `SARVAM_KEY` | For live AI | Server only | Sarvam API key (`sarvam-105b`, `saaras:v4`, `bulbul:v4-flash`, `mayura`/`translate`) |
+| `NEXT_PUBLIC_SUPABASE_URL` | For Auth/DB | Public | Supabase project URL (or `http://127.0.0.1:54321` locally) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | For Auth/DB | Public | Supabase anon/publishable key (also accepts `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | For live quotas | Server only | Atomic Postgres quota RPCs & server-written translation caches (never expose to client!) |
+| `PAID_FEATURES_ENABLED` | Optional | Server only | Set to `0` or `false` to instantly pause all paid Sarvam routes (guided/curated paths stay 100% live) |
+| `JIGYASA_DEV_LIVE` | Dev only | Server only | Set to `1` locally for guest-bypassed dev AI testing (ignored in production builds) |
 
-## Project guides
+### Contributing Workflow & Codebase Map
 
-Starting an issue? Use the [engineer and agent handoff](docs/HANDOFF.md) to find the relevant files, example inputs, expected results and review evidence. The [organisation issues](https://github.com/Root-Access-Devs/jigyasa/issues) track the current owners and acceptance criteria.
+1. **Branching:** Fork `Root-Access-Devs/jigyasa`, branch off `main` (`feat/...` or `fix/...`), keep commits small and grouped by concern, and open a PR against `main`.
+2. **Database Safety Rule:** Always test new schema changes against local Docker Supabase first (`npx supabase db reset`). Never edit an already-merged migration file — always add a new numbered forward migration under `supabase/migrations/` plus a matching rollback script under `supabase/rollbacks/`.
+3. **Codebase Map:**
+   - `src/learning/` — Pure TypeScript contracts (Zod 4), deterministic simulation & grading engines, planner & speech validators (zero React/DOM/server imports).
+   - `src/server/` — Server-only Sarvam transport & prompts, `@supabase/ssr` auth verification, Postgres RLS repositories, atomic `withPaidGate` policy, and burst rate limiters.
+   - `src/ui/` — Next.js App Router React components (`canvas/`, `explore/`, `leaderboard/`, `mentor/`, `planner/`, `player/`, `profile/`, `shell/`, `usage/`).
+   - `supabase/migrations/` & `supabase/rollbacks/` — Versioned SQL schema, strict RLS policies, RPCs, and curated seeds.
+4. **Before opening a PR:** Run `npm run test:smoke && npm run typecheck && npm test && npm run build` (all run offline with **0 paid Sarvam calls**).
 
-Before building, check the [research TODOs](docs/DELIVERY.md#research-follow-up), [visual component choices](docs/VISUAL_LEARNING.md), [prompt comparisons](docs/PROMPT_TESTS.md) and [affordability measurements](docs/AFFORDABILITY.md).
+---
 
-Read the [spec](docs/SPEC.md), [technical choices](docs/TECH_CHOICES.md), [learning contracts](docs/LEARNING.md), [dependency map](docs/DELIVERY.md#dependency-map) and [agent instructions](AGENTS.md). The [verification log](docs/VERIFICATION.md) distinguishes completed checks from outstanding work.
+## Verification & Quality Gates
+
+All offline checks run with **0 paid Sarvam calls** and require no `.env`:
+
+| Check | Command | What It Verifies |
+| --- | --- | --- |
+| Offline smoke suite | `npm run test:smoke` | Provider fixtures, schema contracts & offline safety |
+| Strict TypeScript | `npm run typecheck` | Full App Router + engine + server type safety |
+| Unit & contract tests | `npm test` | Vitest suite (simulation, mentor, planner, auth, RLS/DB helpers, rate limits) |
+| Production build | `npm run build` | Compiles all routes without `.env` and verifies zero secret leaks |
+| Browser E2E (360px & 1440px) | `npx playwright install chromium` once, then `npm run test:e2e` | Guest 0-paid-call flows, keyboard/touch a11y, mobile & desktop layouts |
+| Planner browser routes | `npm run test:e2e -- --config playwright.planner.config.ts` | Offline Course Studio flows, drafts, hints, and error recovery |
+
+---
+
+## Project Architecture & Documentation
+
+- **Product Specification & Roadmap:** [docs/SPEC.md](docs/SPEC.md)
+- **Engineering Handoff & Contracts:** [docs/HANDOFF.md](docs/HANDOFF.md) · [docs/LEARNING.md](docs/LEARNING.md)
+- **Technology & Hosting Decisions:** [docs/TECH_CHOICES.md](docs/TECH_CHOICES.md)
+- **Delivery Map & Milestones:** [docs/DELIVERY.md](docs/DELIVERY.md)
+- **Affordability & Metering Policy:** [docs/AFFORDABILITY.md](docs/AFFORDABILITY.md)
+- **Visual Learning & Prompt Benchmarks:** [docs/VISUAL_LEARNING.md](docs/VISUAL_LEARNING.md) · [docs/PROMPT_TESTS.md](docs/PROMPT_TESTS.md)
+- **Verification & Eval Evidence Log:** [docs/VERIFICATION.md](docs/VERIFICATION.md)
+- **License:** [MIT License](LICENSE)

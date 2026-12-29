@@ -10,6 +10,7 @@ import type {
   ExpandedSection,
   PlannedObjective,
 } from '../../learning/contracts/course.ts'
+import { isContentLanguage } from '../../learning/contracts/languages.ts'
 import { createSupabaseServerClient } from '../auth/supabase.ts'
 import { recordActivityEvent } from './activity.ts'
 import {
@@ -43,6 +44,9 @@ export interface StoredCourseSummary {
   reviewed: boolean
   publishedAt: string | null
   updatedAt: string
+  enrolledCount?: number
+  completedCount?: number
+  availableLanguages?: CourseLanguage[]
 }
 
 export interface StoredCourseDetail extends StoredCourseSummary {
@@ -90,9 +94,10 @@ function mapCourseSummary(row: Record<string, unknown>): StoredCourseSummary {
     title: String(row.title ?? row.goal ?? 'Learning Plan'),
     goal: String(row.goal ?? ''),
     locale: row.locale === 'hi' ? 'hi' : 'en',
-    courseLanguage:
-      row.course_language === 'hi' || row.course_language === 'hinglish'
-        ? row.course_language
+    courseLanguage: isContentLanguage(row.course_language)
+      ? row.course_language
+      : row.locale === 'hi'
+        ? 'hi'
         : 'en',
     estimatedMinutes: Number(row.estimated_minutes ?? 12),
     sectionsTotal: outline.filter(o => !o?.skipped).length || outline.length,
@@ -120,6 +125,7 @@ export function getBundledCuratedCourses(): StoredCourseDetail[] {
       topic: string
       goal: string
       locale: Locale
+      courseLanguage?: CourseLanguage
       reviewed?: boolean
       generatedAt?: string
       outline: PlannedObjective[]
@@ -137,7 +143,7 @@ export function getBundledCuratedCourses(): StoredCourseDetail[] {
       title: `${c.topic}: ${c.goal}`.slice(0, 180),
       goal: c.goal,
       locale: c.locale,
-      courseLanguage: c.locale,
+      courseLanguage: isContentLanguage(c.courseLanguage) ? c.courseLanguage : c.locale,
       estimatedMinutes: minutes,
       sectionsTotal: c.outline.length,
       reviewed: Boolean(c.reviewed),
@@ -174,6 +180,49 @@ export async function listPublicCourses(
     }
 
     const mapped = (data ?? []).map(r => mapCourseSummary(r as Record<string, unknown>))
+    const ids = mapped.map(c => c.id).filter(id => UUID_RE.test(id))
+    if (ids.length > 0) {
+      try {
+        const [statsRes, langsRes] = await Promise.all([
+          supabase.rpc('get_course_stats', { p_course_ids: ids }),
+          supabase.rpc('get_course_available_languages', { p_course_ids: ids }),
+        ])
+        if (Array.isArray(statsRes.data)) {
+          const statsMap = new Map<string, { enrolled: number; completed: number }>()
+          for (const row of statsRes.data as Array<Record<string, unknown>>) {
+            statsMap.set(String(row.course_id ?? ''), {
+              enrolled: Number(row.enrolled_count ?? 0),
+              completed: Number(row.completed_count ?? 0),
+            })
+          }
+          for (const course of mapped) {
+            const st = statsMap.get(course.id)
+            if (st) {
+              course.enrolledCount = st.enrolled
+              course.completedCount = st.completed
+            }
+          }
+        }
+        if (Array.isArray(langsRes.data)) {
+          const langsMap = new Map<string, CourseLanguage[]>()
+          for (const row of langsRes.data as Array<Record<string, unknown>>) {
+            const rawLangs = Array.isArray(row.languages) ? row.languages : []
+            const validLangs = rawLangs.filter(isContentLanguage)
+            if (validLangs.length > 0) {
+              langsMap.set(String(row.course_id ?? ''), validLangs)
+            }
+          }
+          for (const course of mapped) {
+            const langs = langsMap.get(course.id)
+            if (langs) {
+              course.availableLanguages = langs.filter(l => l !== course.courseLanguage)
+            }
+          }
+        }
+      } catch {
+        // Optional aggregate stats / translation badges — never block catalog reads.
+      }
+    }
     // Keep curated courses surfaced cleanly alongside community courses
     mapped.sort((a, b) => {
       if (a.visibility === 'curated' && b.visibility !== 'curated') return -1

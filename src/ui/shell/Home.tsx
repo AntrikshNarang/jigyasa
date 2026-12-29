@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Atom, Sigma, Orbit, ArrowRight, ChevronDown, Clock3, Globe, Network, Play, RotateCcw } from 'lucide-react'
 import { APP_ROUTES } from '../../learning/contracts/registry'
+import { CONTENT_LANGUAGES, isContentLanguage, toUiLocale } from '../../learning/contracts/languages'
 import { cn } from '../cn'
 import { emptyGoal, MAX_GOAL, PLANNER_ROUTE, readGoal, STUDY_TIMES, writeGoal } from '../planner/storage'
 
@@ -75,16 +76,20 @@ export function Goal() {
         value={goal.goal} onChange={e => setGoal({ ...goal, goal: e.target.value, experience: '' })} />
       <div className="options">
         <label><Globe aria-hidden="true" /><select aria-label="Preferred language"
-          value={goal.courseLanguage === 'hinglish' ? 'hinglish' : goal.locale}
+          value={goal.courseLanguage ?? goal.locale}
           onChange={e => {
             const v = e.target.value
-            if (v === 'hinglish') setGoal({ ...goal, locale: 'en', courseLanguage: 'hinglish' })
-            else if (v === 'hi') setGoal({ ...goal, locale: 'hi', courseLanguage: 'hi' })
-            else setGoal({ ...goal, locale: 'en', courseLanguage: 'en' })
+            const nextLang = isContentLanguage(v) ? v : 'en'
+            setGoal({ ...goal, locale: toUiLocale(nextLang), courseLanguage: nextLang })
           }}>
           <option value="en">English</option>
           <option value="hi">Hindi</option>
           <option value="hinglish">Hinglish</option>
+          {CONTENT_LANGUAGES.filter(l => !['en', 'hi', 'hinglish'].includes(l.code)).map(lang => (
+            <option key={lang.code} value={lang.code} lang={lang.bcp47}>
+              {lang.nativeLabel} ({lang.englishLabel})
+            </option>
+          ))}
         </select><ChevronDown aria-hidden="true" /></label>
         <label><Clock3 aria-hidden="true" /><select aria-label="Study time" value={goal.minutes}
           onChange={e => setGoal({ ...goal, minutes: Number(e.target.value) })}>

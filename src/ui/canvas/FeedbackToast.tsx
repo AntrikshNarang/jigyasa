@@ -53,8 +53,8 @@ export function emitQuotaExceededToast(locale: 'en' | 'hi' = 'en', resetsAtIso?:
     title: locale === 'hi' ? 'आज की AI सीमा पूरी हो गई' : 'Daily AI limit reached',
     detail:
       locale === 'hi'
-        ? `आपकी दैनिक सीमा (₹5/दिन) ${localReset} पर रीसेट होगी। मुफ़्त गाइडेड लेसन और विज़ुअल लैब अभी भी खुले हैं।`
-        : `Your ₹5 daily AI allowance resets at ${localReset}. Free guided lessons, Visual Lab, and guided prompts still work.`,
+        ? `आपकी दैनिक AI सीमा ${localReset} पर रीसेट होगी। मुफ़्त गाइडेड लेसन और विज़ुअल लैब अभी भी खुले हैं।`
+        : `Your daily AI allowance resets at ${localReset}. Free guided lessons, Visual Lab, and curated courses still work.`,
   })
 }
 

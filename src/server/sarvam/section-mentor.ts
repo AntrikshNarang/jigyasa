@@ -4,8 +4,10 @@
 
 import { z } from 'zod'
 import {
+  CourseLanguageSchema,
   SectionAskRequestSchema,
   SectionAskResponseSchema,
+  type CourseLanguage,
   type SectionAskRequest,
   type SectionAskResponse,
 } from '../../learning/contracts/course.ts'
@@ -17,7 +19,7 @@ import { SarvamTransportError, type SarvamTransport, type SarvamUsage } from './
 // Field names intentionally avoid "caption" so the model writes a direct answer headline
 // rather than an image/diagram caption.
 const RawSectionReplySchema = z.strictObject({
-  replyLanguage: z.enum(['en', 'hi', 'hinglish']),
+  replyLanguage: CourseLanguageSchema,
   directAnswerTitle: z.string().min(4).max(320),
   detailedReply: z.string().min(8).max(600),
   equationLatex: z.string().max(220).nullable(),
@@ -25,7 +27,7 @@ const RawSectionReplySchema = z.strictObject({
 })
 
 const RawSectionReplyParseSchema = z.object({
-  replyLanguage: z.enum(['en', 'hi', 'hinglish']).optional(),
+  replyLanguage: CourseLanguageSchema.optional(),
   directAnswerTitle: z.string().optional(),
   detailedReply: z.string().optional(),
   // Backward compat for any unit test mock using older field names
@@ -61,7 +63,7 @@ const SECTION_TUTOR_SYSTEM_PROMPT = [
   '- `detailedReply`: 2 to 4 clear, concrete sentences explaining the intuition, analogy, or step-by-step reasoning.',
   '',
   'LANGUAGE (`replyLanguage`):',
-  '- Match any explicit request in `learnerQuestion` FIRST (e.g. "Roman Hinglish", "Devanagari mat use karna", "in Hinglish" -> `replyLanguage: "hinglish"` written strictly in Roman script Hindi+English with ZERO Devanagari; Devanagari Hindi -> `"hi"`; English -> `"en"`), else match the script of `learnerQuestion`, falling back to `uiLocale`.',
+  '- Match any explicit language request in `learnerQuestion` FIRST (e.g., "Roman Hinglish", "Devanagari mat use karna", "in Tamil", "বাংলায় बोलो", "in Marathi"), else match the script/language of `learnerQuestion`, else match `courseLanguage` (supports `en`, `hi`, `hinglish`, `bn`, `gu`, `kn`, `ml`, `mr`, `od`, `pa`, `ta`, `te`), falling back to `uiLocale`.',
   '',
   'FORMULA (`equationLatex`):',
   '- Include valid KaTeX LaTeX (using proper `\\frac{}{}`, `\\pm`, `\\sqrt{}`) ONLY if a formula genuinely clarifies the learner’s question; otherwise set `equationLatex: null`.',
@@ -91,7 +93,7 @@ function isSubstantive(text: string | null | undefined): boolean {
   return !PLACEHOLDER_TOKENS.has(alnum.toLowerCase())
 }
 
-function localizedAntiLeakFallback(lang: 'en' | 'hi' | 'hinglish'): { caption: string; explanation: string } {
+function localizedAntiLeakFallback(lang: CourseLanguage): { caption: string; explanation: string } {
   if (lang === 'hinglish') {
     return {
       caption: 'Seedha option batane se pehle, chalo lesson ka main rule is scenario par lagakar dekhte hain!',
@@ -154,7 +156,7 @@ export function createSectionMentorHandler(deps: {
         explanation: string | null
         equationLatex: string | null
         isHint: boolean
-        replyLanguage: 'en' | 'hi' | 'hinglish'
+        replyLanguage: CourseLanguage
         valid: boolean
         usage: SarvamUsage
         ms: number
@@ -172,7 +174,7 @@ export function createSectionMentorHandler(deps: {
               explanation: string | null
               equationLatex: string | null
               isHint: boolean
-              replyLanguage: 'en' | 'hi' | 'hinglish'
+              replyLanguage: CourseLanguage
             } | null = null
 
             for (let attempt = 0; attempt < 2; attempt++) {
@@ -180,6 +182,7 @@ export function createSectionMentorHandler(deps: {
                 learnerQuestion: request.question,
                 practiceQuestionSolved: request.solved,
                 uiLocale: request.locale,
+                ...(request.courseLanguage ? { courseLanguage: request.courseLanguage } : {}),
                 sectionTitle: request.sectionTitle,
                 courseGoal: request.courseGoal,
                 lessonSummary: request.instruction,

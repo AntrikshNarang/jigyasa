@@ -58,6 +58,22 @@ describe('Supabase DB schema migrations & RLS invariants', () => {
     resolve(rollbacksDir, '202612290003_rollback.sql'),
     'utf8',
   )
+  const launchQuotaSql = readFileSync(
+    resolve(migrationsDir, '202612290005_launch_quotas_and_catalog_cleanup.sql'),
+    'utf8',
+  )
+  const launchQuotaRollbackSql = readFileSync(
+    resolve(rollbacksDir, '202612290005_rollback.sql'),
+    'utf8',
+  )
+  const courseStatsSql = readFileSync(
+    resolve(migrationsDir, '202612290007_platform_ops_and_course_stats.sql'),
+    'utf8',
+  )
+  const courseStatsRollbackSql = readFileSync(
+    resolve(rollbacksDir, '202612290007_rollback.sql'),
+    'utf8',
+  )
 
   it('enables AND forces RLS on every application table', () => {
     const requiredTables = [
@@ -111,6 +127,14 @@ describe('Supabase DB schema migrations & RLS invariants', () => {
     expect(immutabilitySql).toContain("Published courses cannot be reverted to private")
     expect(immutabilitySql).toContain("RATE_LIMITED")
     expect(immutabilityRollbackSql).toContain('drop trigger if exists trg_courses_publish_immutability')
+    expect(launchQuotaSql).toContain("slug = 'compound-interest-hi'")
+    expect(launchQuotaSql).toContain('reviewed = false')
+    expect(launchQuotaSql).toContain('daily_user_cap_inr = 15.0000')
+    expect(launchQuotaRollbackSql).toContain('daily_user_cap_inr = 5.0000')
+    expect(courseStatsSql).toContain('create or replace view public.platform_token_usage_daily')
+    expect(courseStatsSql).toContain('revoke all on public.platform_token_usage_daily from public, anon, authenticated;')
+    expect(courseStatsSql).toContain('create or replace function public.get_course_stats')
+    expect(courseStatsRollbackSql).toContain('drop function if exists public.get_course_stats')
   })
 })
 
@@ -219,6 +243,7 @@ describe('DB helpers, IST rollover, and visibility validation', () => {
     expect(slugs).toContain('quadratic-equations-en')
     expect(slugs).toContain('chemical-reactions-balancing-hi')
     expect(slugs).toContain('binary-search-recursion-hinglish')
+    expect(slugs).toContain('dns-tls-cdn-en')
     expect(bundled.every(c => c.visibility === 'curated')).toBe(true)
   })
 })

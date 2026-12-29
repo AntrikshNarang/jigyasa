@@ -1,6 +1,7 @@
 'use client'
 
 import { Loader2 } from 'lucide-react'
+import { CONTENT_LANGUAGES, isContentLanguage, toUiLocale } from '../../learning/contracts/languages'
 import type { PlannerCopy } from './copy'
 import { MAX_GOAL, STUDY_TIMES, type LearningGoal } from './storage'
 import { field, primary, quiet } from './styles'
@@ -35,18 +36,21 @@ export function GoalDetails({ value, onChange, onSubmit, busy, error, t }: {
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="font-semibold">{t.language}
         <select
-          value={value.courseLanguage === 'hinglish' ? 'hinglish' : value.locale}
+          value={value.courseLanguage ?? value.locale}
           disabled={busy}
           className={`${field} mt-1.5 px-3 font-normal`}
           onChange={event => {
             const v = event.target.value
-            if (v === 'hinglish') onChange({ ...value, locale: 'en', courseLanguage: 'hinglish' })
-            else if (v === 'hi') onChange({ ...value, locale: 'hi', courseLanguage: 'hi' })
-            else onChange({ ...value, locale: 'en', courseLanguage: 'en' })
+            const nextLang = isContentLanguage(v) ? v : 'en'
+            onChange({ ...value, locale: toUiLocale(nextLang), courseLanguage: nextLang })
           }}>
-          <option value="en">English</option>
-          <option value="hi" lang="hi">हिन्दी</option>
-          <option value="hinglish">Hinglish</option>
+          {CONTENT_LANGUAGES.map(lang => (
+            <option key={lang.code} value={lang.code} lang={lang.bcp47}>
+              {lang.code === 'en' || lang.code === 'hinglish' || lang.code === 'hi'
+                ? lang.nativeLabel
+                : `${lang.nativeLabel} (${lang.englishLabel})`}
+            </option>
+          ))}
         </select>
       </label>
       <label className="font-semibold">{t.time}

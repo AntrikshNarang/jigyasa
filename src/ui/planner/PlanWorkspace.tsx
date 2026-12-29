@@ -1,36 +1,57 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
+  ArrowRight,
   Bot,
   Check,
   ChevronDown,
   ChevronRight,
   CircleAlert,
+  Compass,
+  FlaskConical,
   Globe,
+  Languages,
+  Loader2,
   Lock,
   Share2,
   Sparkles,
+  Trophy,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
 import type { AuthSession } from '../../learning/contracts/auth'
-import type { Course, PlannedObjective } from '../../learning/contracts/course'
+import type { Course, CourseLanguage, ExpandedSection, PlannedObjective } from '../../learning/contracts/course'
+import {
+  CONTENT_LANGUAGES,
+  formatContentLanguageLabel,
+  getContentLanguage,
+  isContentLanguage,
+} from '../../learning/contracts/languages'
 import type { FlowPatch, FlowSnapshot, ReplaceFlowProposal } from '../../learning/contracts/flow-mentor'
 import { APP_ROUTES } from '../../learning/contracts/registry'
 import { applyFlowPatch } from '../../learning/flow-patch'
 import { activeObjectives, totalMinutes } from '../../learning/planner'
 import type { InteractiveFlow } from '../../learning/skills/runtime-schema'
 import { visualLessons } from '../../learning/visualLessons'
+import type { StoredCourseSummary } from '../../server/db/courses'
 import { emitLearningToast, emitQuotaExceededToast } from '../canvas/FeedbackToast'
+import { isSoundEnabled, playSoundCue, setSoundEnabled } from '../canvas/sound'
 import { cn } from '../cn'
 import { FlowMentorPanel } from '../mentor/FlowMentorPanel'
+import { IndicFontLoader } from '../shell/IndicFontLoader'
+import { LiveAllowanceStrip, notifyUsageUpdated } from '../usage/LiveAllowanceStrip'
 import { applyExpansion, requestSection, type FailureCode } from './api'
+import { ConfettiBurst } from './ConfettiBurst'
 import { COPY, SECTION_FAILURE } from './copy'
 import { OutlineEditor } from './OutlineEditor'
 import { SectionMentor } from './SectionMentor'
 import { SectionPractice } from './SectionPractice'
+import { SANDBOX_HANDOFF_KEY } from './SectionVisual'
 import { newId, noProgress, type Plan } from './storage'
 import { primary, quiet, secondary } from './styles'
 
@@ -79,6 +100,7 @@ function SectionLoadingSkeleton({ title, locale }: { title: string; locale: 'en'
 export function PlanWorkspace({
   plan,
   reviewedCourses,
+  similarCourses = [],
   aiVoice,
   session = { status: 'guest' },
   canAskLive = false,
@@ -90,11 +112,13 @@ export function PlanWorkspace({
   initialSectionId = null,
   onPublishCourse,
   onRequireAuth,
+  onStartFollowUp,
   update,
   onChangeGoal,
 }: {
   plan: Plan
   reviewedCourses: readonly Course[]
+  similarCourses?: readonly StoredCourseSummary[]
   aiVoice: boolean
   session?: AuthSession
   canAskLive?: boolean
@@ -106,15 +130,27 @@ export function PlanWorkspace({
   initialSectionId?: string | null
   onPublishCourse?: () => void
   onRequireAuth?: (reason: string) => void
+  onStartFollowUp?: (priorKnowledge: string) => void
   update: (change: (plan: Plan) => Plan) => void
   onChangeGoal: () => void
 }) {
+  const router = useRouter()
   const t = COPY[plan.locale]
   const sample = plan.source === 'sample'
   const hi = plan.locale === 'hi'
   const isPublishedLocked = cloudVisibility === 'public' || cloudVisibility === 'curated'
 
   const [draft, setDraft] = useState<PlannedObjective[] | null>(null)
+  const [soundOn, setSoundOn] = useState(() => isSoundEnabled())
+  const [celebrating, setCelebrating] = useState(false)
+  const baseLanguage: CourseLanguage = plan.courseLanguage ?? plan.locale
+  const [viewLang, setViewLang] = useState<CourseLanguage>(baseLanguage)
+  const [translatedOutlines, setTranslatedOutlines] = useState<
+    Partial<Record<CourseLanguage, { title: string; goal: string; titlesById: Record<string, string>; cacheHit: boolean }>>
+  >({})
+  const [translatedSections, setTranslatedSections] = useState<Record<string, ExpandedSection>>({})
+  const [translatingOutline, setTranslatingOutline] = useState(false)
+  const [translatingSectionKey, setTranslatingSectionKey] = useState<string | null>(null)
   const editing = draft !== null
   const outline = draft ?? plan.outline
   const active = activeObjectives(outline)
@@ -247,6 +283,7 @@ export function PlanWorkspace({
     if (busy.current.get(item.id) !== requestId) return
     busy.current.delete(item.id)
     update(now => applyExpansion(now, item, response))
+    notifyUsageUpdated()
     if (!response.ok && response.code === 'QUOTA_EXCEEDED') {
       emitQuotaExceededToast(plan.locale)
     }
@@ -360,6 +397,272 @@ export function PlanWorkspace({
     openId && activeSection && plan.progress[openId]?.lastAttempt === activeSection.correctOptionId,
   )
 
+  const activeTranslatedOutline = viewLang !== baseLanguage ? translatedOutlines[viewLang] ?? null : null
+  const displayGoal = activeTranslatedOutline?.goal ?? plan.goal
+  const displaySectionTitle = (item: PlannedObjective) =>
+    activeTranslatedOutline?.titlesById[item.id] ?? item.title
+  const getDisplayedSection = (id: string): ExpandedSection | undefined => {
+    const canonical = plan.sections[id]
+    if (!canonical) return undefined
+    if (viewLang === baseLanguage) return canonical
+    return translatedSections[`${viewLang}:${id}`] ?? canonical
+  }
+  const activeDisplayedSection = openId ? getDisplayedSection(openId) ?? null : null
+  const contentLangMeta = getContentLanguage(viewLang)
+  const isNonLatinIndic = Boolean(contentLangMeta.scriptRegex)
+
+  async function requestSectionTranslation(section: ExpandedSection, target: CourseLanguage) {
+    if (target === baseLanguage) return
+    const key = `${target}:${section.objectiveId}`
+    if (translatedSections[key] || translatingSectionKey === key) return
+    setTranslatingSectionKey(key)
+    try {
+      const res = await fetch('/api/courses/translate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          scope: 'section',
+          ...(cloudCourseId ? { courseId: cloudCourseId } : {}),
+          section,
+          sourceLanguage: baseLanguage,
+          targetLanguage: target,
+          idempotencyKey: newId(),
+        }),
+      })
+      const data = (await res.json()) as {
+        ok: boolean
+        code?: string
+        section?: ExpandedSection
+        cacheHit?: boolean
+      }
+      if (!data.ok) {
+        if (data.code === 'AUTH_REQUIRED') {
+          onRequireAuth?.('Sign in with Google to translate this section into another Indian language.')
+        } else if (data.code === 'QUOTA_EXCEEDED') {
+          emitQuotaExceededToast(plan.locale)
+        } else {
+          emitLearningToast({
+            tone: 'error',
+            title: hi ? 'अनुवाद पूरा नहीं हो सका' : 'Translation unavailable right now',
+            detail: hi ? 'मूल भाषा में पाठ दिखाया जा रहा है।' : 'Showing the original section instead.',
+          })
+        }
+        return
+      }
+      if (data.section) {
+        setTranslatedSections(prev => ({ ...prev, [key]: data.section! }))
+        notifyUsageUpdated()
+      }
+    } catch {
+      emitLearningToast({
+        tone: 'error',
+        title: hi ? 'अनुवाद विफल' : 'Could not translate section',
+        detail: hi ? 'मूल भाषा में पाठ जारी रखें।' : 'Continuing in the original language.',
+      })
+    } finally {
+      setTranslatingSectionKey(prev => (prev === key ? null : prev))
+    }
+  }
+
+  async function handleSelectViewLanguage(nextLang: CourseLanguage) {
+    if (nextLang === viewLang) return
+    if (nextLang === baseLanguage) {
+      setViewLang(baseLanguage)
+      try {
+        const url = new URL(window.location.href)
+        url.searchParams.delete('lang')
+        window.history.replaceState(null, '', url.pathname + url.search)
+      } catch {
+        // Ignore history errors
+      }
+      return
+    }
+
+    if (translatedOutlines[nextLang]) {
+      setViewLang(nextLang)
+      try {
+        const url = new URL(window.location.href)
+        url.searchParams.set('lang', nextLang)
+        window.history.replaceState(null, '', url.pathname + url.search)
+      } catch {
+        // Ignore
+      }
+      if (openId && plan.sections[openId]) {
+        void requestSectionTranslation(plan.sections[openId], nextLang)
+      }
+      return
+    }
+
+    setTranslatingOutline(true)
+    try {
+      const res = await fetch('/api/courses/translate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          scope: 'outline',
+          ...(cloudCourseId ? { courseId: cloudCourseId } : {}),
+          title: plan.goal.slice(0, 200),
+          goal: plan.goal,
+          outline: plan.outline.map(o => ({ id: o.id, title: o.title })),
+          sourceLanguage: baseLanguage,
+          targetLanguage: nextLang,
+          idempotencyKey: newId(),
+        }),
+      })
+      const data = (await res.json()) as {
+        ok: boolean
+        code?: string
+        cacheHit?: boolean
+        translation?: { title: string; goal: string; outline: { id: string; title: string }[] }
+      }
+      if (!data.ok || !data.translation) {
+        if (data.code === 'AUTH_REQUIRED') {
+          onRequireAuth?.(
+            `Sign in with Google to translate this course into ${formatContentLanguageLabel(nextLang)}.`,
+          )
+        } else if (data.code === 'QUOTA_EXCEEDED') {
+          emitQuotaExceededToast(plan.locale)
+        } else {
+          emitLearningToast({
+            tone: 'error',
+            title: hi ? 'कोर्स अनुवाद उपलब्ध नहीं' : 'Could not translate course right now',
+            detail: hi ? 'कृपया थोड़ी देर बाद फिर कोशिश करें।' : 'Try again in a moment.',
+          })
+        }
+        return
+      }
+      const titlesById: Record<string, string> = {}
+      for (const item of data.translation.outline) titlesById[item.id] = item.title
+      setTranslatedOutlines(prev => ({
+        ...prev,
+        [nextLang]: {
+          title: data.translation!.title,
+          goal: data.translation!.goal,
+          titlesById,
+          cacheHit: Boolean(data.cacheHit),
+        },
+      }))
+      setViewLang(nextLang)
+      notifyUsageUpdated()
+      try {
+        const url = new URL(window.location.href)
+        url.searchParams.set('lang', nextLang)
+        window.history.replaceState(null, '', url.pathname + url.search)
+      } catch {
+        // Ignore
+      }
+      emitLearningToast({
+        tone: 'success',
+        title: `${formatContentLanguageLabel(nextLang)} ${data.cacheHit ? '· Instant cached translation' : 'ready'}`,
+        detail: 'Open any section below to view it in this language.',
+      })
+      if (openId && plan.sections[openId]) {
+        void requestSectionTranslation(plan.sections[openId], nextLang)
+      }
+    } catch {
+      emitLearningToast({
+        tone: 'error',
+        title: 'Translation failed',
+        detail: 'Please check your connection and try again.',
+      })
+    } finally {
+      setTranslatingOutline(false)
+    }
+  }
+
+  // Whenever the learner opens an already-expanded section while reading in a translated language,
+  // lazily translate that section on demand (0 calls if already cached!).
+  useEffect(() => {
+    if (viewLang === baseLanguage || !openId) return
+    const canonical = plan.sections[openId]
+    if (!canonical) return
+    const key = `${viewLang}:${openId}`
+    if (!translatedSections[key] && translatingSectionKey !== key) {
+      void requestSectionTranslation(canonical, viewLang)
+    }
+  }, [viewLang, baseLanguage, openId, plan.sections, translatedSections, translatingSectionKey])
+
+  const courseFinished = active.length > 0 && completedCount === active.length
+  const wasFinishedRef = useRef(courseFinished)
+  useEffect(() => {
+    if (courseFinished && !wasFinishedRef.current) {
+      setCelebrating(true)
+      playSoundCue('complete')
+      emitLearningToast({
+        tone: 'success',
+        title: hi ? 'कोर्स पूरा हुआ!' : 'Course complete!',
+        detail: hi
+          ? `आपने सभी ${active.length} भाग पूरे कर लिए।`
+          : `You completed all ${active.length} sections — pick your next step below.`,
+      })
+    }
+    wasFinishedRef.current = courseFinished
+  }, [courseFinished, active.length, hi])
+
+  const lastCourseFlow = useMemo<InteractiveFlow | null>(() => {
+    for (let i = active.length - 1; i >= 0; i -= 1) {
+      const id = active[i].id
+      const candidate = mentorFlowOverrides[id] ?? plan.sections[id]?.flow ?? null
+      if (candidate && candidate.nodes.length >= 2) return candidate
+    }
+    return null
+  }, [active, mentorFlowOverrides, plan.sections])
+
+  function toggleSound() {
+    const next = !soundOn
+    setSoundEnabled(next)
+    setSoundOn(next)
+    if (next) playSoundCue('tick')
+  }
+
+  function handleExploreInLab() {
+    if (lastCourseFlow) {
+      try {
+        sessionStorage.setItem(SANDBOX_HANDOFF_KEY, JSON.stringify({ flow: lastCourseFlow }))
+      } catch {
+        // Ignore storage restrictions
+      }
+      router.push('/lab?tab=sandbox')
+      return
+    }
+    router.push(APP_ROUTES.lab)
+  }
+
+  const suggestedCourses = useMemo(() => {
+    const currentKeys = new Set([plan.id, cloudCourseId ?? ''])
+    const goalWords = new Set(
+      plan.goal
+        .toLowerCase()
+        .split(/[^a-z0-9\u0900-\u097f]+/i)
+        .filter(w => w.length >= 4),
+    )
+    return similarCourses
+      .filter(c => !currentKeys.has(c.id) && (!c.slug || !currentKeys.has(c.slug)))
+      .map(c => {
+        let score = 0
+        if (c.courseLanguage === (plan.courseLanguage ?? plan.locale)) score += 2
+        if (c.visibility === 'curated') score += 1
+        const text = `${c.topic} ${c.title} ${c.goal}`.toLowerCase()
+        for (const w of goalWords) {
+          if (text.includes(w)) score += 3
+        }
+        return { course: c, score }
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(x => x.course)
+  }, [similarCourses, plan.id, plan.goal, plan.courseLanguage, plan.locale, cloudCourseId])
+
+  function handleGenerateNextCourse() {
+    const sectionList = active.map(s => s.title).slice(0, 5).join(', ')
+    const prior = `Completed "${plan.goal}" (covered: ${sectionList}).`.slice(0, 380)
+    if (onStartFollowUp) {
+      onStartFollowUp(prior)
+    } else {
+      onChangeGoal()
+    }
+  }
+
   const renderMentorBody = () => {
     if (!activeSection || !openId) {
       return (
@@ -447,8 +750,9 @@ export function PlanWorkspace({
           <div className="flex-1">
             <SectionMentor
               courseId={cloudCourseId ?? plan.id}
-              courseGoal={plan.goal}
-              section={activeSection}
+              courseGoal={displayGoal}
+              courseLanguage={viewLang}
+              section={activeDisplayedSection ?? activeSection}
               solved={activeSolved}
               canAskLive={canAskLive}
               persistCloud={persistCloud}
@@ -462,6 +766,7 @@ export function PlanWorkspace({
 
   return (
     <main lang={plan.locale} className="mx-auto max-w-[1320px] px-4 pb-24 pt-4 sm:px-6 lg:pb-16">
+      <IndicFontLoader language={viewLang} />
       {/* Compact Breadcrumb & Course Controls Bar */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm">
@@ -479,6 +784,54 @@ export function PlanWorkspace({
         </nav>
 
         <div className="flex flex-wrap items-center gap-2">
+          <label
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 text-xs font-medium text-ink"
+            title={hi ? 'कोर्स की भाषा बदलें या अनुवाद करें' : 'Read or translate this course in another Indian language'}
+          >
+            {translatingOutline ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
+            ) : (
+              <Languages className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            )}
+            <span className="sr-only">Course reading language</span>
+            <select
+              aria-label="Read course in language"
+              data-testid="course-translate-select"
+              value={viewLang}
+              disabled={translatingOutline}
+              onChange={e => {
+                const v = e.target.value
+                if (isContentLanguage(v)) void handleSelectViewLanguage(v)
+              }}
+              className="min-h-9 bg-transparent pr-1 text-xs font-semibold text-ink focus:outline-none"
+            >
+              {CONTENT_LANGUAGES.map(item => (
+                <option key={item.code} value={item.code} lang={item.bcp47}>
+                  {item.code === baseLanguage
+                    ? `${formatContentLanguageLabel(item.code)} (Original)`
+                    : formatContentLanguageLabel(item.code)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            aria-pressed={soundOn}
+            onClick={toggleSound}
+            className={cn(
+              'inline-flex min-h-10 items-center gap-1.5 rounded-control border px-3 text-xs font-medium transition-colors',
+              soundOn
+                ? 'border-accent bg-surface-selected text-ink'
+                : 'border-border bg-surface text-ink-muted hover:text-ink',
+            )}
+          >
+            {soundOn ? (
+              <Volume2 className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{soundOn ? (hi ? 'ध्वनि: चालू' : 'Sound: On') : hi ? 'ध्वनि: बंद' : 'Sound: Off'}</span>
+          </button>
           {cloudCourseId && isOwner && cloudVisibility && cloudVisibility !== 'curated' && onPublishCourse && (
             cloudVisibility === 'public' ? (
               <span className="inline-flex min-h-10 items-center gap-1 rounded-control bg-surface-muted px-3 text-xs font-semibold text-ink">
@@ -516,6 +869,9 @@ export function PlanWorkspace({
         </div>
       </div>
 
+      <LiveAllowanceStrip session={session} locale={plan.locale} className="mb-4" />
+      <ConfettiBurst active={celebrating} onDone={() => setCelebrating(false)} />
+
       {/* Unified 2-Column Studio: Wide Interactive Sections on Left + Sticky AI Companion on Right */}
       <div
         className={cn(
@@ -533,7 +889,24 @@ export function PlanWorkspace({
                 <h1 tabIndex={-1} data-stage-heading className="font-display text-3xl font-medium tracking-tight text-ink">
                   {sample ? t.sampleTitle : t.planTitle}
                 </h1>
-                <p className="mt-1.5 text-base leading-snug text-ink [overflow-wrap:anywhere]">{plan.goal}</p>
+                <p
+                  lang={contentLangMeta.bcp47}
+                  className={cn(
+                    'mt-1.5 text-base text-ink [overflow-wrap:anywhere]',
+                    isNonLatinIndic ? 'leading-[1.7]' : 'leading-snug',
+                  )}
+                >
+                  {displayGoal}
+                </p>
+                {activeTranslatedOutline && (
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-surface-selected px-2.5 py-0.5 text-[11px] font-medium text-ink">
+                    <Languages className="h-3 w-3 text-accent" aria-hidden="true" />
+                    <span>
+                      Reading in {formatContentLanguageLabel(viewLang)}
+                      {activeTranslatedOutline.cacheHit ? ' · cached' : ''}
+                    </span>
+                  </p>
+                )}
                 <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-muted">
                   <span className="font-medium text-ink">{t.summary(active.length, totalMinutes(outline))}</span>
                   <span aria-hidden="true">·</span>
@@ -662,8 +1035,15 @@ export function PlanWorkspace({
                           {done ? <Check size={15} aria-hidden="true" /> : idx + 1}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <strong className={cn('block font-semibold text-ink [overflow-wrap:anywhere]', item.skipped && 'line-through')}>
-                            {item.title}
+                          <strong
+                            lang={contentLangMeta.bcp47}
+                            className={cn(
+                              'block font-semibold text-ink [overflow-wrap:anywhere]',
+                              isNonLatinIndic && 'leading-[1.65]',
+                              item.skipped && 'line-through',
+                            )}
+                          >
+                            {displaySectionTitle(item)}
                           </strong>
                           <span className="mt-0.5 block text-xs text-ink-muted">
                             {item.estimatedMinutes} {t.min}
@@ -671,6 +1051,24 @@ export function PlanWorkspace({
                             {origin ? ` · ${origin}` : ''}
                           </span>
                         </span>
+                        {!item.skipped && !done && (
+                          <span
+                            className={cn(
+                              'hidden shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium sm:inline-flex',
+                              section
+                                ? 'bg-healthy/10 text-healthy'
+                                : 'bg-surface-muted text-ink-muted',
+                            )}
+                          >
+                            {section
+                              ? hi
+                                ? 'तैयार'
+                                : 'Ready'
+                              : hi
+                                ? 'तैयार करें (~5s)'
+                                : 'Generate (~5s)'}
+                          </span>
+                        )}
                         <ChevronDown
                           size={18}
                           aria-hidden="true"
@@ -683,34 +1081,47 @@ export function PlanWorkspace({
 
                       {item.expanded &&
                         (section ? (
-                          <SectionPractice
-                            courseId={cloudCourseId ?? plan.id}
-                            courseGoal={plan.goal}
-                            section={section}
-                            t={t}
-                            aiVoice={aiVoice}
-                            canAskLive={canAskLive}
-                            persistCloud={persistCloud}
-                            hideInlineMentor
-                            liveFlowOverride={mentorFlowOverrides[item.id] ?? null}
-                            highlightedNodeIds={highlightedNodesBySection[item.id] ?? []}
-                            isModifiedByMentor={Boolean(mentorFlowOverrides[item.id])}
-                            onResetFlow={() => {
-                              setMentorFlowOverrides(prev => {
-                                const nextMap = { ...prev }
-                                delete nextMap[item.id]
-                                return nextMap
-                              })
-                              setHighlightedNodesBySection(prev => ({ ...prev, [item.id]: [] }))
-                              setFlowRevisions(prev => ({ ...prev, [item.id]: (prev[item.id] ?? 1) + 1 }))
-                            }}
-                            progress={plan.progress[item.id] ?? noProgress}
-                            isLast={!active.some(other => other.id !== item.id && !isDone(plan, other.id))}
-                            onProgress={progress =>
-                              update(now => ({ ...now, progress: { ...now.progress, [item.id]: progress } }))
-                            }
-                            onNext={() => next(item.id)}
-                          />
+                          <div lang={contentLangMeta.bcp47} className={cn(isNonLatinIndic && 'leading-[1.7]')}>
+                            {translatingSectionKey === `${viewLang}:${item.id}` && (
+                              <div
+                                role="status"
+                                className="flex items-center gap-2 border-t border-border bg-surface-selected px-5 py-2.5 text-xs font-medium text-ink"
+                              >
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
+                                <span>
+                                  Translating this section into {formatContentLanguageLabel(viewLang)}…
+                                </span>
+                              </div>
+                            )}
+                            <SectionPractice
+                              courseId={cloudCourseId ?? plan.id}
+                              courseGoal={displayGoal}
+                              section={getDisplayedSection(item.id) ?? section}
+                              t={t}
+                              aiVoice={aiVoice}
+                              canAskLive={canAskLive}
+                              persistCloud={persistCloud}
+                              hideInlineMentor
+                              liveFlowOverride={mentorFlowOverrides[item.id] ?? null}
+                              highlightedNodeIds={highlightedNodesBySection[item.id] ?? []}
+                              isModifiedByMentor={Boolean(mentorFlowOverrides[item.id])}
+                              onResetFlow={() => {
+                                setMentorFlowOverrides(prev => {
+                                  const nextMap = { ...prev }
+                                  delete nextMap[item.id]
+                                  return nextMap
+                                })
+                                setHighlightedNodesBySection(prev => ({ ...prev, [item.id]: [] }))
+                                setFlowRevisions(prev => ({ ...prev, [item.id]: (prev[item.id] ?? 1) + 1 }))
+                              }}
+                              progress={plan.progress[item.id] ?? noProgress}
+                              isLast={!active.some(other => other.id !== item.id && !isDone(plan, other.id))}
+                              onProgress={progress =>
+                                update(now => ({ ...now, progress: { ...now.progress, [item.id]: progress } }))
+                              }
+                              onNext={() => next(item.id)}
+                            />
+                          </div>
                         ) : state?.status === 'loading' ? (
                           <SectionLoadingSkeleton title={item.title} locale={plan.locale} />
                         ) : state?.status === 'failed' ? (
@@ -758,6 +1169,98 @@ export function PlanWorkspace({
               </ol>
             </section>
           )}
+
+          {/* Post-Course Celebration & Guided Next Steps */}
+          {!editing && courseFinished && (
+            <section
+              aria-labelledby="course-complete-heading"
+              data-testid="course-complete-card"
+              className="rounded-card border border-healthy/40 bg-surface p-5 sm:p-6"
+            >
+              <div className="flex items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-healthy/15 text-healthy">
+                  <Trophy className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 id="course-complete-heading" className="font-display text-2xl font-medium text-ink">
+                    {hi ? 'शाबाश! आपने यह कोर्स पूरा कर लिया' : 'Well done — course complete!'}
+                  </h2>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-muted">
+                    {hi
+                      ? `आपने "${plan.goal}" के सभी ${active.length} भाग पूरे किए। आगे क्या सीखना चाहेंगे?`
+                      : `You finished all ${active.length} sections of "${plan.goal}". Ready to build on what you learned?`}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  data-testid="course-followup-btn"
+                  onClick={handleGenerateNextCourse}
+                  className={cn(primary, 'inline-flex items-center gap-2')}
+                >
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  <span>{hi ? 'अगला कोर्स बनाएँ' : 'Generate next course'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExploreInLab}
+                  className={cn(secondary, 'inline-flex items-center gap-2')}
+                >
+                  <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {lastCourseFlow
+                      ? hi
+                        ? 'आख़िरी आरेख विज़ुअल लैब में खोलें'
+                        : 'Open last diagram in Visual Lab'
+                      : hi
+                        ? 'विज़ुअल लैब खोलें'
+                        : 'Explore Visual Lab'}
+                  </span>
+                </button>
+                <Link
+                  href={APP_ROUTES.explore}
+                  className={cn(secondary, 'inline-flex items-center gap-2')}
+                >
+                  <Compass className="h-4 w-4" aria-hidden="true" />
+                  <span>{hi ? 'और कोर्स देखें' : 'Explore more courses'}</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+              {suggestedCourses.length > 0 && (
+                <div className="mt-5 border-t border-border pt-4">
+                  <p className="text-xs font-semibold text-ink-muted">
+                    {hi ? 'अन्य विद्यार्थियों ने आगे ये कोर्स चुने' : 'Similar courses learners try next'}
+                  </p>
+                  <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
+                    {suggestedCourses.map(course => (
+                      <Link
+                        key={course.id}
+                        href={`/courses/plan?courseId=${encodeURIComponent(course.slug ?? course.id)}`}
+                        className="flex flex-col justify-between gap-2 rounded-control border border-border bg-page p-3 text-left transition-colors hover:border-accent"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-ink line-clamp-2 [overflow-wrap:anywhere]">
+                            {course.title}
+                          </p>
+                          <p className="mt-1 text-[11px] text-ink-muted">
+                            {course.sectionsTotal} {hi ? 'भाग' : 'sections'} · {course.estimatedMinutes} min
+                            {course.enrolledCount && course.enrolledCount > 0
+                              ? ` · ${course.enrolledCount >= 10 ? `${Math.floor(course.enrolledCount / 5) * 5}+` : course.enrolledCount} learners`
+                              : ''}
+                          </p>
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ink">
+                          {hi ? 'खोलें' : 'Open course'}
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
         </div>
 
         {/* Right Sticky AI Companion Rail (Desktop >= 1024px) */}
@@ -770,13 +1273,13 @@ export function PlanWorkspace({
         )}
       </div>
 
-      {/* Mobile Floating Thumb-Zone AI Mentor Pill (< 1024px) */}
+      {/* Mobile Floating Thumb-Zone AI Mentor Pill (< 1024px, sits cleanly above 56px mobile bottom nav) */}
       {!editing && activeSection && !mobileMentorOpen && (
         <button
           type="button"
           data-testid="mobile-mentor-pill"
           onClick={() => setMobileMentorOpen(true)}
-          className="fixed bottom-4 right-4 z-30 inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-accent-hover lg:hidden"
+          className="fixed bottom-[72px] right-4 z-30 inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-accent-hover md:bottom-5 lg:hidden"
         >
           <Bot className="h-4 w-4" aria-hidden="true" />
           <span>{hasFlow ? (hi ? 'फ़्लो मेंटर' : 'Flow Mentor') : hi ? 'AI ट्यूटर' : 'AI Tutor'}</span>

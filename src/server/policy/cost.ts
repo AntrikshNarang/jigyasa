@@ -9,7 +9,7 @@ export function computeSarvamOperationInr(
   usage?: SarvamUsage,
 ): number {
   if (!usage) return 0
-  if (operation === 'speech_synthesize') {
+  if (operation === 'speech_synthesize' || operation === 'course_translate' || operation === 'section_translate') {
     const chars = Math.max(0, usage.characters ?? 0)
     return Number(((chars * 2) / 1000).toFixed(6))
   }

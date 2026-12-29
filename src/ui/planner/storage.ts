@@ -7,6 +7,11 @@ import {
   PlannedObjectiveSchema,
   type CourseLanguage,
 } from '../../learning/contracts/course'
+import {
+  getContentLanguage,
+  isContentLanguage,
+  toUiLocale,
+} from '../../learning/contracts/languages'
 
 export const PLANNER_ROUTE = '/courses/plan'
 export const STUDY_TIMES = [10, 20, 30, 45, 60] as const
@@ -26,7 +31,7 @@ export const emptyGoal: LearningGoal = { goal: '', experience: '', minutes: 20, 
 
 const StoredGoalSchema = z.object({
   topic: z.string(),
-  language: z.enum(['English', 'Hindi', 'Hinglish']),
+  language: z.string().min(1).max(40),
   time: z.enum(['10', '20', '30', '45', '60']),
   experience: z.string().max(256).optional(),
 })
@@ -80,16 +85,35 @@ export function readGoal(): LearningGoal | null {
   if (language === 'Hinglish') {
     return { goal: topic, experience: experience ?? '', minutes: Number(time), locale: 'en', courseLanguage: 'hinglish' }
   }
-  return { goal: topic, experience: experience ?? '', minutes: Number(time), locale: language === 'Hindi' ? 'hi' : 'en' }
+  if (language === 'Hindi') {
+    return { goal: topic, experience: experience ?? '', minutes: Number(time), locale: 'hi', courseLanguage: 'hi' }
+  }
+  if (language === 'English') {
+    return { goal: topic, experience: experience ?? '', minutes: Number(time), locale: 'en', courseLanguage: 'en' }
+  }
+  if (isContentLanguage(language)) {
+    return {
+      goal: topic,
+      experience: experience ?? '',
+      minutes: Number(time),
+      locale: toUiLocale(language),
+      courseLanguage: language,
+    }
+  }
+  return { goal: topic, experience: experience ?? '', minutes: Number(time), locale: 'en', courseLanguage: 'en' }
 }
 
-export const writeGoal = ({ goal, experience, minutes, locale, courseLanguage }: LearningGoal) =>
-  write(GOAL_KEY, {
+export const writeGoal = ({ goal, experience, minutes, locale, courseLanguage }: LearningGoal) => {
+  const lang = courseLanguage ?? locale
+  const serializedLang =
+    lang === 'hinglish' ? 'Hinglish' : lang === 'hi' ? 'Hindi' : lang === 'en' ? 'English' : getContentLanguage(lang).code
+  return write(GOAL_KEY, {
     topic: goal,
-    language: courseLanguage === 'hinglish' ? 'Hinglish' : locale === 'hi' ? 'Hindi' : 'English',
+    language: serializedLang,
     time: String(minutes),
     experience,
   })
+}
 
 export const readPlan = (): Plan | null => PlanSchema.safeParse(read(PLAN_KEY)).data ?? null
 export const writePlan = (plan: Plan) => write(PLAN_KEY, plan)
