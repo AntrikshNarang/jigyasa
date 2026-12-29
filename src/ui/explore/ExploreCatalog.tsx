@@ -12,6 +12,7 @@ import {
   PlusCircle,
   Search,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react'
 import type { Course } from '../../learning/contracts/course'
@@ -37,6 +38,27 @@ const KIND_OPTIONS: readonly { id: KindFilter; label: string }[] = [
   { id: 'curated', label: 'Curated' },
   { id: 'community', label: 'Community' },
 ]
+
+function formatCountBucket(n: number): string {
+  if (n >= 100) return '100+'
+  if (n >= 50) return '50+'
+  if (n >= 25) return '25+'
+  if (n >= 10) return '10+'
+  return String(n)
+}
+
+function LearnerCountBadge({ enrolled, completed }: { enrolled?: number; completed?: number }) {
+  if (!enrolled || enrolled <= 0) return null
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted tabular-nums">
+      <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>
+        {formatCountBucket(enrolled)} {enrolled === 1 ? 'learner' : 'learners'}
+        {completed && completed > 0 ? ` · ${formatCountBucket(completed)} completed` : ''}
+      </span>
+    </span>
+  )
+}
 
 export function ExploreCatalog({
   reviewedCourses,
@@ -170,30 +192,43 @@ export function ExploreCatalog({
             </Link>
           </div>
           <div className="mt-2.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {inProgressEnrollments.map(item => (
-              <Link
-                key={item.enrollmentId}
-                href={`/courses/plan?courseId=${encodeURIComponent(item.course.id)}`}
-                className="flex flex-col justify-between gap-3 rounded-card border border-border bg-surface p-4 transition-colors hover:border-accent"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-ink line-clamp-2 [overflow-wrap:anywhere]">
-                    {item.course.title}
-                  </p>
-                  <p className="mt-1 text-xs text-ink-muted">
-                    <span className="font-mono tabular-nums">
-                      {item.sectionsCompleted}/{Math.max(1, item.sectionsTotal)}
-                    </span>{' '}
-                    sections completed · {item.course.estimatedMinutes} min
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
-                  <PlayCircle className="h-4 w-4 text-accent" aria-hidden="true" />
-                  Resume course
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-              </Link>
-            ))}
+            {inProgressEnrollments.map(item => {
+              const total = Math.max(1, item.sectionsTotal)
+              const pct = Math.min(100, Math.round((item.sectionsCompleted / total) * 100))
+              return (
+                <Link
+                  key={item.enrollmentId}
+                  href={`/courses/plan?courseId=${encodeURIComponent(item.course.id)}`}
+                  className="flex flex-col justify-between gap-3 rounded-card border border-border bg-surface p-4 transition-colors hover:border-accent"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-ink line-clamp-2 [overflow-wrap:anywhere]">
+                      {item.course.title}
+                    </p>
+                    <p className="mt-1 text-xs text-ink-muted">
+                      <span className="font-mono tabular-nums">
+                        {item.sectionsCompleted}/{total}
+                      </span>{' '}
+                      sections completed · {item.course.estimatedMinutes} min
+                    </p>
+                    <div
+                      aria-hidden="true"
+                      className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted"
+                    >
+                      <div
+                        className="h-full rounded-full bg-healthy transition-all"
+                        style={{ width: `${Math.max(pct > 0 ? 8 : 0, pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                    <PlayCircle className="h-4 w-4 text-accent" aria-hidden="true" />
+                    Resume course
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </Link>
+              )
+            })}
           </div>
         </section>
       )}
@@ -367,10 +402,16 @@ export function ExploreCatalog({
                     {course.goal}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
-                  Open course
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+                    Open course
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <LearnerCountBadge
+                    enrolled={course.enrolledCount}
+                    completed={course.completedCount}
+                  />
+                </div>
               </Link>
             ))}
           </div>
@@ -415,10 +456,16 @@ export function ExploreCatalog({
                     {course.goal}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
-                  Start learning
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+                    Start learning
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <LearnerCountBadge
+                    enrolled={course.enrolledCount}
+                    completed={course.completedCount}
+                  />
+                </div>
               </Link>
             ))}
           </div>

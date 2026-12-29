@@ -43,6 +43,9 @@ export interface StoredCourseSummary {
   reviewed: boolean
   publishedAt: string | null
   updatedAt: string
+  enrolledCount?: number
+  completedCount?: number
+  availableLanguages?: CourseLanguage[]
 }
 
 export interface StoredCourseDetail extends StoredCourseSummary {
@@ -174,6 +177,30 @@ export async function listPublicCourses(
     }
 
     const mapped = (data ?? []).map(r => mapCourseSummary(r as Record<string, unknown>))
+    const ids = mapped.map(c => c.id).filter(id => UUID_RE.test(id))
+    if (ids.length > 0) {
+      try {
+        const { data: statsRows } = await supabase.rpc('get_course_stats', { p_course_ids: ids })
+        if (Array.isArray(statsRows)) {
+          const statsMap = new Map<string, { enrolled: number; completed: number }>()
+          for (const row of statsRows as Array<Record<string, unknown>>) {
+            statsMap.set(String(row.course_id ?? ''), {
+              enrolled: Number(row.enrolled_count ?? 0),
+              completed: Number(row.completed_count ?? 0),
+            })
+          }
+          for (const course of mapped) {
+            const st = statsMap.get(course.id)
+            if (st) {
+              course.enrolledCount = st.enrolled
+              course.completedCount = st.completed
+            }
+          }
+        }
+      } catch {
+        // Optional aggregate stats — never block catalog reads if RPC is not yet migrated.
+      }
+    }
     // Keep curated courses surfaced cleanly alongside community courses
     mapped.sort((a, b) => {
       if (a.visibility === 'curated' && b.visibility !== 'curated') return -1

@@ -30,6 +30,7 @@ import { applyFlowPatch } from '../../learning/flow-patch'
 import { activeObjectives, totalMinutes } from '../../learning/planner'
 import type { InteractiveFlow } from '../../learning/skills/runtime-schema'
 import { visualLessons } from '../../learning/visualLessons'
+import type { StoredCourseSummary } from '../../server/db/courses'
 import { emitLearningToast, emitQuotaExceededToast } from '../canvas/FeedbackToast'
 import { isSoundEnabled, playSoundCue, setSoundEnabled } from '../canvas/sound'
 import { cn } from '../cn'
@@ -90,6 +91,7 @@ function SectionLoadingSkeleton({ title, locale }: { title: string; locale: 'en'
 export function PlanWorkspace({
   plan,
   reviewedCourses,
+  similarCourses = [],
   aiVoice,
   session = { status: 'guest' },
   canAskLive = false,
@@ -107,6 +109,7 @@ export function PlanWorkspace({
 }: {
   plan: Plan
   reviewedCourses: readonly Course[]
+  similarCourses?: readonly StoredCourseSummary[]
   aiVoice: boolean
   session?: AuthSession
   canAskLive?: boolean
@@ -422,6 +425,31 @@ export function PlanWorkspace({
     }
     router.push(APP_ROUTES.lab)
   }
+
+  const suggestedCourses = useMemo(() => {
+    const currentKeys = new Set([plan.id, cloudCourseId ?? ''])
+    const goalWords = new Set(
+      plan.goal
+        .toLowerCase()
+        .split(/[^a-z0-9\u0900-\u097f]+/i)
+        .filter(w => w.length >= 4),
+    )
+    return similarCourses
+      .filter(c => !currentKeys.has(c.id) && (!c.slug || !currentKeys.has(c.slug)))
+      .map(c => {
+        let score = 0
+        if (c.courseLanguage === (plan.courseLanguage ?? plan.locale)) score += 2
+        if (c.visibility === 'curated') score += 1
+        const text = `${c.topic} ${c.title} ${c.goal}`.toLowerCase()
+        for (const w of goalWords) {
+          if (text.includes(w)) score += 3
+        }
+        return { course: c, score }
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(x => x.course)
+  }, [similarCourses, plan.id, plan.goal, plan.courseLanguage, plan.locale, cloudCourseId])
 
   function handleGenerateNextCourse() {
     const sectionList = active.map(s => s.title).slice(0, 5).join(', ')
@@ -910,6 +938,38 @@ export function PlanWorkspace({
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
+              {suggestedCourses.length > 0 && (
+                <div className="mt-5 border-t border-border pt-4">
+                  <p className="text-xs font-semibold text-ink-muted">
+                    {hi ? 'अन्य विद्यार्थियों ने आगे ये कोर्स चुने' : 'Similar courses learners try next'}
+                  </p>
+                  <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
+                    {suggestedCourses.map(course => (
+                      <Link
+                        key={course.id}
+                        href={`/courses/plan?courseId=${encodeURIComponent(course.slug ?? course.id)}`}
+                        className="flex flex-col justify-between gap-2 rounded-control border border-border bg-page p-3 text-left transition-colors hover:border-accent"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-ink line-clamp-2 [overflow-wrap:anywhere]">
+                            {course.title}
+                          </p>
+                          <p className="mt-1 text-[11px] text-ink-muted">
+                            {course.sectionsTotal} {hi ? 'भाग' : 'sections'} · {course.estimatedMinutes} min
+                            {course.enrolledCount && course.enrolledCount > 0
+                              ? ` · ${course.enrolledCount >= 10 ? `${Math.floor(course.enrolledCount / 5) * 5}+` : course.enrolledCount} learners`
+                              : ''}
+                          </p>
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ink">
+                          {hi ? 'खोलें' : 'Open course'}
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
           )}
         </div>

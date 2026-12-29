@@ -461,6 +461,7 @@ export function CoursePlanner({
       key={plan.id}
       plan={plan}
       reviewedCourses={reviewedCourses}
+      similarCourses={communityCourses}
       aiVoice={aiVoice}
       session={session}
       canAskLive={session.status === 'authenticated'}
