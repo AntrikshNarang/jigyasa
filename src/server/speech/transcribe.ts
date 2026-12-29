@@ -1,4 +1,5 @@
 import type { PaidGateErrorCode } from '../../learning/contracts/auth.ts'
+import { SARVAM_SPEECH_LANGUAGE_CODES, type SarvamSpeechLanguageCode } from '../../learning/contracts/languages.ts'
 import {
   MAX_AUDIO_DURATION_SEC,
   SpeechTranscribeResponseSchema,
@@ -14,6 +15,8 @@ import { reportFailure } from './failure.ts'
 import { findTerms, glossaryForLesson, selectKeyterms } from './glossary.ts'
 
 const MIN_LANGUAGE_PROBABILITY = 0.6
+const OPEN_VOICE_SURFACES = new Set(['custom-course', 'sandbox-flow', 'fractions-visual', 'motion-speed'])
+const SUPPORTED_SPEECH_CODES = new Set<string>(SARVAM_SPEECH_LANGUAGE_CODES)
 
 type FailureCode = Extract<SpeechTranscribeResponse, { ok: false }>['code']
 const fail = (code: FailureCode): SpeechTranscribeResponse => ({ ok: false, code, fallback: 'typed_input' })
@@ -47,7 +50,7 @@ export async function transcribe(
   if (durationSec === null) return fail('UNSUPPORTED_MEDIA')
   if (durationSec > MAX_AUDIO_DURATION_SEC) return fail('AUDIO_TOO_LONG')
   const glossary = glossaryForLesson(input.lessonId)
-  if (!glossary) return fail('UNAVAILABLE')
+  if (!glossary && !OPEN_VOICE_SURFACES.has(input.lessonId)) return fail('UNAVAILABLE')
 
   try {
     const gate = await withPaidGate({
@@ -56,7 +59,7 @@ export async function transcribe(
       estimatedMaxInr: estimateTranscribeInr(durationSec),
       execute: () => transcribeAudio(deps.transport, {
         bytes: input.bytes, container, durationSec, language: input.language,
-        keyterms: selectKeyterms(glossary, input.lessonId, input.focus),
+        keyterms: glossary ? selectKeyterms(glossary, input.lessonId, input.focus) : [],
       }),
     }, deps.policy)
     if (!gate.ok) return fail(GATE_CODES[gate.code])
@@ -67,7 +70,7 @@ export async function transcribe(
       transcript: gate.data.transcript,
       detectedLanguage: describeLanguage(gate.data),
       uncertain: isUncertain(gate.data),
-      matchedTerms: findTerms(glossary, gate.data.transcript),
+      matchedTerms: glossary ? findTerms(glossary, gate.data.transcript) : [],
       durationSec,
     })
   } catch (error) {
@@ -76,14 +79,16 @@ export async function transcribe(
   }
 }
 
-function describeLanguage({ transcript, languageCode }: Transcription) {
+function describeLanguage({ transcript, languageCode }: Transcription): SarvamSpeechLanguageCode | 'codemix' | 'unknown' {
   if (/\p{Script=Devanagari}/u.test(transcript) && /[a-z]/i.test(transcript)) return 'codemix'
-  return languageCode === 'hi-IN' || languageCode === 'en-IN' ? languageCode : 'unknown'
+  return languageCode && SUPPORTED_SPEECH_CODES.has(languageCode)
+    ? (languageCode as SarvamSpeechLanguageCode)
+    : 'unknown'
 }
 
 /** Flags an unclear language or an either/or target. The learner always confirms the text regardless. */
 export function isUncertain({ transcript, languageCode, languageProbability }: Transcription): boolean {
-  if (languageCode !== 'hi-IN' && languageCode !== 'en-IN') return true
+  if (!languageCode || !SUPPORTED_SPEECH_CODES.has(languageCode)) return true
   if (languageProbability !== null && languageProbability < MIN_LANGUAGE_PROBABILITY) return true
   return /(?<![\p{L}\p{M}])(a|ए)\s+(ya|or|या)\s+((server|सर्वर)\s+)?(b|बी)(?![\p{L}\p{M}])/iu.test(transcript) ||
     /(?<![\p{L}\p{M}])(b|बी)\s+(ya|or|या)\s+((server|सर्वर)\s+)?(a|ए)(?![\p{L}\p{M}])/iu.test(transcript)

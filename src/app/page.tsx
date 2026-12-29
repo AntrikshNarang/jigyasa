@@ -2,11 +2,14 @@ import Link from 'next/link'
 import {
   ArrowRight,
   ArrowUpRight,
+  Gauge,
   Globe,
   Laptop,
   PlayCircle,
   Server,
+  Sigma,
   Sparkles,
+  Timer,
   Waypoints,
 } from 'lucide-react'
 import { APP_ROUTES } from '../learning/contracts/registry'
@@ -77,6 +80,24 @@ export default async function Page() {
         {courses.map(course => <Link className="course" key={course.id} href={APP_ROUTES.course(course.id)}>
           {course.id === 'system-design-lb' && <div className="course-art" aria-hidden="true">
             <Laptop /><Waypoints /><span><Server /><Server /></span>
+          </div>}
+          {course.id === 'maths-fractions' && <div className="course-art" aria-hidden="true">
+            <Sigma />
+            <div className="flex flex-col gap-1.5 w-16">
+              <div className="grid grid-cols-2 gap-1 h-3">
+                <i className="rounded-xs bg-signal block" />
+                <i className="rounded-xs bg-node block" />
+              </div>
+              <div className="grid grid-cols-4 gap-1 h-3">
+                <i className="rounded-xs bg-signal block" />
+                <i className="rounded-xs bg-signal block" />
+                <i className="rounded-xs bg-node block" />
+                <i className="rounded-xs bg-node block" />
+              </div>
+            </div>
+          </div>}
+          {course.id === 'physics-motion' && <div className="course-art" aria-hidden="true">
+            <Gauge /><ArrowRight /><Timer />
           </div>}
           <div className="course-copy">
             <h3>{course.title.en}</h3>

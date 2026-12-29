@@ -9,26 +9,28 @@ import { CONTENT_LANGUAGES, isContentLanguage, toUiLocale } from '../../learning
 import { cn } from '../cn'
 import { emptyGoal, MAX_GOAL, PLANNER_ROUTE, readGoal, STUDY_TIMES, writeGoal } from '../planner/storage'
 
-// Each of these topics can use an interactive visual. See src/learning/visuals.ts.
+// Curated example prompts matching our interactive courses & visual labs.
 const examples = [
-  'personal finance for beginners',
-  'system design for beginners',
   'how income tax works in India',
-  'speed, distance and time',
+  'how DNS, TLS & CDN speed up websites',
+  'how load balancers handle server crashes',
+  'equivalent fractions made visual',
+  'speed, distance and time conversion',
+  'compound interest & SIP growth',
   'balancing chemical equations',
-  'cell biology basics',
-  'fractions made visual',
+  'how Git branches and merges work',
+  'personal finance for beginners',
 ]
 const EXAMPLE_KEY = 'jigyasa.example.v1'
 
 /** Moves to the next example on every visit, so a refresh never repeats the last one. */
-function nextExample() {
+function nextExampleIndex() {
   try {
     const next = (Number(localStorage.getItem(EXAMPLE_KEY) ?? -1) + 1) % examples.length || 0
     localStorage.setItem(EXAMPLE_KEY, String(next))
-    return examples[next]
+    return next
   } catch {
-    return examples[Math.floor(Math.random() * examples.length)]
+    return Math.floor(Math.random() * examples.length)
   }
 }
 
@@ -43,7 +45,10 @@ export function Goal() {
   const router = useRouter()
   const [message, setMessage] = useState('')
   const [goal, setGoal] = useState(emptyGoal)
-  const [example, setExample] = useState('')
+  const [exampleIdx, setExampleIdx] = useState<number | null>(null)
+  const [typedTopic, setTypedTopic] = useState('')
+  const [focused, setFocused] = useState(false)
+  const [reducedMotion, setReducedMotion] = useState(true)
   const [ready, setReady] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -51,9 +56,56 @@ export function Goal() {
     // On a slow connection, learners can type before this runs. Their text always wins.
     const typed = box.current?.value
     setGoal(typed || isRefresh() ? { ...saved, goal: typed ?? '', experience: '' } : saved)
-    setExample(nextExample())
+    const startIdx = nextExampleIndex()
+    setExampleIdx(startIdx)
+    setTypedTopic(examples[startIdx])
+    setReducedMotion(Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
     setReady(true)
   }, [])
+
+  // Smooth typewriter cycle through curated prompt examples while empty & unfocused (reduced-motion safe).
+  const animatePlaceholder = ready && !reducedMotion && !focused && !goal.goal && exampleIdx !== null
+  useEffect(() => {
+    if (!animatePlaceholder || exampleIdx === null) return
+    let idx = exampleIdx
+    let text = examples[idx]
+    let phase: 'hold' | 'deleting' | 'typing' = 'hold'
+    let timer = 0
+
+    const step = () => {
+      if (phase === 'hold') {
+        phase = 'deleting'
+        timer = window.setTimeout(step, 2200)
+        return
+      }
+      if (phase === 'deleting') {
+        if (text.length > 0) {
+          text = text.slice(0, -1)
+          setTypedTopic(text)
+          timer = window.setTimeout(step, 22)
+        } else {
+          idx = (idx + 1) % examples.length
+          phase = 'typing'
+          timer = window.setTimeout(step, 260)
+        }
+        return
+      }
+      const target = examples[idx]
+      if (text.length < target.length) {
+        text = target.slice(0, text.length + 1)
+        setTypedTopic(text)
+        timer = window.setTimeout(step, 42)
+      } else {
+        phase = 'hold'
+        timer = window.setTimeout(step, 2400)
+      }
+    }
+
+    timer = window.setTimeout(step, 2200)
+    return () => window.clearTimeout(timer)
+  }, [animatePlaceholder, exampleIdx])
+
+  const staticExample = exampleIdx !== null ? examples[exampleIdx] : ''
   return <section id="goal">
     <div className="goal-heading">
       <div>
@@ -71,9 +123,23 @@ export function Goal() {
       submitted = true
       router.push(PLANNER_ROUTE)
     }}>
-      <textarea ref={box} aria-label="Learning goal" autoComplete="off" required
-        placeholder={example ? `Describe a skill or topic, like ${example}…` : 'Describe a skill or topic…'} maxLength={MAX_GOAL}
-        value={goal.goal} onChange={e => setGoal({ ...goal, goal: e.target.value, experience: '' })} />
+      <div className="composer-field">
+        <textarea ref={box} aria-label="Learning goal" autoComplete="off" required
+          className={animatePlaceholder ? 'has-animated-placeholder' : undefined}
+          placeholder={staticExample ? `Describe a skill or topic, like ${staticExample}…` : 'Describe a skill or topic…'} maxLength={MAX_GOAL}
+          value={goal.goal}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChange={e => setGoal({ ...goal, goal: e.target.value, experience: '' })} />
+        {animatePlaceholder && (
+          <div className="composer-ghost" aria-hidden="true">
+            <span>Describe a skill or topic, like </span>
+            <span className="composer-ghost-topic">{typedTopic}</span>
+            <span className="composer-caret" />
+            <span>…</span>
+          </div>
+        )}
+      </div>
       <div className="options">
         <label><Globe aria-hidden="true" /><select aria-label="Preferred language"
           value={goal.courseLanguage ?? goal.locale}
@@ -125,6 +191,9 @@ export function Lab() {
             {running ? <RotateCcw size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             {running ? 'Reset' : 'Run experiment'}
           </button>
+          <Link href={APP_ROUTES.lesson('motion-speed')} className="run mt-1 inline-flex min-h-11 items-center">
+            Open full Motion lesson <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
         <div className={cn('track', running && 'running')}>
           <div className="road" aria-hidden="true">
@@ -143,6 +212,9 @@ export function Lab() {
           <label>Equal pieces <strong>{parts}</strong>
             <input type="range" min="2" max="12" step="2" value={parts} onChange={e => setParts(+e.target.value)} />
           </label>
+          <Link href={APP_ROUTES.lesson('fractions-visual')} className="run mt-1 inline-flex min-h-11 items-center">
+            Open full Fractions lesson <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
         <div><div className="strip">{Array.from({ length: parts }, (_, i) =>
           <span key={i} className={i < parts / 2 ? 'bg-accent' : 'bg-white'} />)}</div>

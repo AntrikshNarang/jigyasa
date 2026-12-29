@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import catalogue from '../src/content/catalogue.json'
 import curated from '../src/content/curated-courses.json'
@@ -48,8 +48,14 @@ describe('curated courses', () => {
 
 describe('leaderboard totals', () => {
   test('every published guided lesson can earn points', () => {
-    const sql = migration('202612290009_trusted_scores_and_limits')
-    for (const { lessonId } of catalogue.courses.flatMap(c => c.lessons)) expect(sql).toContain(`'${lessonId}', array[`)
+    const allMigrationsSql = readdirSync('supabase/migrations')
+      .filter(f => f.endsWith('.sql'))
+      .sort()
+      .map(f => readFileSync(`supabase/migrations/${f}`, 'utf8'))
+      .join('\n')
+    for (const { lessonId } of catalogue.courses.flatMap(c => c.lessons)) {
+      expect(allMigrationsSql).toContain(`'${lessonId}', array[`)
+    }
   })
 
   test('an incomplete course cannot be published when it is created', async () => {

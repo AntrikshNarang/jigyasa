@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import { CircleCheck, Lightbulb } from 'lucide-react'
-import type { ExpandedSection } from '../../learning/contracts/course'
+import type { CourseLanguage, ExpandedSection } from '../../learning/contracts/course'
 import type { InteractiveFlow } from '../../learning/skills/runtime-schema'
 import { playSoundCue } from '../canvas/sound'
 import { cn } from '../cn'
@@ -27,6 +27,7 @@ const SectionVisual = dynamic(() => import('./SectionVisual'), {
 export function SectionPractice({
   courseId,
   courseGoal,
+  contentLanguage,
   section,
   progress,
   onProgress,
@@ -44,6 +45,7 @@ export function SectionPractice({
 }: {
   courseId?: string
   courseGoal?: string
+  contentLanguage?: CourseLanguage
   section: ExpandedSection
   progress: Progress
   onProgress: (progress: Progress) => void
@@ -75,7 +77,13 @@ export function SectionPractice({
   const missed = lastAttempt !== null && !solved && choice === lastAttempt
   return <div className="border-t border-border p-5">
     <p className="max-w-[62ch] whitespace-pre-line leading-relaxed">{section.instruction}</p>
-    <Listen text={section.instruction} locale={section.locale} aiVoice={aiVoice} t={t} />
+    <Listen
+      text={section.instruction}
+      locale={section.locale}
+      speechLocale={contentLanguage ?? section.locale}
+      aiVoice={aiVoice}
+      t={t}
+    />
     {(section.visual || section.flow || (section.equationSteps && section.equationSteps.length >= 2)) && (
       <section aria-label={t.tryIt} className="course-visual mt-6">
         <h3 className="mb-2.5 font-semibold">{t.tryIt}</h3>
@@ -136,6 +144,7 @@ export function SectionPractice({
       <SectionMentor
         courseId={courseId}
         courseGoal={courseGoal ?? section.title}
+        courseLanguage={contentLanguage}
         section={section}
         solved={solved}
         canAskLive={canAskLive}

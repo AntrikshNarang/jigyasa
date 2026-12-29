@@ -3,6 +3,7 @@
 import 'katex/dist/katex.min.css'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import Link from 'next/link'
 import {
   AlertTriangle,
   Bot,
@@ -12,10 +13,13 @@ import {
   Loader2,
   Send,
   Sparkles,
+  Square,
+  Volume2,
   X,
 } from 'lucide-react'
 import type {
   AuthSession,
+  CourseLanguage,
   FlowClarification,
   FlowMentorRequest,
   FlowMentorResponse,
@@ -23,10 +27,18 @@ import type {
   FlowSnapshot,
   Locale,
   ReplaceFlowProposal,
+  SpeechLanguageInput,
+  VoiceDraft,
 } from '../../learning/contracts/index.ts'
+import { getContentLanguage } from '../../learning/contracts/languages.ts'
+import { VOICE_PRESETS } from '../../learning/contracts/speech.ts'
 import { describeFlowPatchOps, sanitizeAndValidateFlowPatch } from '../../learning/flow-patch.ts'
 import { emitQuotaExceededToast } from '../canvas/FeedbackToast.tsx'
 import { cn } from '../cn.ts'
+import { detectTtsLanguageForText, formatDetectedSpeechLanguage, VOICE_COPY } from '../voice/copy.ts'
+import { useReadAloud } from '../voice/useReadAloud.ts'
+import { VoiceInput } from '../voice/VoiceInput.tsx'
+import { usePreferredVoice } from '../voice/voicePrefs.ts'
 
 function InlineLatex({ latex }: { latex: string }) {
   const [html, setHtml] = useState<string | null>(null)
@@ -303,6 +315,8 @@ export interface FlowMentorPanelProps {
   flowRevision: number
   domainTitle: string
   locale: Locale
+  courseLanguage?: CourseLanguage
+  voiceVisible?: boolean
   selectedNodeId: string | null
   selectedNodeLabel?: string | null
   session: AuthSession
@@ -324,6 +338,8 @@ export function FlowMentorPanel({
   flowRevision,
   domainTitle,
   locale,
+  courseLanguage,
+  voiceVisible = true,
   selectedNodeId,
   selectedNodeLabel,
   session,
@@ -334,18 +350,43 @@ export function FlowMentorPanel({
   endpoint = '/api/mentor/flow',
 }: FlowMentorPanelProps) {
   const [draft, setDraft] = useState('')
+  const [review, setReview] = useState<{ draft: VoiceDraft; before: string } | null>(null)
   const [loading, setLoading] = useState(false)
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
   const [thread, setThread] = useState<ActiveFlowReply[]>([])
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null)
+  const questionRef = useRef<HTMLTextAreaElement | null>(null)
+  const draftRef = useRef(draft)
+  draftRef.current = draft
   const turnCounterRef = useRef(1)
   const latestRevisionRef = useRef(flowRevision)
   const latestFlowRef = useRef<FlowSnapshot>(flow)
   const threadRef = useRef<ActiveFlowReply[]>(thread)
   const scrollEndRef = useRef<HTMLDivElement | null>(null)
+  const isSignedIn = session.status === 'authenticated'
   const isRealAuthenticated =
     session.status === 'authenticated' && !session.userId.startsWith('local-dev')
   const threadRefId = domainTitle.trim().slice(0, 100) || 'sandbox'
+  const voiceCopy = VOICE_COPY[locale]
+  const preferredVoice = usePreferredVoice()
+  const activePreset = VOICE_PRESETS.find(v => v.id === preferredVoice) ?? VOICE_PRESETS[0]
+  const defaultSpokenLang: SpeechLanguageInput =
+    courseLanguage && courseLanguage !== 'en' && courseLanguage !== 'hinglish'
+      ? getContentLanguage(courseLanguage).sarvamCode
+      : 'unknown'
+  const fallbackTtsLang = getContentLanguage(courseLanguage ?? locale).sarvamCode
+  const audio = useReadAloud({
+    lessonId: 'custom-course',
+    signedIn: isSignedIn,
+    visible: voiceVisible,
+  })
+  const audioStatus = audio.speaking
+    ? audio.speaking.state === 'loading'
+      ? voiceCopy.loadingVoice
+      : `${voiceCopy.speaking} · ${audio.speaking.engine === 'ai' ? voiceCopy.aiVoice : voiceCopy.deviceVoice}`
+    : audio.notice
+      ? voiceCopy[audio.notice]
+      : ''
 
   latestFlowRef.current = flow
   threadRef.current = thread
@@ -745,7 +786,39 @@ export function FlowMentorPanel({
                     data-testid="flow-mentor-reply"
                     className="space-y-3 rounded-control border border-border bg-page p-3.5"
                   >
-                    <p className="text-sm font-medium leading-relaxed text-ink">{reply.caption}</p>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-medium leading-relaxed text-ink">{reply.caption}</p>
+                      <button
+                        type="button"
+                        aria-label={
+                          audio.speaking?.text === reply.caption
+                            ? locale === 'hi' ? 'फ्लो मेंटर जवाब सुनना रोकें' : 'Stop reading Flow Mentor reply'
+                            : locale === 'hi' ? 'फ्लो मेंटर का जवाब सुनें' : 'Listen to Flow Mentor reply'
+                        }
+                        onClick={() => {
+                          if (audio.speaking?.text === reply.caption) {
+                            audio.stop()
+                          } else {
+                            void audio.speak({
+                              text: reply.caption,
+                              locale: detectTtsLanguageForText(reply.caption, fallbackTtsLang),
+                              scriptRevision: `flow-mentor-${reply.source}`,
+                              scope: 'private',
+                            })
+                          }
+                        }}
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted"
+                      >
+                        {audio.speaking?.text === reply.caption ? (
+                          <Square className="h-3 w-3 fill-current text-mentor" aria-hidden="true" />
+                        ) : (
+                          <Volume2 className="h-3.5 w-3.5 text-mentor" aria-hidden="true" />
+                        )}
+                        {audio.speaking?.text === reply.caption
+                          ? locale === 'hi' ? 'रोकें' : 'Stop'
+                          : locale === 'hi' ? 'सुनें' : 'Listen'}
+                      </button>
+                    </div>
 
                     {reply.equationLatex && <InlineLatex latex={reply.equationLatex} />}
 
@@ -914,48 +987,140 @@ export function FlowMentorPanel({
         )}
       </div>
 
-      {/* Bottom-Anchored Composer */}
+      {/* Bottom-Anchored Unified Voice + Text Composer */}
       <form
-        onSubmit={handleSubmit}
-        className="mt-auto space-y-2 border-t border-border bg-page px-4 py-3"
+        onSubmit={e => {
+          setReview(null)
+          handleSubmit(e)
+        }}
+        className="mt-auto space-y-1.5 border-t border-border bg-page px-3.5 py-3"
       >
-        <label htmlFor="flow-mentor-input" className="block text-xs font-medium text-ink-muted">
+        <label htmlFor="flow-mentor-input" className="sr-only">
           {locale === 'hi'
             ? 'कुछ भी पूछें — आरेख बदलें, नया बनाएँ, या कॉन्सेप्ट समझें'
             : 'Ask anything — edit this flow, replace it, or explain a concept'}
         </label>
-        <div className="flex items-center gap-2">
-          <input
+        <div className="overflow-hidden rounded-[14px] border border-border bg-surface transition-colors focus-within:border-accent">
+          <textarea
             id="flow-mentor-input"
-            type="text"
+            ref={questionRef}
+            rows={1}
             value={draft}
-            onChange={e => setDraft(e.target.value)}
+            onChange={e => {
+              setDraft(e.target.value)
+              if (!e.target.value.trim()) setReview(null)
+            }}
+            onKeyDown={e => {
+              if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+              e.preventDefault()
+              e.currentTarget.form?.requestSubmit()
+            }}
             placeholder={
               locale === 'hi'
-                ? 'जैसे "Server C जोड़ो" या "नया आरेख बनाओ"'
-                : 'e.g. "Show YouTube streaming flow instead"'
+                ? 'बोलें या लिखें — "Server C जोड़ो", "नया आरेख बनाओ"…'
+                : 'Type or speak — "Add Server C", "Show YouTube streaming flow"…'
             }
-            className="min-h-11 min-w-0 flex-1 rounded-control border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
+            className="field-sizing-content block max-h-32 min-h-11 w-full resize-none bg-transparent px-3.5 pt-3 pb-2 text-sm text-ink placeholder:text-ink-muted focus:outline-none"
           />
-          <button
-            type="submit"
-            disabled={loading || !draft.trim()}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control bg-accent px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
-          >
-            {loading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            {session.status === 'authenticated'
-              ? locale === 'hi'
-                ? 'पूछें'
-                : 'Ask'
-              : locale === 'hi'
-                ? 'साइन इन कर पूछें'
-                : 'Sign in to ask'}
-          </button>
+          {review && (
+            <div className="mx-2.5 mb-2 flex flex-wrap items-center gap-x-3 rounded-control bg-surface-selected/75 px-3 py-1.5 text-xs text-ink">
+              <p role="status" className="min-w-0 flex-1">
+                {review.draft.uncertain
+                  ? locale === 'hi'
+                    ? 'पक्का नहीं है कि हमने सही सुना। लिखा हुआ ध्यान से जाँचें, फिर “पूछें” दबाएँ।'
+                    : 'We may have misheard. Check the text carefully, then press Ask.'
+                  : locale === 'hi'
+                    ? 'लिखा हुआ जाँचें या बदलें, फिर “पूछें” दबाएँ।'
+                    : 'Check or edit the text, then press Ask.'}
+                {review.draft.language && review.draft.language !== 'unknown' && (
+                  <span className="ml-2 inline-block rounded-full bg-surface px-2 py-0.5 font-semibold text-ink">
+                    {locale === 'hi' ? 'भाषा: ' : 'Heard: '}
+                    {formatDetectedSpeechLanguage(review.draft.language)}
+                  </span>
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft(review.before)
+                  setReview(null)
+                  questionRef.current?.focus()
+                }}
+                className="min-h-11 px-1.5 font-semibold underline"
+              >
+                {locale === 'hi' ? 'हटाएँ' : 'Discard'}
+              </button>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-border/70 px-2 py-1.5">
+            <VoiceInput
+              lessonId="sandbox-flow"
+              locale={locale}
+              signedIn={isSignedIn}
+              visible={voiceVisible}
+              defaultLanguage={defaultSpokenLang}
+              onStart={audio.stop}
+              onTranscript={incoming => {
+                const before = draftRef.current
+                setDraft(before.trim() ? `${before.trim()} ${incoming.text}` : incoming.text)
+                setReview({ draft: incoming, before })
+                questionRef.current?.focus()
+              }}
+              onRequireAuth={onRequireAuth}
+            />
+            <button
+              type="submit"
+              disabled={loading || !draft.trim()}
+              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-45"
+            >
+              {loading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {session.status === 'authenticated'
+                ? locale === 'hi'
+                  ? 'पूछें'
+                  : 'Ask'
+                : locale === 'hi'
+                  ? 'साइन इन कर पूछें'
+                  : 'Sign in to ask'}
+            </button>
+          </div>
         </div>
+        {(isSignedIn || audioStatus) && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-0.5 text-xs text-ink-muted">
+            {isSignedIn && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <label className="inline-flex items-center gap-1.5">
+                  <Volume2 className="h-3.5 w-3.5 shrink-0 text-mentor" aria-hidden="true" />
+                  <span className="sr-only">{voiceCopy.readWith}</span>
+                  <select
+                    aria-label={voiceCopy.readWith}
+                    value={audio.engine}
+                    onChange={e => audio.chooseEngine(e.target.value === 'device' ? 'device' : 'ai')}
+                    className="min-h-11 rounded-full bg-transparent px-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-muted"
+                  >
+                    <option value="ai">{`${voiceCopy.aiVoice} · ${activePreset.label}`}</option>
+                    <option value="device">{voiceCopy.deviceVoice}</option>
+                  </select>
+                </label>
+                {audio.engine === 'ai' && (
+                  <Link
+                    href="/profile"
+                    className="inline-flex min-h-11 items-center rounded-full px-2 text-xs text-ink-muted hover:bg-surface-muted hover:text-ink"
+                    title={locale === 'hi' ? 'प्रोफ़ाइल में आवाज़ बदलें' : 'Change AI tutor voice in Profile'}
+                  >
+                    {locale === 'hi' ? 'बदलें' : 'Change'}
+                  </Link>
+                )}
+              </div>
+            )}
+            <p role="status" className={audioStatus ? 'text-xs font-medium text-ink' : 'sr-only'}>
+              {audioStatus}
+            </p>
+          </div>
+        )}
       </form>
     </div>
   )

@@ -137,6 +137,13 @@ describe('transcription', () => {
     expect(isUncertain({ ...sure, transcript: 'Server A down hua toh B chalega?' })).toBe(false)
     expect(isUncertain({ ...sure, transcript: 'hello', languageCode: 'unknown' })).toBe(true)
     expect(isUncertain({ transcript: 'hello', languageCode: null, languageProbability: null })).toBe(true)
+    // All 11 Indian languages + open Course Studio / Sandbox surfaces are accepted cleanly.
+    const tamil = heard('சர்வர் பி அடுத்த கோரிக்கையை ஏற்கும்', { language_code: 'ta-IN', language_probability: 0.92 })
+    const tamilReply = await transcribe(
+      question({ language: 'ta-IN', lessonId: 'custom-course' }),
+      { transport: tamil.transport, policy: signedIn() },
+    )
+    expect(tamilReply).toMatchObject({ ok: true, detectedLanguage: 'ta-IN', uncertain: false, matchedTerms: [] })
   })
 
   test('an empty transcript is billed once and not retried', async () => {
@@ -207,6 +214,14 @@ describe('synthesis and replay', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1)
     await synthesize(script({ idempotencyKey: 's3', locale: 'en-IN' }))
     expect(fetchImpl).toHaveBeenCalledTimes(2)
+    // Switching voice preset selects the allowlisted male Bulbul v4 Flash speaker and caches separately.
+    await synthesize(script({ idempotencyKey: 's4', voice: 'shubh' }))
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+    expect(JSON.parse(fetchImpl.mock.calls[2][1]!.body as string)).toMatchObject({
+      model: 'bulbul:v4-flash',
+      speaker: 'shubh_enhi_companion',
+      language_code: 'hi-IN',
+    })
   })
 
   test('never replays one learner’s clip to another learner or a guest', async () => {

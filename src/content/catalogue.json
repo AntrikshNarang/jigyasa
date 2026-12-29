@@ -47,6 +47,100 @@
           "prerequisites": []
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "maths-fractions",
+      "revision": 1,
+      "status": "published",
+      "topic": "Maths",
+      "level": "beginner",
+      "languages": [
+        "en",
+        "hi"
+      ],
+      "estimatedMinutes": 8,
+      "title": {
+        "en": "Equivalent fractions & visual bars",
+        "hi": "समतुल्य भिन्न और दृश्य पट्टियाँ"
+      },
+      "summary": {
+        "en": "Slice visual fraction strips, build 2/3 in sixths with live gap feedback, and compare 3/4 against twelfths.",
+        "hi": "भिन्न पट्टियों को बाँटें, लाइव अंतर देखकर 2/3 को छठवें टुकड़ों में बनाएँ और 3/4 की तुलना करें।"
+      },
+      "objectives": [
+        {
+          "en": "See why multiplying numerator and denominator preserves total shaded length",
+          "hi": "समझें कि अंश और हर को समान संख्या से गुणा करने पर कुल लंबाई क्यों नहीं बदलती"
+        },
+        {
+          "en": "Build an equivalent fraction strip (2/3 = 4/6) with zero visual gap",
+          "hi": "बिना किसी अंतर के समतुल्य भिन्न पट्टी (2/3 = 4/6) बनाएँ"
+        },
+        {
+          "en": "Compare fractions with unlike denominators by converting to a shared strip",
+          "hi": "समान हर में बदलकर अलग हर वाले भिन्नों की तुलना करें"
+        }
+      ],
+      "lessons": [
+        {
+          "lessonId": "fractions-visual",
+          "revision": 1,
+          "title": {
+            "en": "Equivalent fractions & visual comparison",
+            "hi": "समतुल्य भिन्न और दृश्य तुलना"
+          },
+          "estimatedMinutes": 8,
+          "prerequisites": []
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "physics-motion",
+      "revision": 1,
+      "status": "published",
+      "topic": "Physics",
+      "level": "beginner",
+      "languages": [
+        "en",
+        "hi"
+      ],
+      "estimatedMinutes": 8,
+      "title": {
+        "en": "Speed, unit conversion & motion",
+        "hi": "चाल, इकाई रूपांतरण और गति"
+      },
+      "summary": {
+        "en": "Trace per-second distance dots on an animated track, convert km/h to m/s to hit a 60 m target, and predict train motion.",
+        "hi": "लाइव ट्रैक पर हर सेकंड की दूरी देखें, km/h को m/s में बदलकर 60 मीटर का लक्ष्य छुएँ और ट्रेन की दूरी का अनुमान लगाएँ।"
+      },
+      "objectives": [
+        {
+          "en": "Connect speed, time, and per-second distance dots using d = v × t",
+          "hi": "दूरी = चाल × समय को हर सेकंड के बिंदुओं से जोड़कर समझें"
+        },
+        {
+          "en": "Convert km/h into m/s (÷ 3.6) to land an animated test run on an exact 60 m flag",
+          "hi": "km/h को m/s (÷ 3.6) में बदलकर कार को ठीक 60 मीटर के झंडे पर रोकें"
+        },
+        {
+          "en": "Predict travel distance for a high-speed 72 km/h run before verifying visually",
+          "hi": "72 km/h की तेज़ चाल की दूरी का पहले अनुमान लगाएँ और फिर लाइव जाँचें"
+        }
+      ],
+      "lessons": [
+        {
+          "lessonId": "motion-speed",
+          "revision": 1,
+          "title": {
+            "en": "Speed, unit conversion & motion",
+            "hi": "चाल, इकाई रूपांतरण और गति"
+          },
+          "estimatedMinutes": 8,
+          "prerequisites": []
+        }
+      ]
     }
   ]
 }

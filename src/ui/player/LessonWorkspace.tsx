@@ -26,6 +26,7 @@ import { MentorPanel } from '../mentor/MentorPanel'
 import { SignInGate } from '../auth/SignInGate'
 import { LiveAllowanceStrip } from '../usage/LiveAllowanceStrip'
 import { useLessonVoice } from '../voice/useLessonVoice'
+import { useReadAloud } from '../voice/useReadAloud'
 import { createProgressSaver, type ProgressSaver, type SaveStatus } from '../progressSaver'
 import { allowed, stage, update, type Action, type Journey } from './journey'
 import { Results, TaskPanel } from './TaskPanel'
@@ -99,6 +100,11 @@ export function LessonWorkspace({
     signedIn: session.status === 'authenticated',
     visible: rightTab === 'mentor' && !expanded && !summary,
     onRequireAuth: requireAuth,
+  })
+  const taskAudio = useReadAloud({
+    lessonId: lesson.id,
+    signedIn: session.status === 'authenticated',
+    visible: rightTab === 'task' && !expanded && !summary,
   })
 
   useEffect(() => {
@@ -381,6 +387,12 @@ export function LessonWorkspace({
           {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
         </button>
         <h1 lang={locale}>{lesson.title[locale]}</h1>
+        <span
+          aria-label={text(`${s.completedStepIds.length} of ${steps.length} steps completed`, `${steps.length} में से ${s.completedStepIds.length} चरण पूरे`)}
+          className="hidden items-center rounded-full bg-surface-muted px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-ink-muted sm:inline-flex"
+        >
+          {s.completedStepIds.length}/{steps.length}
+        </span>
         <button
           aria-label="Sound effects"
           aria-pressed={sound}
@@ -443,7 +455,7 @@ export function LessonWorkspace({
           )}
         </div>
       )}
-      <LiveAllowanceStrip session={session} locale={locale} className="mx-4 mt-2 sm:mx-6" />
+      <LiveAllowanceStrip session={session} locale={locale} className="mb-5" />
       <div className="lp-grid">
         <nav inert={expanded} className="lp-path" aria-label="Lesson path">
           <h2>Lesson path</h2>
@@ -549,6 +561,19 @@ export function LessonWorkspace({
                   journey={journey}
                   act={act}
                   onOpenMentor={() => setRightTab('mentor')}
+                  speakingTask={Boolean(taskAudio.speaking)}
+                  onToggleSpeakTask={(spokenText) => {
+                    if (taskAudio.speaking) {
+                      taskAudio.stop()
+                    } else {
+                      void taskAudio.speak({
+                        text: spokenText,
+                        locale: locale === 'hi' ? 'hi-IN' : 'en-IN',
+                        scriptRevision: `${lesson.id}-${step.id}-${phase}`,
+                        scope: 'public',
+                      })
+                    }
+                  }}
                 />
               )}
               <div className={rightTab === 'mentor' ? '' : 'hidden'}>

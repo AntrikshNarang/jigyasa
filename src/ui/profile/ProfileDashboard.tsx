@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   ArrowRight,
@@ -11,15 +11,21 @@ import {
   Clock,
   Globe,
   Info,
+  Loader2,
   Lock,
   PlayCircle,
   PlusCircle,
   Share2,
+  Square,
   Trophy,
+  Volume2,
 } from 'lucide-react'
+import { VOICE_PRESETS, type VoicePresetId } from '../../learning/contracts/speech'
 import type { ProfileDashboardData } from '../../server/db/profiles'
 import { emitLearningToast } from '../canvas/FeedbackToast'
 import { cn } from '../cn'
+import { playAiVoice, type Playback } from '../planner/voice'
+import { setPreferredVoice } from '../voice/voicePrefs'
 
 function formatShortDate(iso: string | null, useLocalTz: boolean): string {
   if (!iso) return ''
@@ -55,6 +61,8 @@ function formatResetLabel(resetsAtIso: string, useLocalTz: boolean): string {
 
 const KNOWN_LESSON_TITLES: Record<string, string> = {
   'lb-health': 'Load balancing: health checks & failover',
+  'fractions-visual': 'Equivalent fractions & visual comparison',
+  'motion-speed': 'Speed, unit conversion & motion',
 }
 
 function formatLessonTitle(lessonId: string): string {
@@ -94,10 +102,93 @@ export function ProfileDashboard({ initial }: { initial: ProfileDashboardData })
     title: string
   } | null>(null)
   const [savingLeaderboard, setSavingLeaderboard] = useState(false)
+  const [savingVoice, setSavingVoice] = useState<VoicePresetId | null>(null)
+  const [previewVoiceState, setPreviewVoiceState] = useState<{
+    id: VoicePresetId
+    status: 'loading' | 'playing'
+  } | null>(null)
+  const previewPlaybackRef = useRef<Playback | null>(null)
 
   useEffect(() => {
     setMounted(true)
-  }, [])
+    setPreferredVoice(initial.profile.preferredVoice)
+    return () => previewPlaybackRef.current?.stop()
+  }, [initial.profile.preferredVoice])
+
+  async function selectVoicePreset(nextVoice: VoicePresetId) {
+    if (savingVoice || profile.preferredVoice === nextVoice) return
+    setSavingVoice(nextVoice)
+    setPreferredVoice(nextVoice)
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ preferredVoice: nextVoice }),
+      })
+      const json = (await res.json()) as { ok: boolean }
+      if (!res.ok || !json.ok) {
+        emitLearningToast({
+          tone: 'hint',
+          title: 'Voice updated on this device',
+          detail: 'Apply database migration 0012 to sync this voice preference across devices.',
+        })
+      } else {
+        const meta = VOICE_PRESETS.find(v => v.id === nextVoice)
+        emitLearningToast({
+          tone: 'success',
+          title: `Default tutor voice: ${meta?.label ?? nextVoice}`,
+          detail: 'All lessons, courses, and AI mentors will now speak with this voice.',
+        })
+      }
+      setData(prev => ({
+        ...prev,
+        profile: { ...prev.profile, preferredVoice: nextVoice },
+      }))
+    } catch {
+      emitLearningToast({
+        tone: 'error',
+        title: 'Could not save voice preference',
+        detail: 'Check your connection and try again.',
+      })
+    } finally {
+      setSavingVoice(null)
+    }
+  }
+
+  async function togglePreviewVoice(presetId: VoicePresetId) {
+    if (previewVoiceState?.id === presetId) {
+      previewPlaybackRef.current?.stop()
+      previewPlaybackRef.current = null
+      setPreviewVoiceState(null)
+      return
+    }
+    previewPlaybackRef.current?.stop()
+    const preset = VOICE_PRESETS.find(v => v.id === presetId)
+    const sample =
+      presetId === 'shubh'
+        ? 'Namaste! Main Shubh hoon, aapka Jigyasa AI mentor. Chaliye aaj kuch naya seekhte hain.'
+        : 'Namaste! Main Ritu hoon, aapki Jigyasa AI mentor. Chaliye aaj kuch naya seekhte hain.'
+    setPreviewVoiceState({ id: presetId, status: 'loading' })
+    const playback = playAiVoice(
+      sample,
+      'hi-IN',
+      () => setPreviewVoiceState({ id: presetId, status: 'playing' }),
+      { lessonId: 'custom-course', scriptRevision: `voice-preview-${presetId}`, voice: presetId },
+    )
+    previewPlaybackRef.current = playback
+    const ok = await playback.finished
+    if (previewPlaybackRef.current === playback) {
+      previewPlaybackRef.current = null
+      setPreviewVoiceState(null)
+      if (!ok) {
+        emitLearningToast({
+          tone: 'hint',
+          title: `${preset?.label ?? presetId} preview unavailable`,
+          detail: 'AI voice preview could not play right now — check your daily allowance or try again.',
+        })
+      }
+    }
+  }
 
   const { profile, allowance, stats } = data
   const spentRatio =
@@ -603,6 +694,84 @@ export function ProfileDashboard({ initial }: { initial: ProfileDashboardData })
                 Dev preview meter: add SUPABASE_SERVICE_ROLE_KEY to track spend in Postgres.
               </p>
             )}
+          </section>
+
+          <section
+            aria-labelledby="preferences-heading"
+            data-testid="profile-voice-preferences"
+            className="rounded-card border border-border bg-surface p-5"
+          >
+            <h2 id="preferences-heading" className="text-base font-semibold text-ink">
+              Voice &amp; learning preferences
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+              Choose the default Sarvam AI tutor voice used across lessons, courses, and mentors in all 11 Indian languages.
+            </p>
+            <div role="radiogroup" aria-label="Default AI tutor voice" className="mt-3.5 space-y-2">
+              {VOICE_PRESETS.map(preset => {
+                const selected = profile.preferredVoice === preset.id
+                const isPreviewing = previewVoiceState?.id === preset.id
+                return (
+                  <div
+                    key={preset.id}
+                    className={cn(
+                      'flex items-center justify-between gap-2 rounded-control border p-3 transition-colors',
+                      selected
+                        ? 'border-accent bg-surface-selected'
+                        : 'border-border bg-page hover:bg-surface-muted',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      data-testid={`voice-preset-${preset.id}`}
+                      disabled={savingVoice !== null}
+                      onClick={() => void selectVoicePreset(preset.id)}
+                      className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
+                          selected ? 'border-accent bg-accent' : 'border-ink-muted bg-surface',
+                        )}
+                      >
+                        {selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                          {preset.label}
+                          <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-medium capitalize text-ink-muted">
+                            {preset.gender}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block text-xs text-ink-muted">{preset.tagline}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={
+                        isPreviewing
+                          ? `Stop ${preset.label} preview`
+                          : `Preview ${preset.label} voice`
+                      }
+                      onClick={() => void togglePreviewVoice(preset.id)}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border border-border bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-surface-muted"
+                    >
+                      {isPreviewing && previewVoiceState?.status === 'loading' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-mentor" aria-hidden="true" />
+                      ) : isPreviewing ? (
+                        <Square className="h-3 w-3 fill-current text-mentor" aria-hidden="true" />
+                      ) : (
+                        <Volume2 className="h-3.5 w-3.5 text-mentor" aria-hidden="true" />
+                      )}
+                      {isPreviewing ? 'Stop' : 'Sample'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
           </section>
 
           <section

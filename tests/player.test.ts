@@ -3,6 +3,11 @@ import { createLessonPlayerState } from '../src/learning/player'
 import { guestStore, snapshot, restore } from '../src/learning/checkpoints'
 import { update, stage, type Journey, type Action } from '../src/ui/player/journey'
 import { BilingualLessonSchema } from '../src/learning/contracts/lesson'
+import {
+  GUIDED_SKILL_LESSONS,
+  gradeFractionBuild,
+  gradeMotionTarget,
+} from '../src/learning/guided-skills'
 import { validateLessonSemantic } from '../src/learning/validator'
 import data from '../src/content/lessons/lb-health.json'
 
@@ -129,4 +134,37 @@ test('Hindi lesson keeps the technical labels used in the diagram', () => {
   }
   expect(data.assumptions.hi).toContain('health check')
   expect(JSON.stringify(data)).not.toMatch(/हेल्थ चेक|लोड बैलेंसर/)
+})
+
+describe('multi-domain interactive guided lessons (Fractions & Motion)', () => {
+  test('all guided skill lessons include valid bilingual EN/HI Devanagari steps and valid options', () => {
+    const devanagari = /\p{Script=Devanagari}/u
+    expect(GUIDED_SKILL_LESSONS.map(l => l.id)).toEqual(['fractions-visual', 'motion-speed'])
+    for (const item of GUIDED_SKILL_LESSONS) {
+      expect(devanagari.test(item.title.hi)).toBe(true)
+      expect(devanagari.test(item.goal.hi)).toBe(true)
+      expect(item.steps).toHaveLength(3)
+      for (const step of item.steps) {
+        expect(devanagari.test(step.title.hi)).toBe(true)
+        expect(devanagari.test(step.instruction.hi)).toBe(true)
+        expect(devanagari.test(step.hint.hi)).toBe(true)
+        if (step.prediction) {
+          expect(step.prediction.options.some(o => o.id === step.prediction!.correct)).toBe(true)
+          expect(devanagari.test(step.prediction.question.hi)).toBe(true)
+          expect(devanagari.test(step.prediction.explanation.hi)).toBe(true)
+        }
+      }
+    }
+  })
+
+  test('deterministic fraction & motion build graders score exact, short, and overshoot states', () => {
+    expect(gradeFractionBuild(2, 3, 2, 4)).toMatchObject({ passed: true, delta: 0, targetNumerator: 4, targetDenominator: 6 })
+    expect(gradeFractionBuild(2, 3, 2, 3)).toMatchObject({ passed: false, delta: -1 })
+    expect(gradeFractionBuild(2, 3, 2, 5)).toMatchObject({ passed: false, delta: 1 })
+
+    expect(gradeMotionTarget(36, 'km/h', 6, 60)).toMatchObject({ passed: true, speedMs: 10, distanceMeters: 60, deltaMeters: 0 })
+    expect(gradeMotionTarget(54, 'km/h', 4, 60)).toMatchObject({ passed: true, speedMs: 15, distanceMeters: 60, deltaMeters: 0 })
+    expect(gradeMotionTarget(36, 'km/h', 3, 60)).toMatchObject({ passed: false, distanceMeters: 30, deltaMeters: -30 })
+    expect(gradeMotionTarget(72, 'km/h', 4, 60)).toMatchObject({ passed: false, distanceMeters: 80, deltaMeters: 20 })
+  })
 })

@@ -1,7 +1,7 @@
 // Owner-scoped guided lesson checkpoints with optimistic version concurrency (#10 AC #5).
 
 import type { AuthSession } from '../../learning/contracts/auth.ts'
-import { CheckpointV1Schema, type CheckpointV1 } from '../../learning/contracts/lesson.ts'
+import { AnyCheckpointSchema, type AnyCheckpoint } from '../../learning/contracts/lesson.ts'
 import { createSupabaseServerClient } from '../auth/supabase.ts'
 import { recordActivityEvent } from './activity.ts'
 import { isMissingSchemaError, type SaveCheckpointInput } from './helpers.ts'
@@ -16,7 +16,7 @@ export interface StoredLessonCheckpoint {
   completedSteps: number
   totalSteps: number
   isCompleted: boolean
-  checkpoint: CheckpointV1
+  checkpoint: AnyCheckpoint
   details?: { views: Record<string, unknown>; summary: boolean }
   updatedAt: string
 }
@@ -34,7 +34,7 @@ function parseRow(row: Record<string, unknown>): StoredLessonCheckpoint | null {
     | { checkpoint?: unknown; details?: { views: Record<string, unknown>; summary: boolean } }
     | null
   const rawCp = payload && typeof payload === 'object' && 'checkpoint' in payload ? payload.checkpoint : payload
-  const parsed = CheckpointV1Schema.safeParse(rawCp)
+  const parsed = AnyCheckpointSchema.safeParse(rawCp)
   if (!parsed.success) return null
   return {
     lessonId: String(row.lesson_id),
@@ -146,7 +146,7 @@ export async function saveLessonCheckpoint(
     const totalSteps = Math.max(input.totalSteps, completedSteps, 1)
     const isCompleted = completedSteps >= totalSteps
     const nowIso = new Date().toISOString()
-    const normalizedCp: CheckpointV1 = { ...cp, checkpointVersion: nextVersion, updatedAt: nowIso }
+    const normalizedCp: AnyCheckpoint = { ...cp, checkpointVersion: nextVersion, updatedAt: nowIso }
 
     const { error: upsertErr } = await supabase.from('lesson_checkpoints').upsert(
       {

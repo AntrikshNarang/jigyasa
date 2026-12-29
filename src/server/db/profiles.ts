@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AuthSession } from '../../learning/contracts/auth.ts'
 import type { Locale } from '../../learning/contracts/common.ts'
+import { DEFAULT_VOICE_PRESET, type VoicePresetId } from '../../learning/contracts/speech.ts'
 import { createSupabaseServerClient } from '../auth/supabase.ts'
 import { listUserLessonCheckpoints, type StoredLessonCheckpoint } from './checkpoints.ts'
 import {
@@ -19,8 +20,13 @@ export interface LearnerProfile {
   displayName: string
   avatarUrl: string | null
   preferredLocale: Locale
+  preferredVoice: VoicePresetId
   showOnLeaderboard: boolean
   updatedAt: string
+}
+
+function parseVoicePreset(raw: unknown): VoicePresetId {
+  return raw === 'shubh' ? 'shubh' : DEFAULT_VOICE_PRESET
 }
 
 export interface ProfileDashboardData {
@@ -88,6 +94,9 @@ export async function updateLearnerProfile(
     if (patch.preferredLocale !== undefined) {
       updateFields.preferred_locale = patch.preferredLocale
     }
+    if (patch.preferredVoice !== undefined) {
+      updateFields.preferred_voice = patch.preferredVoice
+    }
 
     const { data, error } = await supabase
       .from('learner_profiles')
@@ -107,6 +116,7 @@ export async function updateLearnerProfile(
         displayName: String(data.display_name ?? session.displayName),
         avatarUrl: typeof data.avatar_url === 'string' ? data.avatar_url : null,
         preferredLocale: data.preferred_locale === 'hi' ? 'hi' : 'en',
+        preferredVoice: parseVoicePreset(data.preferred_voice),
         showOnLeaderboard: Boolean(data.show_on_leaderboard),
         updatedAt: String(data.updated_at ?? nowIso),
       },
@@ -126,6 +136,7 @@ export async function getProfileDashboardData(
     displayName: session.displayName,
     avatarUrl: session.avatarUrl ?? null,
     preferredLocale: 'en',
+    preferredVoice: DEFAULT_VOICE_PRESET,
     showOnLeaderboard: true,
     updatedAt: new Date().toISOString(),
   }
@@ -152,6 +163,7 @@ export async function getProfileDashboardData(
               ? data.avatar_url
               : (session.avatarUrl ?? null),
           preferredLocale: data.preferred_locale === 'hi' ? 'hi' : 'en',
+          preferredVoice: parseVoicePreset(data.preferred_voice),
           showOnLeaderboard: Boolean(data.show_on_leaderboard),
           updatedAt: String(data.updated_at ?? new Date().toISOString()),
         }

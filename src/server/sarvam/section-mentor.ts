@@ -79,6 +79,9 @@ const PLACEHOLDER_TOKENS = new Set([
   'directanswertitle',
   'detailedreply',
   'placeholder',
+  'fill',
+  'todo',
+  'tbd',
   'summary',
   'null',
   'none',
@@ -88,6 +91,8 @@ function isSubstantive(text: string | null | undefined): boolean {
   if (!text) return false
   const trimmed = text.trim()
   if (/^\.{2,}.*\.{2,}$/.test(trimmed)) return false
+  if (/^<[^<>]{1,32}>$/.test(trimmed) || /^\[[^\[\]]{1,32}\]$/.test(trimmed)) return false
+  if (/<\s*(fill|placeholder|todo|tbd)\s*>/i.test(trimmed)) return false
   const alnum = trimmed.replace(/[^\p{L}\p{N}]/gu, '')
   if (alnum.length < 4) return false
   return !PLACEHOLDER_TOKENS.has(alnum.toLowerCase())
@@ -169,6 +174,7 @@ export function createSectionMentorHandler(deps: {
             let totalUsage: SarvamUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }
             let totalMs = 0
             let retryHint: string | undefined
+            let useJsonObjectFallback = false
             let best: {
               caption: string
               explanation: string | null
@@ -199,14 +205,17 @@ export function createSectionMentorHandler(deps: {
                   ...historyMessages,
                   { role: 'user', content: JSON.stringify(userPayload) },
                 ],
-                response_format: {
-                  type: 'json_schema',
-                  json_schema: {
-                    name: 'jigyasa_section_tutor',
-                    strict: true,
-                    schema: SECTION_REPLY_JSON_SCHEMA,
-                  },
-                },
+                response_format:
+                  !useJsonObjectFallback
+                    ? {
+                        type: 'json_schema',
+                        json_schema: {
+                          name: 'jigyasa_section_tutor',
+                          strict: true,
+                          schema: SECTION_REPLY_JSON_SCHEMA,
+                        },
+                      }
+                    : { type: 'json_object' },
               })
               totalMs += reply.ms
               totalUsage = {
@@ -216,13 +225,22 @@ export function createSectionMentorHandler(deps: {
               }
               const choice = reply.data.choices?.[0]
               const content = choice?.message?.content
-              if (choice?.finish_reason === 'length' || typeof content !== 'string') continue
+              if (choice?.finish_reason === 'length' || typeof content !== 'string') {
+                useJsonObjectFallback = true
+                continue
+              }
               try {
                 const res = RawSectionReplyParseSchema.safeParse(JSON.parse(content))
-                if (!res.success) continue
+                if (!res.success) {
+                  useJsonObjectFallback = true
+                  continue
+                }
                 const rawTitle = res.data.directAnswerTitle ?? res.data.caption
                 const rawDetail = res.data.detailedReply ?? res.data.explanation
-                if (!isSubstantive(rawTitle) || !isSubstantive(rawDetail)) continue
+                if (!isSubstantive(rawTitle) || !isSubstantive(rawDetail)) {
+                  useJsonObjectFallback = true
+                  continue
+                }
 
                 const candidateCaption = rawTitle!.trim().slice(0, 390)
                 const candidateExplanation = rawDetail!.trim().slice(0, 640)

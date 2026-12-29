@@ -305,3 +305,54 @@ test('explore search filters curated catalog & simulations cleanly at 360px and 
   }
   expect(paid).toEqual([])
 })
+
+for (const width of [360, 1440]) {
+  test(`new guided lessons (Fractions & Motion) complete end-to-end at ${width}px with zero paid calls`, async ({ page }) => {
+    const paid = trackPaidRequests(page)
+    await page.setViewportSize({ width, height: 900 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+
+    // 1. Maths: Visual Fractions (/lessons/fractions-visual)
+    await page.goto('/lessons/fractions-visual')
+    await expect(page.getByTestId('guided-fraction-board')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.getByRole('button', { name: /×3/ }).click()
+    await page.getByRole('radio', { name: /exact same length/i }).check()
+    await page.getByRole('button', { name: 'Check prediction' }).click()
+    await expect(page.getByText('You got it.')).toBeVisible()
+    await page.getByRole('button', { name: /Continue to Build/i }).click()
+    // Build 2/3 = 4/6 (starts at 1/6, click +1 piece 3 times)
+    for (let i = 0; i < 3; i++) {
+      await page.getByRole('button', { name: 'Add one shaded piece' }).click()
+    }
+    await page.getByTestId('fraction-check-btn').click()
+    await expect(page.getByText(/Exact match/i)).toBeVisible()
+    await page.getByRole('button', { name: /Continue to Challenge/i }).click()
+    // Switch to Hindi on Step 3 to verify bilingual support
+    await page.getByLabel('Lesson language').selectOption('hi')
+    await page.getByRole('radio', { name: '10/12' }).check()
+    await page.getByRole('button', { name: 'जवाब चेक करें' }).click()
+    await page.getByRole('button', { name: 'नतीजे देखें' }).click()
+    await expect(page.getByRole('heading', { name: 'लेसन पूरा हुआ' })).toBeVisible()
+
+    // 2. Physics: Speed, unit conversion & motion (/lessons/motion-speed)
+    await page.goto('/lessons/motion-speed')
+    await expect(page.getByTestId('guided-motion-board')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.getByTestId('motion-run-btn').click()
+    await page.getByRole('radio', { name: '80 m' }).check()
+    await page.getByRole('button', { name: 'Check prediction' }).click()
+    await page.getByRole('button', { name: /Continue to Build/i }).click()
+    // Step 2: 36 km/h (= 10 m/s) * 6 s = 60 m
+    await page.getByLabel('Time').fill('6')
+    await page.getByTestId('motion-test-run-btn').click()
+    await expect(page.getByTestId('canvas-trace')).toContainText('Exact hit!')
+    await page.getByRole('button', { name: /Continue to Challenge/i }).click()
+    await page.getByRole('radio', { name: '100 m' }).check()
+    await page.getByRole('button', { name: 'Check prediction' }).click()
+    await page.getByRole('button', { name: 'See results' }).click()
+    await expect(page.getByRole('heading', { name: 'Lesson complete' })).toBeVisible()
+
+    expect(paid).toEqual([])
+  })
+}

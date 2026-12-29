@@ -109,6 +109,37 @@ export const CheckpointV1Schema = z.strictObject({
 })
 export type CheckpointV1 = z.infer<typeof CheckpointV1Schema>
 
+/**
+ * Checkpoint snapshot for multi-domain interactive guided lessons (fractions, motion, etc.)
+ * that use a domain simulator instead of the 4-node network GraphScene.
+ */
+export const SkillCheckpointV1Schema = z.strictObject({
+  schemaVersion: z.literal(1),
+  kind: z.literal('skill'),
+  courseId: ShortIdSchema,
+  courseRevision: z.number().int().positive(),
+  lessonId: ShortIdSchema,
+  lessonRevision: z.number().int().positive(),
+  locale: LocaleSchema,
+  activeStepId: ShortIdSchema,
+  completedStepIds: z.array(ShortIdSchema).max(12),
+  attempts: z.array(
+    z.strictObject({
+      stepId: ShortIdSchema,
+      choice: ShortIdSchema,
+      correct: z.boolean(),
+      submittedAt: z.string().datetime(),
+    }),
+  ).max(50),
+  hintsUsed: z.number().int().nonnegative(),
+  checkpointVersion: z.number().int().nonnegative(),
+  updatedAt: z.string().datetime(),
+})
+export type SkillCheckpointV1 = z.infer<typeof SkillCheckpointV1Schema>
+
+export const AnyCheckpointSchema = z.union([CheckpointV1Schema, SkillCheckpointV1Schema])
+export type AnyCheckpoint = z.infer<typeof AnyCheckpointSchema>
+
 export interface ProgressStore {
   load(lessonId: string): Promise<CheckpointV1 | null>
   save(checkpoint: CheckpointV1): Promise<{ ok: true } | { ok: false; code: 'STALE_VERSION' | 'STORAGE_ERROR' }>

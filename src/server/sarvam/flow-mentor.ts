@@ -232,9 +232,14 @@ function buildLanguageDirective(lang: 'en' | 'hi' | 'hinglish'): string {
 
 export function isSubstantiveText(text: string | null | undefined): boolean {
   if (!text) return false
+  const trimmed = text.trim()
+  if (/^\.{2,}.*\.{2,}$/.test(trimmed)) return false
+  if (/^<[^<>]{1,32}>$/.test(trimmed) || /^\[[^\[\]]{1,32}\]$/.test(trimmed)) return false
+  if (/<\s*(fill|placeholder|todo|tbd)\s*>/i.test(trimmed)) return false
   // Counts actual Unicode letters/digits — rejects empty strings or `"..."` punctuation noise.
-  const lettersOrDigits = text.replace(/[^\p{L}\p{N}]/gu, '')
-  return lettersOrDigits.length >= 4
+  const lettersOrDigits = trimmed.replace(/[^\p{L}\p{N}]/gu, '')
+  if (lettersOrDigits.length < 4) return false
+  return !/^(fill|todo|tbd|null|none|placeholder)$/i.test(lettersOrDigits)
 }
 
 function cleanEquationLatex(raw: string | null | undefined): string | null {

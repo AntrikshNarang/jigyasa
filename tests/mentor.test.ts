@@ -524,4 +524,42 @@ describe('POST /api/mentor/turn route & Two-Stage createMentorHandler resilience
     }
     expect(fetchImpl).toHaveBeenCalledTimes(3)
   })
+
+  test('rejects <FILL> xgrammar stubs and recovers via json_object retry', async () => {
+    const { fetchImpl, transport } = mockSequenceTransport([
+      jsonReply(
+        makeRouter({
+          route: 'respond',
+          replyLanguage: 'hinglish',
+          target: 'none',
+          online: 'none',
+        }),
+      ),
+      jsonReply({ caption: '<FILL>', explanation: '<FILL>' }),
+      jsonReply({
+        caption: 'Is guided lesson mein sirf Server A aur Server B hain — Server C ke liye Open Sandbox try karo.',
+        explanation: 'Yahan hum 4-node failover diagram par focus karte hain. Visual Lab ke Open Sandbox mein aap Server C ya koi bhi custom node jod sakte ho.',
+      }),
+    ])
+    const policy = createDevEvalPolicy({ maxCalls: 5, maxInr: 1 })
+    const handler = createMentorHandler({ transport, policy, liveActionsUnlocked: true })
+
+    const { response } = await handler(
+      makeRequest({ locale: 'en', question: 'अह एक server C attach करके देखो और बताना मुझे।' }),
+    )
+    expect(MentorResponseSchema.parse(response)).toMatchObject({
+      ok: true,
+      decision: 'respond',
+      proposedAction: null,
+    })
+    if (response.ok) {
+      expect(response.caption).not.toContain('<FILL>')
+      expect(response.caption).toContain('Server C')
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+    const retryBody = JSON.parse(fetchImpl.mock.calls[2][1]!.body as string) as {
+      response_format: { type: string }
+    }
+    expect(retryBody.response_format).toEqual({ type: 'json_object' })
+  })
 })
