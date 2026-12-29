@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -65,13 +65,27 @@ export function Header({
   signInAvailable?: boolean
 }) {
   const path = usePathname()
+  const popoverRef = useRef<HTMLDivElement>(null)
   const [hash, setHash] = useState('')
   const [avatarFailed, setAvatarFailed] = useState(false)
   const avatarUrl = session.status === 'authenticated' ? session.avatarUrl : undefined
+
+  function closeAccountMenu() {
+    try {
+      const el = popoverRef.current
+      if (el && typeof el.hidePopover === 'function' && el.matches(':popover-open')) {
+        el.hidePopover()
+      }
+    } catch {
+      // Ignore in environments without native Popover API support
+    }
+  }
+
   useEffect(() => {
     setAvatarFailed(false)
   }, [avatarUrl])
   useEffect(() => {
+    closeAccountMenu()
     const update = () => setHash(window.location.hash)
     update()
     window.addEventListener('hashchange', update)
@@ -118,7 +132,7 @@ export function Header({
         )}
         <span>{name}</span><ChevronDown aria-hidden="true" />
       </button>
-      <div id="account-info" popover="auto">
+      <div id="account-info" popover="auto" ref={popoverRef}>
         <div className="flex items-center gap-2.5">
           {avatarUrl && !avatarFailed && (
             <img
@@ -142,6 +156,7 @@ export function Header({
             <Link
               href={APP_ROUTES.profile}
               data-testid="header-profile-link"
+              onClick={closeAccountMenu}
               className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
             >
               <UserRound className="h-4 w-4" aria-hidden="true" />
@@ -150,7 +165,10 @@ export function Header({
             <form
               method="post"
               action="/auth/signout"
-              onSubmit={event => void signOut(event)}
+              onSubmit={event => {
+                closeAccountMenu()
+                void signOut(event)
+              }}
             >
               <input type="hidden" name="returnTo" value={returnTo} />
               <button
