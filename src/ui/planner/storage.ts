@@ -19,6 +19,7 @@ export const MAX_GOAL = 600
 
 const GOAL_KEY = 'jigyasa.goal.v1'
 const PLAN_KEY = 'jigyasa.plan.v1'
+const GUEST_COURSE_PROGRESS_PREFIX = 'jigyasa.course-progress.v1.'
 
 export interface LearningGoal {
   goal: string
@@ -49,7 +50,7 @@ export const noProgress: Progress = { choice: null, firstAttempt: null, lastAtte
 export const PlanSchema = z.strictObject({
   version: z.literal(1),
   id: ShortIdSchema,
-  source: z.enum(['generated', 'fixture', 'sample']),
+  source: z.enum(['generated', 'curated', 'fixture', 'sample']),
   goal: LongTextSchema,
   experience: LabelSchema,
   minutes: z.number().int().min(5).max(60),
@@ -129,6 +130,26 @@ export function readPlan(ownerId: string | null = null): Plan | null {
   return own ?? guest
 }
 export const writePlan = (plan: Plan, ownerId: string | null = null) => write(planKey(ownerId), plan)
+
+const GuestCourseProgressMapSchema = z.record(z.string(), ProgressSchema)
+
+/** Reads a guest's per-course progress for an opened curated/community course without touching their own plan slot. */
+export function readGuestCourseProgress(courseId: string): Record<string, Progress> {
+  const safeId = courseId.trim().slice(0, 80)
+  if (!safeId) return {}
+  const parsed = GuestCourseProgressMapSchema.safeParse(read(`${GUEST_COURSE_PROGRESS_PREFIX}${safeId}`))
+  return parsed.success ? parsed.data : {}
+}
+
+/** Saves a guest's per-course progress for an opened curated/community course so refresh keeps their answers. */
+export function writeGuestCourseProgress(
+  courseId: string,
+  progress: Record<string, Progress>,
+): boolean {
+  const safeId = courseId.trim().slice(0, 80)
+  if (!safeId) return false
+  return write(`${GUEST_COURSE_PROGRESS_PREFIX}${safeId}`, progress)
+}
 
 /** Unique per learner action. Works on plain HTTP, where crypto.randomUUID is missing. */
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`

@@ -4,7 +4,10 @@ import { measureDurationSec } from '../../src/server/speech/duration'
 
 // A fake microphone and mocked replies keep these tests away from paid providers.
 // The default headless shell can’t record, so use the full Chromium build.
-test.use({ channel: 'chromium', launchOptions: { args: ['--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] } })
+test.use({
+  channel: process.env.PLAYWRIGHT_CHANNEL ?? 'chromium',
+  launchOptions: { args: ['--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] },
+})
 
 const heard = 'Server A down ho gaya toh traffic kahan jayega?'
 const caption = 'Server B takes the next request.'

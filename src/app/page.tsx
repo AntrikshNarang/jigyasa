@@ -40,7 +40,11 @@ export default async function Page() {
         </section>
 
         {activeEnrollment && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3">
+          <section
+            aria-label="Continue where you left off"
+            data-testid="home-continue-banner"
+            className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3"
+          >
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-ink-muted">Continue where you left off</p>
               <p className="truncate text-sm font-semibold text-ink">{activeEnrollment.course.title}</p>
@@ -52,7 +56,7 @@ export default async function Page() {
               <PlayCircle className="h-4 w-4" aria-hidden="true" />
               Continue ({activeEnrollment.sectionsCompleted}/{Math.max(1, activeEnrollment.sectionsTotal)})
             </Link>
-          </div>
+          </section>
         )}
       </div>
 

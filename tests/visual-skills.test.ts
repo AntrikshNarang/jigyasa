@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   CELL_ORGANELLES,
+  CellInputSchema,
   computeCompoundGrowth,
   computeEquivalentFraction,
   computeIndiaTaxSlabs,
@@ -100,13 +101,18 @@ describe('#5B deterministic visual skill calculators & registry', () => {
     })
   })
 
-  test('Animal cell catalog contains all 4 bilingual organelles with quiz prompts', () => {
+  test('Animal cell catalog contains all 4 bilingual organelles and starts unselected by default', () => {
     expect(CELL_ORGANELLES.map(o => o.id)).toEqual([
       'mitochondrion',
       'nucleus',
       'ribosome',
       'membrane',
     ])
+    const cellSkill = visualSkillRegistry.get('cell')
+    expect(cellSkill?.defaultInput).toEqual({ selectedOrganelle: null })
+    expect(CellInputSchema.safeParse({ selectedOrganelle: null }).success).toBe(true)
+    expect(CellInputSchema.safeParse({}).success).toBe(true)
+    expect(CellInputSchema.safeParse({ selectedOrganelle: 'nucleus' }).success).toBe(true)
   })
 
   test('Compound growth calculator matches visual-lab benchmark values', () => {

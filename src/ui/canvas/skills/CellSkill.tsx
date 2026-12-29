@@ -14,12 +14,12 @@ import { playSoundCue } from '../sound.ts'
 import type { VisualSkillDefinition, VisualSkillProps } from '../types.ts'
 
 function CellSkillView({ initialInput, locale, onComplete }: VisualSkillProps<CellInput>) {
-  const [selected, setSelected] = useState<OrganelleId>(initialInput?.selectedOrganelle ?? 'mitochondrion')
+  const [selected, setSelected] = useState<OrganelleId | null>(initialInput?.selectedOrganelle ?? null)
   const [quizMode, setQuizMode] = useState(false)
   const [quizIndex, setQuizIndex] = useState(0)
   const [quizAnswer, setQuizAnswer] = useState<OrganelleId | null>(null)
 
-  const current = CELL_ORGANELLES.find(o => o.id === selected) ?? CELL_ORGANELLES[0]
+  const current = selected ? CELL_ORGANELLES.find(o => o.id === selected) ?? null : null
   const quizTarget = CELL_ORGANELLES[quizIndex % CELL_ORGANELLES.length]
   const quizCorrect = quizAnswer === quizTarget.id
 
@@ -85,6 +85,7 @@ function CellSkillView({ initialInput, locale, onComplete }: VisualSkillProps<Ce
             aria-pressed={quizMode}
             onClick={() => {
               setQuizMode(true)
+              setSelected(null)
               setQuizAnswer(null)
             }}
             className={cn(
@@ -209,6 +210,7 @@ function CellSkillView({ initialInput, locale, onComplete }: VisualSkillProps<Ce
                       type="button"
                       onClick={() => {
                         setQuizIndex(i => i + 1)
+                        setSelected(null)
                         setQuizAnswer(null)
                       }}
                       className="min-h-11 rounded-control bg-accent px-3 py-1.5 text-xs font-semibold text-white"
@@ -242,11 +244,29 @@ function CellSkillView({ initialInput, locale, onComplete }: VisualSkillProps<Ce
 
           {!quizMode && (
             <div className="rounded-control border border-border bg-page p-4">
-              <div className="flex items-center gap-2">
-                <Microscope className="h-4 w-4 text-mentor" aria-hidden="true" />
-                <h3 className="font-semibold text-ink">{current.name[locale]}</h3>
-              </div>
-              <p className="mt-1.5 text-sm text-ink-muted">{current.role[locale]}</p>
+              {current ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <Microscope className="h-4 w-4 text-mentor" aria-hidden="true" />
+                    <h3 className="font-semibold text-ink">{current.name[locale]}</h3>
+                  </div>
+                  <p className="mt-1.5 text-sm text-ink-muted">{current.role[locale]}</p>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    <Microscope className="h-4 w-4 text-mentor" aria-hidden="true" />
+                    <h3 className="font-semibold text-ink">
+                      {locale === 'hi' ? 'कोई कोशिकांग चुनें' : 'Select an organelle'}
+                    </h3>
+                  </div>
+                  <p className="mt-1.5 text-sm text-ink-muted">
+                    {locale === 'hi'
+                      ? 'उसका कार्य देखने के लिए चित्र के किसी भी भाग या ऊपर दिए गए बटन पर क्लिक करें।'
+                      : 'Click any part of the cell diagram or pick one of the buttons above to inspect its role.'}
+                  </p>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -265,10 +285,17 @@ export const cellVisualSkill: VisualSkillDefinition<CellInput> = {
     hi: 'पशु कोशिका के प्रमुख अंगों को देखें और उनके कार्यों से मिलान करें।',
   },
   inputSchema: CellInputSchema,
-  defaultInput: { selectedOrganelle: 'mitochondrion' },
+  defaultInput: { selectedOrganelle: null },
   Component: CellSkillView,
   accessibleSummary: (input, locale) => {
-    const org = CELL_ORGANELLES.find(o => o.id === input.selectedOrganelle) ?? CELL_ORGANELLES[0]
+    const org = input.selectedOrganelle
+      ? CELL_ORGANELLES.find(o => o.id === input.selectedOrganelle) ?? null
+      : null
+    if (!org) {
+      return locale === 'hi'
+        ? 'पशु कोशिका आरेख: माइटोकॉन्ड्रिया, केंद्रक, राइबोसोम और कोशिका झिल्ली।'
+        : 'Animal cell diagram with Mitochondrion, Nucleus, Ribosome, and Cell Membrane.'
+    }
     return `${org.name[locale]}: ${org.role[locale]}`
   },
 }
