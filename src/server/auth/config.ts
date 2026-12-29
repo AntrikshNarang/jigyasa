@@ -17,12 +17,17 @@ const AUTH_LOOP_PREFIXES = ['/auth/signin', '/auth/callback', '/auth/signout']
  * and either `NEXT_PUBLIC_SUPABASE_ANON_KEY` or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
  * Returns `null` when unconfigured so offline tests & builds stay 100% secret-free.
  */
-export function getSupabasePublicConfig(env: EnvMap = process.env): SupabasePublicConfig | null {
-  const explicitUrl = env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, '')
-  const projectId = env.NEXT_PUBLIC_SUPABASE_PROJECT_ID?.trim()
+export function getSupabasePublicConfig(env?: EnvMap): SupabasePublicConfig | null {
+  // Read literal process.env.NEXT_PUBLIC_* when env is omitted so Next.js / Netlify
+  // can inline public Supabase config reliably even when Functions scope omits NEXT_PUBLIC vars.
+  const explicitUrl = (env ? env.NEXT_PUBLIC_SUPABASE_URL : process.env.NEXT_PUBLIC_SUPABASE_URL)
+    ?.trim()
+    .replace(/\/+$/, '')
+  const projectId = (env ? env.NEXT_PUBLIC_SUPABASE_PROJECT_ID : process.env.NEXT_PUBLIC_SUPABASE_PROJECT_ID)?.trim()
+  const nodeEnv = env ? env.NODE_ENV : process.env.NODE_ENV
   const isHttpsUrl = Boolean(explicitUrl && /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(explicitUrl))
   const isLocalDevHttpUrl = Boolean(
-    env.NODE_ENV !== 'production' &&
+    nodeEnv !== 'production' &&
       explicitUrl &&
       /^http:\/\/(127\.0\.0\.1|localhost)(?::\d+)?$/i.test(explicitUrl),
   )
@@ -34,8 +39,8 @@ export function getSupabasePublicConfig(env: EnvMap = process.env): SupabasePubl
         : ''
 
   const anonKey = (
-    env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+    (env ? env.NEXT_PUBLIC_SUPABASE_ANON_KEY : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) ??
+    (env ? env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY : process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) ??
     ''
   ).trim()
 
@@ -43,7 +48,7 @@ export function getSupabasePublicConfig(env: EnvMap = process.env): SupabasePubl
   return { url, anonKey }
 }
 
-export function isSupabaseConfigured(env: EnvMap = process.env): boolean {
+export function isSupabaseConfigured(env?: EnvMap): boolean {
   return getSupabasePublicConfig(env) !== null
 }
 
