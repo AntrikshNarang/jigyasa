@@ -26,9 +26,9 @@ test('catalogue, goal, lab and fallbacks work at 360px with zero paid requests',
   await expect(page.getByLabel('Learning goal')).toHaveValue('गति कैसे बदलती है?')
   await page.getByRole('slider').press('ArrowRight')
   await expect(page.locator('output')).toContainText('18 m')
-  await page.getByText('Maths').click()
+  await page.getByRole('button', { name: 'Maths', exact: true }).click()
   await expect(page.locator('output')).toContainText('2/4')
-  await page.getByText('Computing').click()
+  await page.getByRole('button', { name: 'Computing', exact: true }).click()
   await expect(page.getByRole('link', { name: /Open interactive simulator/ })).toHaveAttribute(
     'href',
     '/lessons/lb-health',
@@ -287,5 +287,21 @@ test('double-click grades once and Hindi recovery preserves the language', async
   await page.reload()
   await page.getByRole('button', { name: 'शुरू से करें' }).click()
   await expect(page.getByLabel('Lesson language')).toHaveValue('hi')
+  expect(paid).toEqual([])
+})
+
+test('explore search filters curated catalog & simulations cleanly at 360px and 1440px with zero paid calls', async ({ page }) => {
+  const paid = trackPaidRequests(page)
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/explore')
+    const search = page.getByTestId('explore-search-input')
+    await expect(search).toBeVisible()
+    await search.fill('DNS')
+    await expect(page.getByRole('link', { name: /DNS resolution/i }).first()).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.getByRole('button', { name: 'Clear search' }).click()
+    await expect(search).toHaveValue('')
+  }
   expect(paid).toEqual([])
 })

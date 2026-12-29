@@ -31,7 +31,7 @@ flowchart LR
 ## What Is Built Today
 
 - **Unified Course Studio (`/courses/plan`)**: Goal intake in English, हिन्दी, and Hinglish → editable multi-module outlines → parallel verified section generation (lessons, interactive React Flow diagrams, KaTeX equation steppers, blind answer-leak verification) + sticky desktop / mobile bottom-sheet **Inline AI Tutor & Flow Mentor** + session-only draggable diagrams with one-click layout reset.
-- **Public Catalog (`/explore`) & Curated Courses**: Interactive guided Load Balancing course, **6 human-audited Tier-A curated courses** across Algebra, Physics, Probability, Chemistry (हिन्दी), Algorithms (Hinglish), and Git, plus community-published courses (`private → public` permanent publishing) and real-time filtering.
+- **Public Catalog (`/explore`) & Curated Courses**: Interactive guided Load Balancing course, **7 human-audited Tier-A curated courses** across System Design (DNS/TLS/CDN), Algebra, Physics, Probability, Chemistry (हिन्दी), Algorithms (Hinglish), and Git, plus community-published courses (`private → public` permanent publishing) and real-time keyword search & category/language filtering.
 - **Interactive Visual Lab (`/lab`)**:
   - **9 plug-and-play Visual Skills** (`ActivityRegistry`) covering Load Balancing, Equivalent Fractions, Right Triangles, Constant-Speed Motion, Animal Cell, Compound Interest, India Tax Slabs, Chemical Balancing (`KaTeX + mhchem`), and Molecular Bonds (`SmilesDrawer`).
   - **Open Sandbox** with a two-stage decision-routed **Flow Mentor** (patch, replace, clarify, explain, undo) and **Live Mini Agent** (dev sandbox).
