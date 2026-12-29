@@ -29,6 +29,7 @@ import type {
 import { describeGraphScene } from '../../learning/simulation.ts'
 import { emitQuotaExceededToast } from '../canvas/FeedbackToast.tsx'
 import { cn } from '../cn.ts'
+import { detectTtsLanguageForText, formatDetectedSpeechLanguage } from '../voice/copy.ts'
 
 interface GuidedChip {
   id: string
@@ -747,15 +748,15 @@ export function MentorPanel({
                       onClick={() =>
                         speakingText === reply.caption ? onStopSpeaking?.() : onSpeakCaption({
                           text: reply.caption,
-                          locale: locale === 'hi' ? 'hi-IN' : 'en-IN',
+                          locale: detectTtsLanguageForText(reply.caption, locale === 'hi' ? 'hi-IN' : 'en-IN'),
                           scriptRevision: `${lessonId}-rev${lessonRevision}-${reply.source}`,
                           scope: reply.source === 'guided' ? 'public' : 'private',
                         })
                       }
-                      className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-surface-muted"
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted"
                     >
                       {speakingText === reply.caption ? (
-                        <Square className="h-3.5 w-3.5 fill-current text-mentor" aria-hidden="true" />
+                        <Square className="h-3 w-3 fill-current text-mentor" aria-hidden="true" />
                       ) : (
                         <Volume2 className="h-3.5 w-3.5 text-mentor" aria-hidden="true" />
                       )}
@@ -919,17 +920,18 @@ export function MentorPanel({
         )}
       </div>
 
-      {/* Bottom-Anchored Composer */}
+      {/* Bottom-Anchored Unified Voice + Text Composer */}
       <form
         onSubmit={handleFormSubmit}
-        className="mt-auto space-y-2 border-t border-border bg-page px-4 py-3.5"
+        className="mt-auto space-y-1.5 border-t border-border bg-page px-3.5 py-3"
       >
-        <label htmlFor="mentor-question-input" className="block text-xs font-medium text-ink-muted">
+        <label htmlFor="mentor-question-input" className="sr-only">
           {locale === 'hi'
             ? 'कस्टम सवाल पूछें (जैसे "A down karo, B ko mat chhedo")'
             : 'Ask a custom question (e.g. "A down karo, B ko mat chhedo")'}
         </label>
-        <textarea
+        <div className="overflow-hidden rounded-[14px] border border-border bg-surface transition-colors focus-within:border-accent">
+          <textarea
             id="mentor-question-input"
             ref={questionRef}
             rows={1}
@@ -945,61 +947,65 @@ export function MentorPanel({
             }}
             placeholder={
               locale === 'hi'
-                ? 'हिंदी, Hinglish या English में पूछें...'
-                : 'Ask in English, Hindi, or Hinglish...'
+                ? 'किसी भी भारतीय भाषा, Hinglish या English में पूछें…'
+                : 'Ask in English, Hindi, Hinglish, or any Indian language…'
             }
-            className="field-sizing-content block max-h-36 min-h-11 w-full resize-none rounded-control border border-border bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted"
+            className="field-sizing-content block max-h-36 min-h-11 w-full resize-none bg-transparent px-3.5 pt-3 pb-2 text-sm text-ink placeholder:text-ink-muted focus:outline-none"
           />
-        {review && (
-          <div data-testid="voice-review" className="flex flex-wrap items-center gap-x-3 text-xs text-ink">
-            <p role="status" className="min-w-0 flex-1">
-              {review.draft.uncertain
-                ? locale === 'hi'
-                  ? 'पक्का नहीं है कि हमने सही सुना। लिखा हुआ ध्यान से जाँचें, फिर “पूछें” दबाएँ।'
-                  : 'We may have misheard. Check the text carefully, then press Ask.'
-                : locale === 'hi'
-                  ? 'लिखा हुआ जाँचें या बदलें, फिर “पूछें” दबाएँ।'
-                  : 'Check or edit the text, then press Ask.'}
-              {review.draft.language && review.draft.language !== 'unknown' && (
-                <span className="ml-2 inline-block rounded bg-surface-muted px-1.5 py-0.5 font-semibold">
-                  {locale === 'hi' ? 'भाषा: ' : 'Heard: '}
-                  {review.draft.language === 'codemix' ? 'Hinglish' : review.draft.language === 'hi-IN' ? 'हिंदी' : review.draft.language === 'en-IN' ? 'English' : review.draft.language}
-                </span>
-              )}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                updateDraft(review.before)
-                setReview(null)
-                questionRef.current?.focus()
-              }}
-              className="min-h-11 px-1 font-semibold underline"
+          {review && (
+            <div
+              data-testid="voice-review"
+              className="mx-2.5 mb-2 flex flex-wrap items-center gap-x-3 rounded-control bg-surface-selected/75 px-3 py-1.5 text-xs text-ink"
             >
-              {locale === 'hi' ? 'हटाएँ' : 'Discard'}
+              <p role="status" className="min-w-0 flex-1">
+                {review.draft.uncertain
+                  ? locale === 'hi'
+                    ? 'पक्का नहीं है कि हमने सही सुना। लिखा हुआ ध्यान से जाँचें, फिर “पूछें” दबाएँ।'
+                    : 'We may have misheard. Check the text carefully, then press Ask.'
+                  : locale === 'hi'
+                    ? 'लिखा हुआ जाँचें या बदलें, फिर “पूछें” दबाएँ।'
+                    : 'Check or edit the text, then press Ask.'}
+                {review.draft.language && review.draft.language !== 'unknown' && (
+                  <span className="ml-2 inline-block rounded-full bg-surface px-2 py-0.5 font-semibold text-ink">
+                    {locale === 'hi' ? 'भाषा: ' : 'Heard: '}
+                    {formatDetectedSpeechLanguage(review.draft.language)}
+                  </span>
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  updateDraft(review.before)
+                  setReview(null)
+                  questionRef.current?.focus()
+                }}
+                className="min-h-11 px-1.5 font-semibold underline"
+              >
+                {locale === 'hi' ? 'हटाएँ' : 'Discard'}
+              </button>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-border/70 px-2 py-1.5">
+            {voiceInput}
+            <button
+              type="submit"
+              disabled={loading || !draft.trim()}
+              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-45"
+            >
+              {loading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {session.status === 'authenticated'
+                ? locale === 'hi'
+                  ? 'पूछें'
+                  : 'Ask'
+                : locale === 'hi'
+                  ? 'साइन इन कर पूछें'
+                  : 'Sign in to ask'}
             </button>
           </div>
-        )}
-        <div className="flex items-start gap-2">
-          {voiceInput}
-          <button
-            type="submit"
-            disabled={loading || !draft.trim()}
-            className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control bg-accent px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
-          >
-            {loading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            {session.status === 'authenticated'
-              ? locale === 'hi'
-                ? 'पूछें'
-                : 'Ask'
-              : locale === 'hi'
-                ? 'साइन इन कर पूछें'
-                : 'Sign in to ask'}
-          </button>
         </div>
         {voiceOutput}
       </form>

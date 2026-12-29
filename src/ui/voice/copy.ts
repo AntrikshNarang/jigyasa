@@ -1,6 +1,47 @@
+import { CONTENT_LANGUAGES, type SarvamSpeechLanguageCode } from '../../learning/contracts/languages'
 import type { RecordingError } from './recorder'
 
 type Problem = RecordingError | 'silent' | 'limit' | 'signed_out' | 'paused' | 'unavailable'
+
+export interface SpokenLanguageOption {
+  code: SarvamSpeechLanguageCode
+  label: string
+}
+
+/** All 11 Sarvam Saaras v4 / Bulbul v4 Flash Indian languages (deduplicating Hinglish which shares hi-IN + Auto codemix). */
+export const SPOKEN_LANGUAGE_OPTIONS: readonly SpokenLanguageOption[] = CONTENT_LANGUAGES
+  .filter(lang => lang.code !== 'hinglish')
+  .map(lang => ({
+    code: lang.sarvamCode,
+    label:
+      lang.code === 'en'
+        ? 'English'
+        : lang.code === 'hi'
+          ? 'हिन्दी (Hindi)'
+          : `${lang.nativeLabel} (${lang.englishLabel})`,
+  }))
+
+export function formatDetectedSpeechLanguage(code: string | null | undefined): string {
+  if (!code || code === 'unknown') return ''
+  if (code === 'codemix') return 'Hinglish'
+  const match = CONTENT_LANGUAGES.find(lang => lang.code !== 'hinglish' && lang.sarvamCode === code)
+  return match ? match.nativeLabel : code
+}
+
+/** Picks the right Sarvam TTS language code for a reply by checking non-Latin Indian scripts first. */
+export function detectTtsLanguageForText(
+  text: string,
+  fallback: SarvamSpeechLanguageCode = 'en-IN',
+): SarvamSpeechLanguageCode {
+  // If fallback is Marathi (shares Devanagari with Hindi), keep mr-IN when text contains Devanagari.
+  if (fallback === 'mr-IN' && /\p{Script=Devanagari}/u.test(text)) return 'mr-IN'
+  for (const lang of CONTENT_LANGUAGES) {
+    if (lang.scriptRegex && lang.code !== 'mr' && lang.scriptRegex.test(text)) {
+      return lang.sarvamCode
+    }
+  }
+  return fallback
+}
 
 const en = {
   speak: 'Speak',

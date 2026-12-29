@@ -25,14 +25,17 @@ export function useReadAloud({ lessonId, signedIn, visible }: { lessonId: string
   useEffect(() => { if (!visible) stop() }, [visible, stop])
   useEffect(() => () => playback.current?.stop(), [])
 
-  const speak = useCallback(async ({ text, locale: spoken, scriptRevision }: SpeakCaptionPayload) => {
+  const speak = useCallback(async ({ text, locale: spoken, scriptRevision, voice: requestedVoice }: SpeakCaptionPayload) => {
     stop()
     setNotice(null)
-    const locale = spoken.startsWith('hi') ? 'hi' : 'en'
-    const voice = deviceVoice(locale)
+    const voice = deviceVoice(spoken)
     if (engine === 'device' && !voice) return setNotice('noVoice')
     const current = engine === 'ai'
-      ? playAiVoice(text, locale, () => setSpeaking({ text, state: 'speaking', engine }), { lessonId, scriptRevision: scriptRevision.slice(0, 64) })
+      ? playAiVoice(text, spoken, () => setSpeaking({ text, state: 'speaking', engine }), {
+          lessonId,
+          scriptRevision: scriptRevision.slice(0, 64),
+          ...(requestedVoice ? { voice: requestedVoice } : {}),
+        })
       : playDeviceVoice(text, voice!)
     playback.current = current
     setSpeaking({ text, state: engine === 'ai' ? 'loading' : 'speaking', engine })

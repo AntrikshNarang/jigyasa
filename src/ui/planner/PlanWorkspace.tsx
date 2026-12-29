@@ -663,7 +663,7 @@ export function PlanWorkspace({
     }
   }
 
-  const renderMentorBody = () => {
+  const renderMentorBody = (voiceVisible: boolean) => {
     if (!activeSection || !openId) {
       return (
         <div className="flex h-full flex-col justify-center gap-2.5 p-6 text-center">
@@ -727,6 +727,8 @@ export function PlanWorkspace({
               flowRevision={flowRevisions[openId] ?? 1}
               domainTitle={activeSection.title}
               locale={plan.locale}
+              courseLanguage={viewLang}
+              voiceVisible={voiceVisible}
               selectedNodeId={null}
               session={session}
               onApplyPatch={handleApplyFlowPatch}
@@ -756,6 +758,17 @@ export function PlanWorkspace({
               solved={activeSolved}
               canAskLive={canAskLive}
               persistCloud={persistCloud}
+              voiceVisible={voiceVisible}
+              onRequireAuth={reason => {
+                if (onRequireAuth) onRequireAuth(reason)
+                else {
+                  emitLearningToast({
+                    tone: 'hint',
+                    title: hi ? 'साइन इन आवश्यक' : 'Sign in required',
+                    detail: reason,
+                  })
+                }
+              }}
               embedded
             />
           </div>
@@ -1102,6 +1115,7 @@ export function PlanWorkspace({
                             <SectionPractice
                               courseId={cloudCourseId ?? plan.id}
                               courseGoal={displayGoal}
+                              contentLanguage={viewLang}
                               section={getDisplayedSection(item.id) ?? section}
                               t={t}
                               aiVoice={aiVoice}
@@ -1273,7 +1287,7 @@ export function PlanWorkspace({
         {!editing && (
           <aside className="hidden lg:sticky lg:top-[76px] lg:block">
             <div className="overflow-hidden rounded-card border border-border bg-surface">
-              {renderMentorBody()}
+              {renderMentorBody(!mobileMentorOpen)}
             </div>
           </aside>
         )}
@@ -1318,7 +1332,7 @@ export function PlanWorkspace({
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto">{renderMentorBody()}</div>
+            <div className="flex-1 overflow-y-auto">{renderMentorBody(mobileMentorOpen)}</div>
           </div>
         </div>
       )}
