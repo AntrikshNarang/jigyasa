@@ -1,18 +1,25 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
+  ArrowRight,
   Bot,
   Check,
   ChevronDown,
   ChevronRight,
   CircleAlert,
+  Compass,
+  FlaskConical,
   Globe,
   Lock,
   Share2,
   Sparkles,
+  Trophy,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
 import type { AuthSession } from '../../learning/contracts/auth'
@@ -24,14 +31,17 @@ import { activeObjectives, totalMinutes } from '../../learning/planner'
 import type { InteractiveFlow } from '../../learning/skills/runtime-schema'
 import { visualLessons } from '../../learning/visualLessons'
 import { emitLearningToast, emitQuotaExceededToast } from '../canvas/FeedbackToast'
+import { isSoundEnabled, playSoundCue, setSoundEnabled } from '../canvas/sound'
 import { cn } from '../cn'
 import { FlowMentorPanel } from '../mentor/FlowMentorPanel'
 import { LiveAllowanceStrip, notifyUsageUpdated } from '../usage/LiveAllowanceStrip'
 import { applyExpansion, requestSection, type FailureCode } from './api'
+import { ConfettiBurst } from './ConfettiBurst'
 import { COPY, SECTION_FAILURE } from './copy'
 import { OutlineEditor } from './OutlineEditor'
 import { SectionMentor } from './SectionMentor'
 import { SectionPractice } from './SectionPractice'
+import { SANDBOX_HANDOFF_KEY } from './SectionVisual'
 import { newId, noProgress, type Plan } from './storage'
 import { primary, quiet, secondary } from './styles'
 
@@ -91,6 +101,7 @@ export function PlanWorkspace({
   initialSectionId = null,
   onPublishCourse,
   onRequireAuth,
+  onStartFollowUp,
   update,
   onChangeGoal,
 }: {
@@ -107,15 +118,19 @@ export function PlanWorkspace({
   initialSectionId?: string | null
   onPublishCourse?: () => void
   onRequireAuth?: (reason: string) => void
+  onStartFollowUp?: (priorKnowledge: string) => void
   update: (change: (plan: Plan) => Plan) => void
   onChangeGoal: () => void
 }) {
+  const router = useRouter()
   const t = COPY[plan.locale]
   const sample = plan.source === 'sample'
   const hi = plan.locale === 'hi'
   const isPublishedLocked = cloudVisibility === 'public' || cloudVisibility === 'curated'
 
   const [draft, setDraft] = useState<PlannedObjective[] | null>(null)
+  const [soundOn, setSoundOn] = useState(() => isSoundEnabled())
+  const [celebrating, setCelebrating] = useState(false)
   const editing = draft !== null
   const outline = draft ?? plan.outline
   const active = activeObjectives(outline)
@@ -362,6 +377,62 @@ export function PlanWorkspace({
     openId && activeSection && plan.progress[openId]?.lastAttempt === activeSection.correctOptionId,
   )
 
+  const courseFinished = active.length > 0 && completedCount === active.length
+  const wasFinishedRef = useRef(courseFinished)
+  useEffect(() => {
+    if (courseFinished && !wasFinishedRef.current) {
+      setCelebrating(true)
+      playSoundCue('complete')
+      emitLearningToast({
+        tone: 'success',
+        title: hi ? 'कोर्स पूरा हुआ!' : 'Course complete!',
+        detail: hi
+          ? `आपने सभी ${active.length} भाग पूरे कर लिए।`
+          : `You completed all ${active.length} sections — pick your next step below.`,
+      })
+    }
+    wasFinishedRef.current = courseFinished
+  }, [courseFinished, active.length, hi])
+
+  const lastCourseFlow = useMemo<InteractiveFlow | null>(() => {
+    for (let i = active.length - 1; i >= 0; i -= 1) {
+      const id = active[i].id
+      const candidate = mentorFlowOverrides[id] ?? plan.sections[id]?.flow ?? null
+      if (candidate && candidate.nodes.length >= 2) return candidate
+    }
+    return null
+  }, [active, mentorFlowOverrides, plan.sections])
+
+  function toggleSound() {
+    const next = !soundOn
+    setSoundEnabled(next)
+    setSoundOn(next)
+    if (next) playSoundCue('tick')
+  }
+
+  function handleExploreInLab() {
+    if (lastCourseFlow) {
+      try {
+        sessionStorage.setItem(SANDBOX_HANDOFF_KEY, JSON.stringify({ flow: lastCourseFlow }))
+      } catch {
+        // Ignore storage restrictions
+      }
+      router.push('/lab?tab=sandbox')
+      return
+    }
+    router.push(APP_ROUTES.lab)
+  }
+
+  function handleGenerateNextCourse() {
+    const sectionList = active.map(s => s.title).slice(0, 5).join(', ')
+    const prior = `Completed "${plan.goal}" (covered: ${sectionList}).`.slice(0, 380)
+    if (onStartFollowUp) {
+      onStartFollowUp(prior)
+    } else {
+      onChangeGoal()
+    }
+  }
+
   const renderMentorBody = () => {
     if (!activeSection || !openId) {
       return (
@@ -481,6 +552,24 @@ export function PlanWorkspace({
         </nav>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={soundOn}
+            onClick={toggleSound}
+            className={cn(
+              'inline-flex min-h-10 items-center gap-1.5 rounded-control border px-3 text-xs font-medium transition-colors',
+              soundOn
+                ? 'border-accent bg-surface-selected text-ink'
+                : 'border-border bg-surface text-ink-muted hover:text-ink',
+            )}
+          >
+            {soundOn ? (
+              <Volume2 className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{soundOn ? (hi ? 'ध्वनि: चालू' : 'Sound: On') : hi ? 'ध्वनि: बंद' : 'Sound: Off'}</span>
+          </button>
           {cloudCourseId && isOwner && cloudVisibility && cloudVisibility !== 'curated' && onPublishCourse && (
             cloudVisibility === 'public' ? (
               <span className="inline-flex min-h-10 items-center gap-1 rounded-control bg-surface-muted px-3 text-xs font-semibold text-ink">
@@ -519,6 +608,7 @@ export function PlanWorkspace({
       </div>
 
       <LiveAllowanceStrip session={session} locale={plan.locale} className="mb-4" />
+      <ConfettiBurst active={celebrating} onDone={() => setCelebrating(false)} />
 
       {/* Unified 2-Column Studio: Wide Interactive Sections on Left + Sticky AI Companion on Right */}
       <div
@@ -760,6 +850,66 @@ export function PlanWorkspace({
                   )
                 })}
               </ol>
+            </section>
+          )}
+
+          {/* Post-Course Celebration & Guided Next Steps */}
+          {!editing && courseFinished && (
+            <section
+              aria-labelledby="course-complete-heading"
+              data-testid="course-complete-card"
+              className="rounded-card border border-healthy/40 bg-surface p-5 sm:p-6"
+            >
+              <div className="flex items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-healthy/15 text-healthy">
+                  <Trophy className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 id="course-complete-heading" className="font-display text-2xl font-medium text-ink">
+                    {hi ? 'शाबाश! आपने यह कोर्स पूरा कर लिया' : 'Well done — course complete!'}
+                  </h2>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-muted">
+                    {hi
+                      ? `आपने "${plan.goal}" के सभी ${active.length} भाग पूरे किए। आगे क्या सीखना चाहेंगे?`
+                      : `You finished all ${active.length} sections of "${plan.goal}". Ready to build on what you learned?`}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  data-testid="course-followup-btn"
+                  onClick={handleGenerateNextCourse}
+                  className={cn(primary, 'inline-flex items-center gap-2')}
+                >
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  <span>{hi ? 'अगला कोर्स बनाएँ' : 'Generate next course'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExploreInLab}
+                  className={cn(secondary, 'inline-flex items-center gap-2')}
+                >
+                  <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {lastCourseFlow
+                      ? hi
+                        ? 'आख़िरी आरेख विज़ुअल लैब में खोलें'
+                        : 'Open last diagram in Visual Lab'
+                      : hi
+                        ? 'विज़ुअल लैब खोलें'
+                        : 'Explore Visual Lab'}
+                  </span>
+                </button>
+                <Link
+                  href={APP_ROUTES.explore}
+                  className={cn(secondary, 'inline-flex items-center gap-2')}
+                >
+                  <Compass className="h-4 w-4" aria-hidden="true" />
+                  <span>{hi ? 'और कोर्स देखें' : 'Explore more courses'}</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
             </section>
           )}
         </div>

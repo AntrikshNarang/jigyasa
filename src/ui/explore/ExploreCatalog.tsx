@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   ArrowRight,
   BookOpen,
@@ -9,13 +10,16 @@ import {
   Globe,
   PlayCircle,
   PlusCircle,
+  Search,
   Sparkles,
+  X,
 } from 'lucide-react'
 import type { Course } from '../../learning/contracts/course'
 import { APP_ROUTES } from '../../learning/contracts/registry'
 import type { StoredCourseSummary, StoredEnrollmentWithCourse } from '../../server/db/courses'
 import { visualSkillRegistry } from '../canvas/registry'
 import { cn } from '../cn'
+import { writeGoal } from '../planner/storage'
 
 type LangFilter = 'all' | 'en' | 'hi' | 'hinglish'
 type KindFilter = 'all' | 'guided' | 'curated' | 'community'
@@ -40,26 +44,35 @@ export function ExploreCatalog({
   inProgressEnrollments,
   initialLang = 'all',
   initialKind = 'all',
+  initialQuery = '',
 }: {
   reviewedCourses: readonly Course[]
   publicCourses: readonly StoredCourseSummary[]
   inProgressEnrollments: readonly StoredEnrollmentWithCourse[]
   initialLang?: LangFilter
   initialKind?: KindFilter
+  initialQuery?: string
 }) {
+  const router = useRouter()
   const [lang, setLang] = useState<LangFilter>(initialLang)
   const [kind, setKind] = useState<KindFilter>(initialKind)
+  const [query, setQuery] = useState(initialQuery)
   const skills = useMemo(() => visualSkillRegistry.list(), [])
+  const normalizedQuery = query.trim().toLowerCase()
 
-  function updateFilter(nextLang: LangFilter, nextKind: KindFilter) {
+  function updateFilter(nextLang: LangFilter, nextKind: KindFilter, nextQuery: string = query) {
     setLang(nextLang)
     setKind(nextKind)
+    setQuery(nextQuery)
     try {
       const url = new URL(window.location.href)
       if (nextLang === 'all') url.searchParams.delete('lang')
       else url.searchParams.set('lang', nextLang)
       if (nextKind === 'all') url.searchParams.delete('kind')
       else url.searchParams.set('kind', nextKind)
+      const qTrim = nextQuery.trim()
+      if (!qTrim) url.searchParams.delete('q')
+      else url.searchParams.set('q', qTrim)
       const nextUrl = url.pathname + url.search
       if (nextUrl !== window.location.pathname + window.location.search) {
         window.history.replaceState(null, '', nextUrl)
@@ -69,30 +82,57 @@ export function ExploreCatalog({
     }
   }
 
+  function createCourseFromSearch() {
+    const topic = query.trim()
+    if (topic) {
+      writeGoal({
+        goal: topic,
+        experience: '',
+        minutes: 15,
+        locale: lang === 'hi' ? 'hi' : 'en',
+        courseLanguage: lang === 'all' ? 'en' : lang,
+      })
+    }
+    router.push('/courses/plan?intent=goal')
+  }
+
+  const matchesText = (...fields: (string | undefined | null)[]) => {
+    if (!normalizedQuery) return true
+    return fields.some(f => f?.toLowerCase().includes(normalizedQuery))
+  }
+
   const filteredReviewed = useMemo(() => {
     if (kind !== 'all' && kind !== 'guided') return []
-    if (lang === 'all') return reviewedCourses
-    if (lang === 'hinglish') return []
-    return reviewedCourses.filter(c => c.languages.includes(lang))
-  }, [reviewedCourses, kind, lang])
+    return reviewedCourses.filter(c => {
+      if (lang === 'hinglish') return false
+      if (lang !== 'all' && !c.languages.includes(lang)) return false
+      return matchesText(c.title.en, c.title.hi, c.summary.en, c.summary.hi, c.id)
+    })
+  }, [reviewedCourses, kind, lang, normalizedQuery])
 
   const filteredCurated = useMemo(() => {
     if (kind !== 'all' && kind !== 'curated') return []
     return publicCourses.filter(c => {
       if (c.visibility !== 'curated') return false
-      if (lang === 'all') return true
-      return c.courseLanguage === lang || c.locale === lang
+      if (lang !== 'all' && c.courseLanguage !== lang && c.locale !== lang) return false
+      return matchesText(c.title, c.topic, c.goal, c.slug)
     })
-  }, [publicCourses, kind, lang])
+  }, [publicCourses, kind, lang, normalizedQuery])
 
   const filteredCommunity = useMemo(() => {
     if (kind !== 'all' && kind !== 'community') return []
     return publicCourses.filter(c => {
       if (c.visibility !== 'public') return false
-      if (lang === 'all') return true
-      return c.courseLanguage === lang || c.locale === lang
+      if (lang !== 'all' && c.courseLanguage !== lang && c.locale !== lang) return false
+      return matchesText(c.title, c.topic, c.goal, c.slug)
     })
-  }, [publicCourses, kind, lang])
+  }, [publicCourses, kind, lang, normalizedQuery])
+
+  const filteredSkills = useMemo(() => {
+    return skills.filter(s =>
+      matchesText(s.title.en, s.title.hi, s.subject, s.id, s.summary?.en, s.summary?.hi),
+    )
+  }, [skills, normalizedQuery])
 
   const totalMatches =
     filteredReviewed.length + filteredCurated.length + filteredCommunity.length
@@ -158,67 +198,100 @@ export function ExploreCatalog({
         </section>
       )}
 
-      {/* Compact Filter Bar */}
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface p-3">
-        <div role="group" aria-label="Course category filter" className="flex flex-wrap gap-1.5">
-          {KIND_OPTIONS.map(opt => (
+      {/* Search & Filter Bar */}
+      <div className="mt-7 space-y-3 rounded-card border border-border bg-surface p-3.5">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={e => updateFilter(lang, kind, e.target.value)}
+            placeholder="Search courses, topics, or simulations (e.g. quadratic, Git, Hindi, Bayes)…"
+            aria-label="Search courses and simulations"
+            data-testid="explore-search-input"
+            className="min-h-11 w-full rounded-control border border-border bg-page pl-10 pr-10 text-sm text-ink placeholder:text-ink-muted focus:border-focus focus:outline-none"
+          />
+          {query && (
             <button
-              key={opt.id}
               type="button"
-              aria-pressed={kind === opt.id}
-              onClick={() => updateFilter(lang, opt.id)}
-              className={cn(
-                'min-h-11 rounded-control px-3 py-1.5 text-xs font-semibold transition-colors',
-                kind === opt.id
-                  ? 'bg-accent text-white'
-                  : 'bg-page text-ink-muted hover:bg-surface-muted hover:text-ink',
-              )}
+              aria-label="Clear search"
+              onClick={() => updateFilter(lang, kind, '')}
+              className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted hover:text-ink"
             >
-              {opt.label}
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
-          ))}
+          )}
         </div>
-        <div role="group" aria-label="Language filter" className="flex flex-wrap gap-1.5">
-          {LANG_OPTIONS.map(opt => (
-            <button
-              key={opt.id}
-              type="button"
-              aria-pressed={lang === opt.id}
-              onClick={() => updateFilter(opt.id, kind)}
-              className={cn(
-                'min-h-11 rounded-control border px-3 py-1.5 text-xs font-medium transition-colors',
-                lang === opt.id
-                  ? 'border-accent bg-surface-selected font-semibold text-ink'
-                  : 'border-border bg-page text-ink-muted hover:text-ink',
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div role="group" aria-label="Course category filter" className="flex flex-wrap gap-1.5">
+            {KIND_OPTIONS.map(opt => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={kind === opt.id}
+                onClick={() => updateFilter(lang, opt.id)}
+                className={cn(
+                  'min-h-11 rounded-control px-3 py-1.5 text-xs font-semibold transition-colors',
+                  kind === opt.id
+                    ? 'bg-accent text-white'
+                    : 'bg-page text-ink-muted hover:bg-surface-muted hover:text-ink',
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <div role="group" aria-label="Language filter" className="flex flex-wrap gap-1.5">
+            {LANG_OPTIONS.map(opt => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={lang === opt.id}
+                onClick={() => updateFilter(opt.id, kind)}
+                className={cn(
+                  'min-h-11 rounded-control border px-3 py-1.5 text-xs font-medium transition-colors',
+                  lang === opt.id
+                    ? 'border-accent bg-surface-selected font-semibold text-ink'
+                    : 'border-border bg-page text-ink-muted hover:text-ink',
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       {totalMatches === 0 && (
         <div className="mt-8 rounded-card border border-border bg-surface p-6 text-center">
-          <p className="text-sm font-medium text-ink">No courses match these filters yet.</p>
+          <p className="text-sm font-medium text-ink">
+            {query.trim()
+              ? `No courses match "${query.trim()}" yet.`
+              : 'No courses match these filters yet.'}
+          </p>
           <p className="mt-1 text-xs text-ink-muted">
             Reset filters to view all available courses, or generate a custom course in your preferred language.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2.5">
             <button
               type="button"
-              onClick={() => updateFilter('all', 'all')}
+              onClick={() => updateFilter('all', 'all', '')}
               className="inline-flex min-h-11 items-center rounded-control border border-border bg-page px-4 py-2 text-xs font-semibold text-ink hover:bg-surface-muted"
             >
               Show all courses
             </button>
-            <Link
-              href="/courses/plan?intent=goal"
+            <button
+              type="button"
+              onClick={createCourseFromSearch}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
             >
-              Create custom course
+              {query.trim() ? `Generate course on "${query.trim().slice(0, 32)}"` : 'Create custom course'}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+            </button>
           </div>
         </div>
       )}
@@ -372,7 +445,7 @@ export function ExploreCatalog({
           </Link>
         </div>
         <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {skills.map(skill => (
+          {filteredSkills.map(skill => (
             <Link
               key={skill.id}
               href={`/lab?tab=skills&skill=${encodeURIComponent(skill.id)}`}
@@ -386,6 +459,11 @@ export function ExploreCatalog({
             </Link>
           ))}
         </div>
+        {filteredSkills.length === 0 && (
+          <p className="mt-3 text-xs text-ink-muted">
+            No visual simulations match "{query.trim()}".
+          </p>
+        )}
       </section>
     </main>
   )

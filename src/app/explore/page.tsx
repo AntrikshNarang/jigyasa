@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 export default async function ExplorePage({
   searchParams,
 }: {
-  searchParams?: Promise<{ lang?: string; kind?: string }>
+  searchParams?: Promise<{ lang?: string; kind?: string; q?: string }>
 }) {
   const params = searchParams ? await searchParams : {}
   const initialLang =
@@ -24,6 +24,7 @@ export default async function ExplorePage({
     params.kind === 'guided' || params.kind === 'curated' || params.kind === 'community'
       ? params.kind
       : 'all'
+  const initialQuery = typeof params.q === 'string' ? params.q.slice(0, 120) : ''
 
   const [session, catalogue, publicCoursesRes] = await Promise.all([
     getServerAuthSession(),
@@ -43,6 +44,7 @@ export default async function ExplorePage({
       inProgressEnrollments={enrollmentsRes.enrollments.filter(e => e.status !== 'completed').slice(0, 3)}
       initialLang={initialLang}
       initialKind={initialKind}
+      initialQuery={initialQuery}
     />
   )
 }

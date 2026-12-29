@@ -413,6 +413,35 @@ export function CoursePlanner({
     setStage('details')
   }
 
+  function startFollowUp(priorKnowledge: string) {
+    previousPlan.current = plan
+    declined.current = null
+    const nextGoal: LearningGoal = {
+      goal: '',
+      experience: priorKnowledge,
+      minutes: goal.minutes,
+      locale: goal.locale,
+      courseLanguage: goal.courseLanguage ?? goal.locale,
+    }
+    setGoal(nextGoal)
+    writeGoal(nextGoal)
+    setError('')
+    setCloudMeta(null)
+    try {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('courseId')
+      url.searchParams.delete('section')
+      url.searchParams.set('intent', 'goal')
+      const nextUrl = url.pathname + url.search
+      if (nextUrl !== window.location.pathname + window.location.search) {
+        window.history.replaceState(null, '', nextUrl)
+      }
+    } catch {
+      // Ignore
+    }
+    setStage('details')
+  }
+
   if (stage === 'loading') {
     return (
       <main className="mx-auto max-w-[720px] px-5 pb-16 pt-8">
@@ -443,6 +472,7 @@ export function CoursePlanner({
       initialSectionId={initialSectionId}
       onPublishCourse={() => void publishCloudCourse()}
       onRequireAuth={() => onRequireAuth('mentor_turn')}
+      onStartFollowUp={startFollowUp}
       onChangeGoal={leavePlan}
       update={change => setPlan(now => now && now.id === plan.id ? change(now) : now)}
     />
