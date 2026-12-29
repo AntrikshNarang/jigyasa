@@ -52,6 +52,30 @@ export function hasSupabaseAuthCookie(cookieNames: readonly string[]): boolean {
   return cookieNames.some(name => name.startsWith('sb-') && name.includes('-auth-token'))
 }
 
+/**
+ * 1-env-var emergency kill switch (#14).
+ * Setting `PAID_FEATURES_ENABLED=0` or `false` on Vercel/Netlify immediately puts all paid
+ * Sarvam routes into `PAID_DISABLED` guided-only fallback without touching Postgres or redeploying code.
+ */
+export function isPaidFeaturesDisabled(env: EnvMap = process.env): boolean {
+  const raw = env.PAID_FEATURES_ENABLED?.trim().toLowerCase()
+  return raw === '0' || raw === 'false' || raw === 'off'
+}
+
+export function createPaidDisabledPolicy(session: AuthSession): PaidGatePolicy {
+  return {
+    async verifySession() {
+      return session
+    },
+    async reserveBudget() {
+      return { ok: false, code: 'PAID_DISABLED' }
+    },
+    async reconcile() {
+      // No-op while paid features are disabled.
+    },
+  }
+}
+
 export interface CookieWrite {
   name: string
   value: string
@@ -155,6 +179,10 @@ export async function resolveApiRequestPolicy(
   }
 
   const session = await getServerAuthSession(env)
+
+  if (isPaidFeaturesDisabled(env)) {
+    return { policy: createPaidDisabledPolicy(session), session, hasAuthCookie }
+  }
 
   if (env.JIGYASA_DEV_LIVE === '0' || env.PLANNER_DEV_LIVE === '0') {
     return { policy: failClosedPolicy, session, hasAuthCookie }

@@ -7,7 +7,7 @@ import {
   type AuthSession,
   type PaidOperation,
 } from '../../learning/contracts/auth.ts'
-import { createSupabaseServerClient } from '../auth/supabase.ts'
+import { createSupabaseServerClient, isPaidFeaturesDisabled } from '../auth/supabase.ts'
 import { getDevMemoryAllowance } from '../policy/supabase-budget.ts'
 import { currentIstDateString, isMissingSchemaError, nextMidnightIstIso } from './helpers.ts'
 
@@ -53,6 +53,7 @@ export async function getUserDailyAllowance(
   const dayIst = currentIstDateString()
   const resetsAt = nextMidnightIstIso()
   const enforcementActive = Boolean(env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  const envKillSwitchOff = isPaidFeaturesDisabled(env)
 
   const fallback = (dbReady: boolean): DailyAllowanceDetail => {
     const devMem =
@@ -68,7 +69,7 @@ export async function getUserDailyAllowance(
         spentInr: spent,
         remainingInr: remaining,
         resetsAt,
-        mode: remaining <= 0 ? 'guided_only' : 'normal',
+        mode: envKillSwitchOff || remaining <= 0 ? 'guided_only' : 'normal',
         guestFreePath: true,
       }),
       operationCounts: devMem?.counts ?? emptyCounts(),
@@ -138,7 +139,7 @@ export async function getUserDailyAllowance(
 
     spentInr = Number(spentInr.toFixed(4))
     const remainingInr = Number(Math.max(0, dailyCapInr - spentInr).toFixed(4))
-    const mode = !paidEnabled || remainingInr <= 0 ? 'guided_only' : 'normal'
+    const mode = envKillSwitchOff || !paidEnabled || remainingInr <= 0 ? 'guided_only' : 'normal'
 
     return {
       summary: AllowanceSummarySchema.parse({

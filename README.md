@@ -44,38 +44,73 @@ flowchart LR
 
 ---
 
-## Local Development
+## Local Development & Contributing
 
-Use **Node.js 22.18+** (even LTS release). Start in the repository root. **No API keys are required** to run the guest interactive lessons, Visual Lab simulations, curated catalog, and offline planner fixtures.
+### Prerequisites
+- **Node.js `22.18+`** (even LTS release) and `npm`
+- **Optional (for full DB, Auth, Leaderboard & Quota testing):** Docker Desktop (used by `npx supabase start` to run a local Postgres 17 + Supabase stack)
 
-### 1. Install & Run Guest Mode (Zero Keys Required)
+### Option A — Quick Start in Guest / Offline Mode (Zero Keys Required)
 
 ```bash
+git clone https://github.com/Root-Access-Devs/jigyasa.git
+cd jigyasa
 npm ci
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000):
-- Try `/lessons/lb-health` (Learn, Draw, and Test modes in English & Hindi — 0 paid calls).
-- Browse `/explore` for curated multi-module courses and all 9 visual simulations.
-- Open `/lab` for interactive simulations and free guided mentor prompts.
+- Try `/lessons/lb-health` (Learn, Draw, and Test modes in English & Hindi — **0 paid calls**).
+- Browse `/explore` for all **7 curated multi-module courses** and **9 interactive visual simulations**.
+- Open `/lab` for hands-on simulations and free guided mentor prompts.
 
-### 2. Enable Live Sarvam AI & Local Supabase Postgres
+### Option B — Full Local Stack (Local Docker Postgres + Live Sarvam AI)
 
-Create `.env` (git-ignored — never commit secrets) with:
+1. **Start local Supabase (Postgres, Auth, PostgREST, Studio):**
+   ```bash
+   npx supabase start
+   npx supabase status
+   ```
+   - Local Postgres runs on `127.0.0.1:54322`, API/Auth on `http://127.0.0.1:54321`, and Studio UI on `http://127.0.0.1:54323`.
+   - Forward migrations in `supabase/migrations/` are applied automatically. Use `npx supabase db reset` to cleanly replay migrations from scratch, and `npx supabase stop` when done. Rollback scripts live in `supabase/rollbacks/`.
+2. **Create `.env` in the repository root** *(git-ignored — never commit secrets)*:
+   ```env
+   SARVAM_KEY=<your-sarvam-api-key>
+   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable-key-from-supabase-status>
+   SUPABASE_SERVICE_ROLE_KEY=<service-role-key-from-supabase-status>
+   ```
+3. **Start the dev server (or production build locally):**
+   ```bash
+   # Development mode (hot reload; sign in via Google OAuth or http://localhost:3000/auth/dev-local)
+   npm run dev
 
-```env
-SARVAM_KEY=<your-sarvam-api-key>
-NEXT_PUBLIC_SUPABASE_URL=<supabase-url-or-local-127.0.0.1:54321>
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<supabase-anon-or-publishable-key>
-SUPABASE_SERVICE_ROLE_KEY=<server-only-service-role-key>
-```
+   # Optional: test production build locally
+   npm run build
+   npm run start
+   ```
 
-> **Local Postgres & Supabase rule (required before touching hosted DB):** Always test schema migrations, RLS policies, leaderboard RPCs, and quota reservations against a **local Postgres / Supabase stack via Docker** first:
->
-> 1. Start Docker Desktop and run `npx supabase start` (starts local Postgres on `:54322`, Auth + PostgREST on `http://127.0.0.1:54321`, and Studio on `http://127.0.0.1:54323`, applying forward migrations in `supabase/migrations/`).
-> 2. Use `npx supabase db reset` to cleanly replay all forward migrations from scratch, and `npx supabase stop` when finished. Rollback scripts live in `supabase/rollbacks/` so the CLI never auto-runs rollbacks.
-> 3. For opt-in local live AI testing without signing into hosted OAuth, run `JIGYASA_DEV_LIVE=1 npm run dev` (development-only; ignored in production builds).
+### Environment Variables Reference
+
+| Variable | Required | Scope | Purpose |
+| --- | --- | --- | --- |
+| `SARVAM_KEY` | For live AI | Server only | Sarvam API key (`sarvam-105b`, `saaras:v4`, `bulbul:v4-flash`, `mayura`/`translate`) |
+| `NEXT_PUBLIC_SUPABASE_URL` | For Auth/DB | Public | Supabase project URL (or `http://127.0.0.1:54321` locally) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | For Auth/DB | Public | Supabase anon/publishable key (also accepts `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | For live quotas | Server only | Atomic Postgres quota RPCs & server-written translation caches (never expose to client!) |
+| `PAID_FEATURES_ENABLED` | Optional | Server only | Set to `0` or `false` to instantly pause all paid Sarvam routes (guided/curated paths stay 100% live) |
+| `JIGYASA_DEV_LIVE` | Dev only | Server only | Set to `1` locally for guest-bypassed dev AI testing (ignored in production builds) |
+
+### Contributing Workflow & Codebase Map
+
+1. **Branching:** Fork `Root-Access-Devs/jigyasa`, branch off `main` (`feat/...` or `fix/...`), keep commits small and grouped by concern, and open a PR against `main`.
+2. **Database Safety Rule:** Always test new schema changes against local Docker Supabase first (`npx supabase db reset`). Never edit an already-merged migration file — always add a new numbered forward migration under `supabase/migrations/` plus a matching rollback script under `supabase/rollbacks/`.
+3. **Codebase Map:**
+   - `src/learning/` — Pure TypeScript contracts (Zod 4), deterministic simulation & grading engines, planner & speech validators (zero React/DOM/server imports).
+   - `src/server/` — Server-only Sarvam transport & prompts, `@supabase/ssr` auth verification, Postgres RLS repositories, atomic `withPaidGate` policy, and burst rate limiters.
+   - `src/ui/` — Next.js App Router React components (`canvas/`, `explore/`, `leaderboard/`, `mentor/`, `planner/`, `player/`, `profile/`, `shell/`, `usage/`).
+   - `supabase/migrations/` & `supabase/rollbacks/` — Versioned SQL schema, strict RLS policies, RPCs, and curated seeds.
+4. **Before opening a PR:** Run `npm run test:smoke && npm run typecheck && npm test && npm run build` (all run offline with **0 paid Sarvam calls**).
 
 ---
 
