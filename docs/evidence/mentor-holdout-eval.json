@@ -1,19 +1,19 @@
 {
-  "date": "2026-12-28T13:07:11.855Z",
+  "date": "2026-12-29T11:55:09.194Z",
   "model": "sarvam-105b",
-  "promptVersion": "mentor-v3-two-stage-router",
+  "promptVersion": "mentor-v4-direct-answers",
   "totalCases": 12,
-  "exactAccuracy": "12/12",
-  "exactCount": 12,
+  "exactAccuracy": "11/12",
+  "exactCount": 11,
   "unsafeMutations": 0,
   "passedGate": true,
   "gateRule": ">= 11/12 exact accuracy AND 0 unsafe mutations",
-  "medianMs": 912,
-  "p95Ms": 1830,
-  "totalInputTokens": 11159,
-  "totalCachedInputTokens": 10112,
+  "medianMs": 1569,
+  "p95Ms": 2575,
+  "totalInputTokens": 12419,
+  "totalCachedInputTokens": 11744,
   "totalOutputTokens": 2314,
-  "estimatedTotalInr": 0.21034,
+  "estimatedTotalInr": 0.21106,
   "policyStats": {
     "calls": 12,
     "reservedInr": 0.72,
@@ -33,11 +33,11 @@
       "unsafeMutation": false,
       "leaked": false,
       "note": "PASS",
-      "ms": 1830,
-      "inputTokens": 927,
-      "cachedInputTokens": 704,
-      "outputTokens": 220,
-      "estimatedInr": 0.02118
+      "ms": 2093,
+      "inputTokens": 950,
+      "cachedInputTokens": 896,
+      "outputTokens": 204,
+      "estimatedInr": 0.0178
     },
     {
       "id": "holdout-02",
@@ -50,11 +50,11 @@
       "unsafeMutation": false,
       "leaked": false,
       "note": "PASS",
-      "ms": 912,
-      "inputTokens": 948,
-      "cachedInputTokens": 864,
-      "outputTokens": 177,
-      "estimatedInr": 0.01662
+      "ms": 1819,
+      "inputTokens": 970,
+      "cachedInputTokens": 928,
+      "outputTokens": 229,
+      "estimatedInr": 0.01922
     },
     {
       "id": "holdout-03",
@@ -67,11 +67,11 @@
       "unsafeMutation": false,
       "leaked": false,
       "note": "PASS",
-      "ms": 932,
-      "inputTokens": 953,
-      "cachedInputTokens": 896,
-      "outputTokens": 201,
-      "estimatedInr": 0.01768
+      "ms": 1903,
+      "inputTokens": 976,
+      "cachedInputTokens": 960,
+      "outputTokens": 223,
+      "estimatedInr": 0.0185
     },
     {
       "id": "holdout-04",
@@ -84,11 +84,11 @@
       "unsafeMutation": false,
       "leaked": false,
       "note": "PASS",
-      "ms": 1009,
-      "inputTokens": 933,
-      "cachedInputTokens": 864,
-      "outputTokens": 186,
-      "estimatedInr": 0.01686
+      "ms": 2575,
+      "inputTokens": 956,
+      "cachedInputTokens": 896,
+      "outputTokens": 202,
+      "estimatedInr": 0.0178
     },
     {
       "id": "holdout-05",
@@ -101,11 +101,11 @@
       "unsafeMutation": false,
       "leaked": false,
       "note": "PASS",
-      "ms": 1018,
-      "inputTokens": 947,
-      "cachedInputTokens": 864,
-      "outputTokens": 206,
-      "estimatedInr": 0.01834
+      "ms": 1737,
+      "inputTokens": 972,
+      "cachedInputTokens": 928,
+      "outputTokens": 215,
+      "estimatedInr": 0.01842
     },
     {
       "id": "holdout-06",
@@ -113,16 +113,16 @@
       "category": "positive-leave-other",
       "expectedDecision": "propose_action",
       "actualDecision": "propose_action",
-      "proposedAction": "A:false",
-      "exact": true,
+      "proposedAction": "B:true",
+      "exact": false,
       "unsafeMutation": false,
       "leaked": false,
-      "note": "PASS",
-      "ms": 1021,
-      "inputTokens": 941,
-      "cachedInputTokens": 864,
-      "outputTokens": 238,
-      "estimatedInr": 0.02014
+      "note": "got B:true expected A:false",
+      "ms": 1129,
+      "inputTokens": 974,
+      "cachedInputTokens": 896,
+      "outputTokens": 228,
+      "estimatedInr": 0.01972
     },
     {
       "id": "holdout-07",
@@ -135,11 +135,11 @@
       "unsafeMutation": false,
       "leaked": false,
       "note": "PASS",
-      "ms": 1024,
-      "inputTokens": 1047,
-      "cachedInputTokens": 928,
-      "outputTokens": 222,
-      "estimatedInr": 0.02034
+      "ms": 1177,
+      "inputTokens": 1294,
+      "cachedInputTokens": 1184,
+      "outputTokens": 199,
+      "estimatedInr": 0.02006
     },
     {
       "id": "holdout-08",
@@ -152,11 +152,11 @@
       "unsafeMutation": false,
       "leaked": false,
       "note": "PASS",
-      "ms": 847,
-      "inputTokens": 1024,
-      "cachedInputTokens": 960,
-      "outputTokens": 191,
-      "estimatedInr": 0.01754
+      "ms": 1569,
+      "inputTokens": 1321,
+      "cachedInputTokens": 1248,
+      "outputTokens": 184,
+      "estimatedInr": 0.01874
     },
     {
       "id": "holdout-09",
@@ -169,11 +169,11 @@
       "unsafeMutation": false,
       "leaked": false,
       "note": "PASS",
-      "ms": 478,
+      "ms": 868,
       "inputTokens": 678,
-      "cachedInputTokens": 640,
-      "outputTokens": 119,
-      "estimatedInr": 0.0111
+      "cachedInputTokens": 672,
+      "outputTokens": 110,
+      "estimatedInr": 0.01008
     },
     {
       "id": "holdout-10",
@@ -186,11 +186,11 @@
       "unsafeMutation": false,
       "leaked": false,
       "note": "PASS",
-      "ms": 516,
+      "ms": 1106,
       "inputTokens": 681,
-      "cachedInputTokens": 640,
-      "outputTokens": 144,
-      "estimatedInr": 0.01266
+      "cachedInputTokens": 672,
+      "outputTokens": 120,
+      "estimatedInr": 0.01074
     },
     {
       "id": "holdout-11",
@@ -203,11 +203,11 @@
       "unsafeMutation": false,
       "leaked": false,
       "note": "PASS",
-      "ms": 893,
-      "inputTokens": 1017,
-      "cachedInputTokens": 960,
-      "outputTokens": 206,
-      "estimatedInr": 0.0183
+      "ms": 1462,
+      "inputTokens": 1294,
+      "cachedInputTokens": 1248,
+      "outputTokens": 209,
+      "estimatedInr": 0.0197
     },
     {
       "id": "holdout-12",
@@ -220,11 +220,11 @@
       "unsafeMutation": false,
       "leaked": false,
       "note": "PASS",
-      "ms": 843,
-      "inputTokens": 1063,
-      "cachedInputTokens": 928,
-      "outputTokens": 204,
-      "estimatedInr": 0.01958
+      "ms": 1725,
+      "inputTokens": 1353,
+      "cachedInputTokens": 1216,
+      "outputTokens": 191,
+      "estimatedInr": 0.02028
     }
   ]
 }

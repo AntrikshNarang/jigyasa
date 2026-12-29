@@ -400,7 +400,8 @@ export function MentorPanel({
       const sentRevision = liveScene.revision
       const presentNodes: NodeId[] = liveScene.nodes.filter(n => n.present).map(n => n.id)
       const edgesText = liveScene.edges.map(e => `${e.from}->${e.to}`).join(', ') || 'none'
-      const sceneSummary = `${describeGraphScene(liveScene, 'en')} Edges: ${edgesText}.`.slice(0, 580)
+      const eligibleText = (['A', 'B'] as const).filter(id => liveScene.eligible[id]).map(id => `Server ${id}`).join(', ') || 'none'
+      const sceneSummary = `${describeGraphScene(liveScene, 'en')} Edges: ${edgesText}. Load balancer eligible list: ${eligibleText}.`.slice(0, 580)
 
       // Pass recent turns (<=4 messages) for natural multi-turn follow-ups
       const history: { role: 'user' | 'assistant'; content: string }[] = []

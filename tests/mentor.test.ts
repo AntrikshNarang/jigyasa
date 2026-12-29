@@ -15,6 +15,7 @@ import {
   type MentorRespondExec,
   type MentorRouterOutput,
   type SyntheticCaseLike,
+  trimToSentence,
 } from '../src/server/sarvam/mentor'
 import { createSarvamTransport } from '../src/server/sarvam/transport'
 
@@ -145,6 +146,15 @@ describe('Pure structural skill proposal validator (zero NL regexes)', () => {
     expect(
       validateStructuralSkillProposal('server', { action: 'use', target: 'C', online: false }),
     ).toMatchObject({ acceptedAction: 'clarify', structuralViolation: true })
+  })
+})
+
+describe('Mentor explanation length', () => {
+  test('keeps short text and cuts long text at a full sentence in English and Hindi', () => {
+    expect(trimToSentence(' Short answer. ', 500)).toBe('Short answer.')
+    expect(trimToSentence('First point. Second point goes on', 20)).toBe('First point.')
+    expect(trimToSentence('पहली बात। दूसरी बात लंबी है', 15)).toBe('पहली बात।')
+    expect(trimToSentence('nosentenceendhere', 10)).toBe('nosentenc…')
   })
 })
 

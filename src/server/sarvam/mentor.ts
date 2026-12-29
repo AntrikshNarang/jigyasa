@@ -26,7 +26,7 @@ import {
   type SarvamUsage,
 } from './transport.ts'
 
-export const MENTOR_PROMPT_VERSION = 'mentor-v3-two-stage-router'
+export const MENTOR_PROMPT_VERSION = 'mentor-v4-direct-answers'
 
 /**
  * Live `Proposed Change` Apply cards unlocked ONLY after passing the unseen EN/HI/Hinglish
@@ -140,15 +140,28 @@ export const MENTOR_ROUTER_SYSTEM_PROMPT = [
   'LANGUAGE (`replyLanguage`): Prioritize the language/script of `question` over UI `locale`: honor any explicit request ("in Hinglish" -> "hinglish", "in Hindi" -> "hi", "in English" -> "en"), else match the script the learner wrote in (Roman-script Hindi mix -> "hinglish", Devanagari -> "hi", English -> "en"), falling back to `locale`.',
 ].join('\n')
 
-const MENTOR_RESPOND_SYSTEM_PROMPT = [
+/** How the lesson simulation behaves (`checkHealth` and `sendRequest` in src/learning/simulation.ts). */
+const LESSON_FACTS = [
+  'HOW THIS LESSON WORKS (always true, never contradict):',
+  '- The load balancer keeps a list of eligible servers and sends requests only to servers on that list.',
+  '- A health check tests every server and updates the list: a server that fails is removed and gets no traffic until it passes a later check. A server that passes stays on, or returns to, the list.',
+  '- Only a health check changes the list. A listed server that goes offline still gets requests until the next check, and those requests fail. An unlisted server that comes back online gets NO requests until the next check.',
+  '- With both servers eligible, round robin alternates between them and prefers neither. With one eligible server, that server gets every request.',
+].join('\n')
+
+export const MENTOR_RESPOND_SYSTEM_PROMPT = [
   'You are Jigyasa, a helpful in-lesson tutor for a 4-node load balancing diagram (client, lb, Server A, Server B).',
-  'Return ONE strict JSON object with `caption` (a concrete 1-sentence takeaway) and `explanation` (2 to 3 complete, helpful sentences).',
+  'Return ONE strict JSON object with `caption` (1 sentence that directly answers `question`) and `explanation` (2 to 3 complete, helpful sentences).',
+  '- `caption` is the only part read aloud, so it must make sense alone. State the actual reason or fact. Never restate the question, call it important, or promise an answer later.',
+  '- If `question` assumes something that is not true in `sceneSummary`, say when it WOULD be true, then describe the current scene in `explanation`.',
   '- Write genuine learner-facing content in both `caption` and `explanation` — never echo field names, placeholders, or internal routing commentary.',
   '- If the learner asks for a simple everyday analogy or example, actually include that concrete analogy in `explanation`.',
   '- NEVER promise that a server will be toggled or that an Apply button will appear (no canvas action is proposed on this turn).',
   '- If the learner asks for custom components (like Server C) or a different subject, politely note this guided lesson covers the 4-node diagram and mention they can explore the Visual Lab Open Sandbox.',
   '- If `mode` is `draw` or `test`, guide them clearly on wiring/repairing the missing link or running a health check.',
-  '- CRITICAL ANTI-LEAK: If `predictionPending` is true, DO NOT name which server handles the next request — instead write a warm, concrete Socratic hint in `caption` and `explanation` asking the learner to check whether the load balancer has run a health check yet!',
+  '- CRITICAL ANTI-LEAK: If `predictionPending` is true, DO NOT name which server handles the next request — instead write a warm, concrete Socratic hint in `caption` and `explanation` asking the learner to check whether the load balancer has run a health check yet! This overrides every rule above.',
+  '',
+  LESSON_FACTS,
 ].join('\n')
 
 const MENTOR_ACTION_SYSTEM_PROMPT = [
@@ -204,6 +217,15 @@ function isSubstantiveText(text: string | null | undefined, question?: string): 
     if (qNorm.length >= 6 && lettersOnly === qNorm) return false
   }
   return true
+}
+
+/** Shortens long text at the last full sentence so an explanation never stops mid-thought. */
+export function trimToSentence(text: string, max: number): string {
+  const trimmed = text.trim()
+  if (trimmed.length <= max) return trimmed
+  const cut = trimmed.slice(0, max)
+  const end = Math.max(...['. ', '! ', '? ', '। '].map(mark => cut.lastIndexOf(mark)))
+  return end > 0 ? cut.slice(0, end + 1) : `${cut.slice(0, max - 1).trimEnd()}…`
 }
 
 function safePredictionHint(lang: Locale | 'hinglish'): { caption: string; hintText: string } {
@@ -326,9 +348,9 @@ export function buildValidatedMentorResponse(
     }
   }
 
-  let caption = stage.exec.caption.trim().slice(0, 320)
+  let caption = trimToSentence(stage.exec.caption, 320)
   let explanation = isSubstantiveText(stage.exec.explanation)
-    ? stage.exec.explanation.trim().slice(0, 500)
+    ? trimToSentence(stage.exec.explanation, 500)
     : null
   let referencedNode: NodeId | null =
     stage.router.referencedNode !== 'none' && presentNodes.includes(stage.router.referencedNode)
