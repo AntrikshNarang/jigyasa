@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "note": "Human-approved Sarvam-generated & blind-verified multi-module curated public courses.",
+  "note": "Sarvam-generated curated public courses, corrected on 29 December 2026. Set reviewed to true only after a named person has checked the course.",
   "updatedAt": "2026-12-29T07:50:44.317Z",
   "courses": [
     {
@@ -11,7 +11,7 @@
       "experience": "I can solve linear equations like 2x + 3 = 7",
       "locale": "en",
       "courseLanguage": "en",
-      "reviewed": true,
+      "reviewed": false,
       "generatedAt": "2026-12-28T22:35:25.386Z",
       "outline": [
         {
@@ -139,28 +139,28 @@
           "equationSteps": [
             {
               "operationLabel": "Identify coefficients",
-              "expressionLatex": "ax^2 + bx + c = 0",
-              "explanation": "Recognize the standard form of a quadratic equation where a is the coefficient of x squared, b is the coefficient of x, and c is the constant term."
+              "expressionLatex": "6x^2 + 11x + 5 = 0",
+              "explanation": "Compare with ax^2 + bx + c = 0. Here a = 6, b = 11, and c = 5."
             },
             {
               "operationLabel": "Find factor pair",
-              "expressionLatex": "ac = 20",
-              "explanation": "Multiply the leading coefficient a by the constant term c to obtain the product ac, which in this example equals 20."
+              "expressionLatex": "ac = 6 \\cdot 5 = 30",
+              "explanation": "Look for two numbers that multiply to 30 and add to 11. The pair is 6 and 5."
             },
             {
               "operationLabel": "Split the middle term",
-              "expressionLatex": "6x^2 + 5x + 4x + 5 = 0",
-              "explanation": "Rewrite the middle term bx as the sum of two terms whose coefficients multiply to ac and add to b, then group the terms for factoring."
+              "expressionLatex": "6x^2 + 6x + 5x + 5 = 0",
+              "explanation": "Rewrite 11x as 6x + 5x, then group the terms in pairs."
             },
             {
               "operationLabel": "Factor by grouping",
-              "expressionLatex": "x(6x + 5) + 1(6x + 5) = 0",
-              "explanation": "Factor out the common binomial from each group to produce a common factor, then factor out the shared binomial completely."
+              "expressionLatex": "6x(x + 1) + 5(x + 1) = 0",
+              "explanation": "Take the common factor out of each pair. Both pairs now share x + 1."
             },
             {
               "operationLabel": "Solve for roots",
               "expressionLatex": "(6x + 5)(x + 1) = 0",
-              "explanation": "Set each factor equal to zero and solve for x to obtain the two real roots of the quadratic equation."
+              "explanation": "Set each factor equal to zero. The roots are x = -5/6 and x = -1."
             }
           ]
         },
@@ -168,10 +168,10 @@
           "objectiveId": "section-3",
           "locale": "en",
           "title": "Complete the square method",
-          "instruction": "To complete the square for x^2 + bx + c = 0, first move c to the other side, then add (b/2)^2 to both sides to form a perfect square trinomial. For x^2 + 6x + 5 = 0, this gives (x + 3)^2 = 4, so x + 3 = ±2 and the solutions are x = 1 and x = -5.",
+          "instruction": "To complete the square for x^2 + bx + c = 0, first move c to the other side, then add (b/2)^2 to both sides to form a perfect square trinomial. For x^2 + 6x + 5 = 0, this gives (x + 3)^2 = 4, so x + 3 = ±2 and the solutions are x = -1 and x = -5.",
           "activityId": "concept-check",
           "formatLabel": "Short lesson and one question",
-          "predictionQuestion": "Solve x^2 + 8x + 12 = 0 by completing the square. What is the value of x after taking the square root?",
+          "predictionQuestion": "Solve x^2 + 8x + 12 = 0 by completing the square. What are the two solutions?",
           "options": [
             {
               "id": "option-1",
@@ -274,7 +274,7 @@
             "Identify a, b, and c from the equation before computing the discriminant.",
             "Compute the discriminant b^2 - 4ac first, then substitute into the formula."
           ],
-          "explanation": "The coefficients are a = 1, b = 4, and c = -5 in the previous example, but here a = 1, b = 6, and c = 8. The discriminant is 6^2 - 4(1)(8) = 36 - 32 = 4. Then x = (-6 ± 2) / 2 gives x = -2 and x = -4."
+          "explanation": "Here a = 1, b = 6, and c = 8. The discriminant is 6^2 - 4(1)(8) = 36 - 32 = 4. Then x = (-6 ± 2) / 2 gives x = -2 and x = -4."
         }
       }
     },
@@ -286,7 +286,7 @@
       "experience": "I know distance, time, and basic graphs",
       "locale": "en",
       "courseLanguage": "en",
-      "reviewed": true,
+      "reviewed": false,
       "generatedAt": "2026-12-28T22:36:53.497Z",
       "outline": [
         {
@@ -397,7 +397,7 @@
           "objectiveId": "section-3",
           "locale": "en",
           "title": "Apply Newton's second law to calculate acceleration",
-          "instruction": "At uniform speed, an object covers the same distance in every equal time interval.",
+          "instruction": "Newton's second law links force, mass, and acceleration: F = ma, where F is the net force in newtons, m is the mass in kilograms, and a is the acceleration in m/s^2. Dividing by the mass gives a = F/m. A larger net force gives more acceleration, and a larger mass gives less for the same force. For example, a net force of 10 N on a 5 kg box gives a = 10/5 = 2 m/s^2.",
           "activityId": "concept-check",
           "formatLabel": "Short lesson and one question",
           "predictionQuestion": "A 12 kg cart is pushed by a net force of 6 N. What is its acceleration?",
@@ -483,7 +483,7 @@
       "experience": "I know basic fractions and percentages",
       "locale": "en",
       "courseLanguage": "en",
-      "reviewed": true,
+      "reviewed": false,
       "generatedAt": "2026-12-28T22:37:31.564Z",
       "outline": [
         {
@@ -742,7 +742,7 @@
             {
               "operationLabel": "Define the sample space and event",
               "expressionLatex": "S = {1, 2, 3, 4}",
-              "explanation": "The sample space S contains 4 equally likely outcomes for a single fair die roll."
+              "explanation": "The sample space S contains 4 equally likely outcomes for one roll of a fair four-sided die."
             },
             {
               "operationLabel": "Calculate the probability of event A",
@@ -760,13 +760,13 @@
           "objectiveId": "section-4",
           "locale": "en",
           "title": "Applying Bayes theorem to diagnostic tests",
-          "instruction": "When a medical test is evaluated, prevalence is the base rate of the disease in the population, sensitivity is the true positive rate, and specificity is the true negative rate. Bayes theorem updates the prior probability using these rates to find the posterior probability that a person with a positive result actually has the disease. For a disease with prevalence 0.02, sensitivity 0.90, and specificity 0.95, the probability of having the disease given a positive test is 0.272.",
+          "instruction": "When a medical test is evaluated, prevalence is the base rate of the disease in the population, sensitivity is the true positive rate, and specificity is the true negative rate. Bayes theorem updates the prior probability using these rates to find the posterior probability that a person with a positive result actually has the disease. For a disease with prevalence 0.02, sensitivity 0.90, and specificity 0.95, the probability of having the disease given a positive test is 0.018 / (0.018 + 0.049), which is about 0.269.",
           "activityId": "concept-check",
           "equationSteps": [
             {
               "operationLabel": "Define prevalence and test characteristics",
               "expressionLatex": "P(D) = 0.10, P(T^+ | D) = 0.95, P(T^- | D^c) = 0.90",
-              "explanation": "The disease prevalence is 10 percent, the test sensitivity is 95 percent, and the false negative rate is 10 percent."
+              "explanation": "The disease prevalence is 10 percent, the test sensitivity is 95 percent, and the specificity is 90 percent."
             },
             {
               "operationLabel": "Compute the false positive rate",
@@ -822,7 +822,7 @@
       "experience": "मुझे तत्वों के प्रतीक जैसे H2O और CO2 पता हैं",
       "locale": "hi",
       "courseLanguage": "hi",
-      "reviewed": true,
+      "reviewed": false,
       "generatedAt": "2026-12-28T22:36:26.314Z",
       "outline": [
         {
@@ -867,7 +867,7 @@
           "objectiveId": "section-1",
           "locale": "hi",
           "title": "द्रव्यमान संरक्षण के नियम का अर्थ",
-          "instruction": "द्रव्यमान संरक्षण के नियम के अनुसार, रासायनिक प्रतिक्रिया में द्रव्यमान न तो उत्पन्न होता है और न ही नष्ट होता है, इसलिए संतुलित समीकरण के दोनों पक्षों में प्रत्येक तत्व के परमाणुओं की संख्या समान होनी चाहिए। समीकरण को संतुलित करने के लिए केवल गुणांकों को बदलें, सूत्र के अंदर के सबस्क्रिप्ट को नहीं। उदाहरण के लिए, 2 H2O में 4 हाइड्रोजन और 2 ऑक्सीजन परमाणु हैं।",
+          "instruction": "द्रव्यमान संरक्षण के नियम के अनुसार, रासायनिक अभिक्रिया में द्रव्यमान न तो उत्पन्न होता है और न ही नष्ट होता है, इसलिए संतुलित समीकरण के दोनों पक्षों में प्रत्येक तत्व के परमाणुओं की संख्या समान होनी चाहिए। समीकरण को संतुलित करने के लिए केवल गुणांकों को बदलें, सूत्र के अंदर के सबस्क्रिप्ट को नहीं। उदाहरण के लिए, 2 H2O में 4 हाइड्रोजन और 2 ऑक्सीजन परमाणु हैं।",
           "activityId": "concept-check",
           "visual": {
             "skillId": "balance",
@@ -907,7 +907,7 @@
             "input": {}
           },
           "formatLabel": "पाठ, इंटरैक्टिव और एक सवाल",
-          "predictionQuestion": "समीकरण N2 + H2 -> NH3 में बाएँ पक्ष पर 2 नाइट्रोजन और 6 हाइड्रोजन परमाणु हैं, जबकि दाएँ पक्ष पर 2 नाइट्रोजन और 3 हाइड्रोजन परमाणु हैं। किस तत्व के परमाणु असंतुलित हैं?",
+          "predictionQuestion": "समीकरण N2 + H2 -> 2NH3 में बाएँ पक्ष पर 2 नाइट्रोजन और 2 हाइड्रोजन परमाणु हैं, जबकि दाएँ पक्ष पर 2 नाइट्रोजन और 6 हाइड्रोजन परमाणु हैं। किस तत्व के परमाणु असंतुलित हैं?",
           "options": [
             {
               "id": "option-1",
@@ -924,19 +924,19 @@
           ],
           "correctOptionId": "option-3",
           "hints": [
-            "बाएँ और दाएँ पक्षों पर प्रत्येक तत्व के परमाणुओं की संख्या अलग-अलग है।",
+            "दोनों पक्षों पर हर तत्व के परमाणु अलग-अलग गिनें।",
             "जिस तत्व की संख्या दोनों पक्षों पर समान नहीं है, वही असंतुलित है।"
           ],
-          "explanation": "बाएँ पक्ष पर 6 हाइड्रोजन परमाणु हैं और दाएँ पक्ष पर 3 हाइड्रोजन परमाणु हैं, जबकि नाइट्रोजन दोनों पक्षों पर 2-2 है। इसलिए हाइड्रोजन असंतुक है।"
+          "explanation": "बाएँ पक्ष पर 2 हाइड्रोजन परमाणु हैं और दाएँ पक्ष पर 6, जबकि नाइट्रोजन दोनों पक्षों पर 2-2 है। इसलिए हाइड्रोजन असंतुलित है। H2 के आगे 3 लगाने पर समीकरण N2 + 3H2 -> 2NH3 संतुलित हो जाता है।"
         },
         "section-3": {
           "objectiveId": "section-3",
           "locale": "hi",
           "title": "गुणांक लगाकर समीकरण को संतुलित करना",
-          "instruction": "जब किसी रासायनिक समीकरण में दोनों पक्षों पर परमाणुओं की संख्या असमान होती है, तो हम गुणांक लगाकर उसे संतुलित करते हैं। गुणांक समीकरण के आगे रखे जाते हैं और वे पूरे सूत्र के परमाणुओं को गुणा करते हैं। उदाहरण के लिए, 2H2O में 4 हाइड्रोजन और 2 ऑक्सीजन परमाणु हैं। इसी प्रकार, 1CO2 में 1 कार्बन और 2 ऑक्सीजन परमाणु हैं।",
+          "instruction": "जब किसी रासायनिक समीकरण में दोनों पक्षों पर परमाणुओं की संख्या असमान होती है, तो हम गुणांक लगाकर उसे संतुलित करते हैं। गुणांक रासायनिक सूत्र के आगे रखे जाते हैं और वे पूरे सूत्र के परमाणुओं को गुणा करते हैं। उदाहरण के लिए, 2H2O में 4 हाइड्रोजन और 2 ऑक्सीजन परमाणु हैं। इसी प्रकार, 1CO2 में 1 कार्बन और 2 ऑक्सीजन परमाणु हैं।",
           "activityId": "concept-check",
           "formatLabel": "पाठ और एक सवाल",
-          "predictionQuestion": "यदि 3H2O और 2CO2 का समीकरण संतुलित करना हो, तो हाइड्रोजन परमाणुओं की कुल संख्या कितनी होगी?",
+          "predictionQuestion": "3H2O और 2CO2 को मिलाकर हाइड्रोजन परमाणुओं की कुल संख्या कितनी है?",
           "options": [
             {
               "id": "option-1",
@@ -954,7 +954,7 @@
           "correctOptionId": "option-2",
           "hints": [
             "गुणांक को सूत्र के अंदर के सभी परमाणुओं से गुणा करें।",
-            "समीकरण के केवल हाइड्रोजन वाले हिस्से पर ध्यान दें।"
+            "केवल उस सूत्र पर ध्यान दें जिसमें हाइड्रोजन है।"
           ],
           "explanation": "3H2O में 3 गुना 2 बराबर 6 हाइड्रोजन परमाणु हैं। 2CO2 में कोई हाइड्रोजन नहीं है। इसलिए कुल हाइड्रोजन परमाणु 6 हैं।"
         },
@@ -962,14 +962,14 @@
           "objectiveId": "section-4",
           "locale": "hi",
           "title": "संतुलित समीकरणों की जाँच",
-          "instruction": "संतुलित समीकरणों की जाँच के लिए दोनों पक्षों पर प्रत्येक तत्व के परमाणुओं की संख्या गिनें। संतुलित समीकरण में प्रत्येक तत्व के परमाणु दोनों तरफ समान होते हैं। उदाहरण के लिए, 2H2 + O2 = 2H2O में बाईं ओर 4 हाइड्रोजन और 2 ऑक्सीजन परमाणु हैं, जबकि दाईं ओर 2H2O में 4 हाइड्रोजन और 2 ऑक्सीजन परमाणु हैं, इसलिए यह समीकरण संतुलित है।",
+          "instruction": "संतुलित समीकरणों की जाँच के लिए दोनों पक्षों पर प्रत्येक तत्व के परमाणुओं की संख्या गिनें। संतुलित समीकरण में प्रत्येक तत्व के परमाणु दोनों तरफ समान होते हैं। उदाहरण के लिए, 2H2 + O2 -> 2H2O में बाईं ओर 4 हाइड्रोजन और 2 ऑक्सीजन परमाणु हैं, जबकि दाईं ओर 2H2O में 4 हाइड्रोजन और 2 ऑक्सीजन परमाणु हैं, इसलिए यह समीकरण संतुलित है।",
           "activityId": "concept-check",
           "visual": {
             "skillId": "balance",
             "input": {}
           },
           "formatLabel": "पाठ, इंटरैक्टिव और एक सवाल",
-          "predictionQuestion": "यदि 3N2 + 6H2 = 2NH3 समीकरण में बाईं ओर नाइट्रोजन के कितने परमाणु हैं?",
+          "predictionQuestion": "समीकरण 3N2 + 6H2 -> 2NH3 की जाँच करें। बाईं ओर नाइट्रोजन के कितने परमाणु हैं?",
           "options": [
             {
               "id": "option-1",
@@ -1001,7 +1001,7 @@
       "experience": "Mujhe basic arrays aur for-loops aate hain, recursion mein confusion hota hai",
       "locale": "en",
       "courseLanguage": "hinglish",
-      "reviewed": true,
+      "reviewed": false,
       "generatedAt": "2026-12-28T22:36:42.100Z",
       "outline": [
         {
@@ -1117,20 +1117,26 @@
               },
               {
                 "from": "a3",
+                "to": "a5",
+                "label": "match found",
+                "animated": true
+              },
+              {
+                "from": "a3",
                 "to": "a4",
                 "label": "target mismatch",
                 "animated": true
               },
               {
                 "from": "a4",
-                "to": "a5",
-                "label": "match found",
+                "to": "a2",
+                "label": "naya mid nikalo",
                 "animated": true
               },
               {
-                "from": "a5",
-                "to": "a1",
-                "label": "restart search",
+                "from": "a4",
+                "to": "a5",
+                "label": "interval khatam, nahi mila",
                 "animated": false
               }
             ],
@@ -1183,7 +1189,7 @@
           "correctOptionId": "option-1",
           "hints": [
             "Pehle mid index nikal ke target se compare karo aur dekho kaunsa half discard karna hai.",
-            "Agar element mid se bada hai toh low update hota hai, warna high update hota hai."
+            "Agar target mid element se bada hai toh low update hota hai, warna high update hota hai."
           ],
           "explanation": "Pehle mid = (0 + 4) / 2 = 2 hota hai, array[2] = 25 jo 15 se bada hai. Isliye target chhota hone par high = mid - 1 = 1 set hota hai. Low 0 hi rehta hai. Isliye final low=0 aur high=1.",
           "flow": {
@@ -1210,19 +1216,19 @@
                 "id": "comp",
                 "kind": "decision",
                 "label": "target compare",
-                "detail": "target ko mid element se compare karke direction decide karna"
+                "detail": "target ko mid element se compare karke low ya high update karna"
               },
               {
                 "id": "found",
                 "kind": "output",
                 "label": "result return",
-                "detail": "index return ya not found message dena"
+                "detail": "target ka index return karna"
               },
               {
                 "id": "end",
                 "kind": "output",
                 "label": "loop end",
-                "detail": "for loop condition fail hone par termination"
+                "detail": "low, high se bada hone par loop ruk jata hai aur target nahi milta"
               }
             ],
             "edges": [
@@ -1252,26 +1258,14 @@
               },
               {
                 "from": "comp",
-                "to": "init",
-                "label": "target bada hai",
+                "to": "mid",
+                "label": "low ya high badla, phir se",
                 "animated": true
               },
               {
-                "from": "found",
+                "from": "comp",
                 "to": "end",
-                "label": "result output",
-                "animated": false
-              },
-              {
-                "from": "end",
-                "to": "init",
-                "label": "next iteration",
-                "animated": true
-              },
-              {
-                "from": "init",
-                "to": "end",
-                "label": "loop condition fail",
+                "label": "window khatam",
                 "animated": false
               }
             ],
@@ -1290,7 +1284,11 @@
               },
               {
                 "activeNodeId": "found",
-                "caption": "agar target match ho gaya to index return karte hai ya not found message dete hai"
+                "caption": "agar target match ho gaya to uska index return karte hai"
+              },
+              {
+                "activeNodeId": "end",
+                "caption": "agar low, high se bada ho gaya to loop rukta hai aur target array mein nahi hai"
               }
             ]
           }
@@ -1299,10 +1297,10 @@
           "objectiveId": "section-3",
           "locale": "en",
           "title": "Recursion base case aur half interval logic samajhna",
-          "instruction": "Binary search recursion mein har call ek naya search window banata hai jisme low aur high pointers shrink hote hain, aur base case tab hota hai jab low high se bada ho jaye ya element mil jaye. Example: array [2, 4, 6, 8, 10] mein 6 dhoondhne ke liye pehla mid 3 index par 8 hai, toh high 2 ho jata hai, phir mid 1 par 4 hai, toh low 2 ho jata hai, aur mid 2 par 6 mil jata hai.",
+          "instruction": "Binary search recursion mein har call ek naya search window banata hai jisme low aur high pointers shrink hote hain, aur base case tab hota hai jab low high se bada ho jaye ya element mil jaye. Example: array [2, 4, 6, 8, 10] mein 4 dhoondhne ke liye pehla mid index 2 par 6 hai, toh high 1 ho jata hai, phir mid index 0 par 2 hai, toh low 1 ho jata hai, aur mid index 1 par 4 mil jata hai.",
           "activityId": "concept-check",
           "formatLabel": "Short lesson and one question",
-          "predictionQuestion": "Array [1, 3, 5, 7, 9] mein 7 dhoondhne ke liye pehla mid 2 par 5 hai, toh low 2 se 3 ho jayega, phir agla mid kya index par hoga?",
+          "predictionQuestion": "Array [1, 3, 5, 7, 9] mein 7 dhoondhne ke liye pehla mid 2 par 5 hai, toh low 0 se 3 ho jayega, phir agla mid kya index par hoga?",
           "options": [
             {
               "id": "option-1",
@@ -1322,36 +1320,36 @@
             "Har recursive call ke baad low aur high ke beech ka naya mid nikalna hota hai.",
             "Window shrink hone ke baad naya mid low aur high ke average se nikalta hai."
           ],
-          "explanation": "Pehle mid 2 par 5 mila, 7 bada hai toh low 2 se 3 ho jata hai. Ab window 3 se 4 hai, toh mid (3+4)//2 = 3 par 7 mil jata hai."
+          "explanation": "Pehle mid 2 par 5 mila, 7 bada hai toh low 0 se 3 ho jata hai. Ab window 3 se 4 hai, toh mid (3+4)//2 = 3 par 7 mil jata hai."
         },
         "section-4": {
           "objectiveId": "section-4",
           "locale": "en",
           "title": "Time complexity O log n ka derivation",
-          "instruction": "Binary search recursion mein har call par search window ka size half ho jata hai kyunki middle index ke baad wala portion discard ho jata hai. Isliye n elements ke liye maximum recursive calls ki sankhya log base 2 of n hoti hai, jo O log n time complexity deti hai. Example ke liye agar array mein 64 elements hain toh 64 ko 2 se repeatedly divide karne par 6 steps mein search window 1 element tak aa jayegi, matlab 6 recursive calls mein base case hit hoga. Isi tarah 256 elements ke liye 8 steps lagenge kyunki 256 ko 2 se 8 baar divide karne par 1 aata hai.",
+          "instruction": "Binary search mein har step par search window lagbhag half ho jati hai, kyunki middle element ke ek taraf wala portion discard ho jata hai. Isliye n elements ki window ko 1 element tak laane mein lagbhag log base 2 of n baar half karna padta hai, jo O(log n) time complexity deta hai. Example ke liye 64 elements ko 6 baar half karne par window 1 element ki ho jati hai, aur 256 elements ko 8 baar. Us aakhri element ko check karne mein ek aur step lagta hai, lekin isse O(log n) nahi badalta.",
           "activityId": "concept-check",
           "formatLabel": "Short lesson and one question",
-          "predictionQuestion": "Agar ek sorted array mein 128 elements hain aur har recursive call par search window half ho rahi hai, toh base case tak pahunchne ke liye maximum kitne recursive calls lagenge?",
+          "predictionQuestion": "Ek sorted array mein 128 elements hain aur har step par search window half ho rahi hai. Window ko 1 element tak laane ke liye use kitni baar half karna padega?",
           "options": [
             {
               "id": "option-1",
-              "label": "7 recursive calls"
+              "label": "7 baar"
             },
             {
               "id": "option-2",
-              "label": "6 recursive calls"
+              "label": "6 baar"
             },
             {
               "id": "option-3",
-              "label": "8 recursive calls"
+              "label": "8 baar"
             }
           ],
           "correctOptionId": "option-1",
           "hints": [
-            "Har step par search window ka size aadha ho raha hai, so total steps n ko 2 se kitni baar divide karne par 1 aata hai.",
-            "Base case tab hit hota hai jab search window 1 element tak shrink ho jati hai, jo n ko 2 se repeatedly divide karke 1 banane mein lagta hai."
+            "128 ko 2 se baar-baar divide karke dekho ki 1 kab aata hai.",
+            "2 ki kaunsi power 128 ke barabar hai?"
           ],
-          "explanation": "Har call par window half hoti hai, isliye 128 ko 2 se repeatedly divide karna padega jab tak 1 na aa jaye. 128 ko 2 se 7 baar divide karne par 1 aata hai, isliye base case 7 recursive calls ke baad hit hoga.",
+          "explanation": "128, 64, 32, 16, 8, 4, 2, 1. Yahan 128 ko 7 baar half karne par 1 aata hai, kyunki 2 ki power 7 = 128. Isliye log base 2 of 128 = 7.",
           "flow": {
             "nodes": [
               {
@@ -1381,39 +1379,45 @@
               {
                 "id": "end",
                 "kind": "output",
-                "label": "result found",
-                "detail": "target mil gaya ya nahi batata hai"
+                "label": "result",
+                "detail": "target mil gaya ya window khatam ho gayi"
               }
             ],
             "edges": [
               {
                 "from": "start",
-                "to": "mid",
-                "label": "call mid",
-                "animated": true
-              },
-              {
-                "from": "mid",
-                "to": "recur",
-                "label": "compare",
-                "animated": true
-              },
-              {
-                "from": "recur",
                 "to": "base",
-                "label": "check base",
+                "label": "pehli window",
                 "animated": true
               },
               {
                 "from": "base",
                 "to": "end",
-                "label": "exit",
+                "label": "low > high, nahi mila",
                 "animated": false
               },
               {
                 "from": "base",
+                "to": "mid",
+                "label": "window bachi hai",
+                "animated": true
+              },
+              {
+                "from": "mid",
+                "to": "end",
+                "label": "target mil gaya",
+                "animated": false
+              },
+              {
+                "from": "mid",
                 "to": "recur",
-                "label": "shrink",
+                "label": "mismatch",
+                "animated": true
+              },
+              {
+                "from": "recur",
+                "to": "base",
+                "label": "chhoti window",
                 "animated": true
               }
             ],
@@ -1423,16 +1427,16 @@
                 "caption": "sorted array mein binary search shuru hota hai, low=0 aur high=n-1 set hota hai"
               },
               {
+                "activeNodeId": "base",
+                "caption": "har call par base case check hota hai, jab low > high tab recursion ruk jata hai"
+              },
+              {
                 "activeNodeId": "mid",
                 "caption": "mid point calculate hota hai aur target se compare kiya jata hai"
               },
               {
                 "activeNodeId": "recur",
                 "caption": "half interval shrink hone par naya recursive call hota hai jisme window size aadha ho jata hai"
-              },
-              {
-                "activeNodeId": "base",
-                "caption": "har call par base case check hota hai, jab low > high tab recursion ruk jata hai"
               }
             ]
           }
@@ -1447,7 +1451,7 @@
       "experience": "I have run git add and git commit once or twice",
       "locale": "en",
       "courseLanguage": "en",
-      "reviewed": true,
+      "reviewed": false,
       "generatedAt": "2026-12-28T22:37:16.901Z",
       "outline": [
         {
@@ -1470,7 +1474,7 @@
         },
         {
           "id": "section-3",
-          "title": ".git directory structure",
+          "title": "Parent commits on a feature branch",
           "estimatedMinutes": 3,
           "exerciseType": "concept_check",
           "skippable": false,
@@ -1501,7 +1505,7 @@
           "objectiveId": "section-1",
           "locale": "en",
           "title": "Git commit graph basics",
-          "instruction": "A Git commit graph is a directed acyclic graph where each commit object stores pointers to its parent commit objects. When a new branch is created from main, the branch tip points to the same commit as main, and subsequent commits on the branch extend a new chain of commits from that shared point. A fast-forward merge moves the branch pointer forward to the branch tip when no other work has occurred on the target branch, while a three-way merge creates a new merge commit with two parents when the target branch has also moved forward. For example, main has commits A and B, then a feature branch is created at B and adds commits C and D, and main later adds commit E; merging feature into main produces a three-way merge commit M with parents D, E, and A.",
+          "instruction": "A Git commit graph is a directed acyclic graph where each commit object stores pointers to its parent commit objects. When a new branch is created from main, the branch tip points to the same commit as main, and subsequent commits on the branch extend a new chain of commits from that shared point. A fast-forward merge moves the target branch pointer forward to the feature branch tip when no other work has occurred on the target branch, while a three-way merge creates a new merge commit with two parents when the target branch has also moved forward. For example, main has commits A and B, then a feature branch is created at B and adds commits C and D, and main later adds commit E; merging feature into main produces a merge commit M with two parents, E and D. Git also compares both with their common ancestor B, but B is not a parent of M.",
           "activityId": "concept-check",
           "formatLabel": "Short lesson and one question",
           "predictionQuestion": "Main has commits X and Y. A feature branch is created at Y and adds commits Z and W. Main then adds commit V. If feature is merged into main, what kind of merge occurs?",
@@ -1579,26 +1583,20 @@
               },
               {
                 "from": "c3",
+                "to": "c6",
+                "label": "time to merge",
+                "animated": false
+              },
+              {
+                "from": "c6",
                 "to": "c4",
-                "label": "can use",
+                "label": "target has not moved",
                 "animated": false
               },
               {
-                "from": "c3",
+                "from": "c6",
                 "to": "c5",
-                "label": "can use",
-                "animated": false
-              },
-              {
-                "from": "c4",
-                "to": "c6",
-                "label": "leads to",
-                "animated": false
-              },
-              {
-                "from": "c5",
-                "to": "c6",
-                "label": "leads to",
+                "label": "both sides moved",
                 "animated": false
               }
             ],
@@ -1616,6 +1614,10 @@
                 "caption": "Observe how a feature branch diverges from the main line at a commit."
               },
               {
+                "activeNodeId": "c6",
+                "caption": "Check whether the target branch has new commits since the split."
+              },
+              {
                 "activeNodeId": "c4",
                 "caption": "Compare fast-forward merge which simply advances the branch pointer."
               },
@@ -1630,36 +1632,36 @@
           "objectiveId": "section-2",
           "locale": "en",
           "title": "Feature branch divergence",
-          "instruction": "A feature branch starts from an earlier commit and adds new commits, creating a divergent line of history that splits from the main branch. When the branch later merges back, Git can either fast-forward by replaying the branch commits onto the main tip or perform a three-way merge that combines the two divergent tips with their common ancestor. Fast-forward only works when the main branch has no new commits since the branch point, otherwise Git creates a merge commit with two parents. For example, if main is at commit A and the feature branch adds commits B and C after A, a fast-forward moves main to C directly, but if main has moved to D after A, Git must merge B and C with D using the common ancestor A.",
+          "instruction": "A feature branch starts from an earlier commit and adds new commits, creating a divergent line of history that splits from the main branch. When the branch later merges back, Git can either fast-forward by moving the main pointer to the branch tip or perform a three-way merge that combines the two divergent tips with their common ancestor. Fast-forward only works when the main branch has no new commits since the branch point, otherwise Git creates a merge commit with two parents. For example, if main is at commit A and the feature branch adds commits B and C after A, a fast-forward moves main to C directly, but if main has moved to D after A, Git must combine C with D using the common ancestor A. A fast-forward never copies or replays commits. Replaying commits is a rebase.",
           "activityId": "concept-check",
           "formatLabel": "Short lesson and one question",
-          "predictionQuestion": "A feature branch is created from commit 5 and adds commits 6 and 7. Main is currently at commit 4, which is before 5. When merging the branch back, what is the result?",
+          "predictionQuestion": "Main is at commit 5. A feature branch is created from commit 5 and adds commits 6 and 7. Main gets no new commits. What does a normal git merge of the feature branch into main do?",
           "options": [
             {
               "id": "option-1",
-              "label": "Three-way merge commit combining 4, 6, and 7"
+              "label": "Creates a three-way merge commit from 5, 6, and 7"
             },
             {
               "id": "option-2",
-              "label": "Merge commit with parents 5 and 7"
+              "label": "Creates a merge commit with parents 5 and 7"
             },
             {
               "id": "option-3",
-              "label": "Fast-forward to commit 7"
+              "label": "Fast-forwards main to commit 7"
             }
           ],
           "correctOptionId": "option-3",
           "hints": [
             "Consider whether main has any new commits after the branch point.",
-            "If main has not moved since the branch started, Git replays the branch commits directly onto main tip."
+            "If main has not moved since the branch started, Git only needs to move main's pointer."
           ],
-          "explanation": "Since main has no new commits since the branch point at 5, Git can fast-forward main directly to commit 7 by replaying commits 6 and 7 onto main."
+          "explanation": "Main has no new commits since the branch point at 5, so Git fast-forwards. It moves the main pointer from commit 5 to commit 7. Commits 6 and 7 stay exactly as they are."
         },
         "section-3": {
           "objectiveId": "section-3",
           "locale": "en",
-          "title": ".git directory structure",
-          "instruction": "A Git commit graph is a directed acyclic graph where each commit object stores parent pointers. When you create a feature branch from an earlier commit, the new commits point back to the branch tip instead of the main tip, creating a divergent line. For example, if main has commit A and you branch from A to add commits B and C, then B points to A and C points to B, while main continues forward from A. This structure means only the first commit on the new branch has X as its direct parent.",
+          "title": "Parent commits on a feature branch",
+          "instruction": "Every Git commit except the first stores a pointer to its parent, the commit it was built on. When you create a feature branch, its first new commit points to the commit where the branch started, and each later commit points to the one before it. For example, if main has commit A and you branch from A to add commits B and C, then B points to A and C points to B. If main later adds commit D, D also points to A, so the two lines diverge at A.",
           "activityId": "concept-check",
           "flow": {
             "nodes": [
@@ -1734,7 +1736,7 @@
               {
                 "from": "n5",
                 "to": "n6",
-                "label": "main still points ahead",
+                "label": "main stays where it was",
                 "animated": false
               }
             ],
@@ -1758,7 +1760,7 @@
             ]
           },
           "formatLabel": "Lesson, interactive flow and question",
-          "predictionQuestion": "A repository has main with commit X containing 5 files. A feature branch is created from X and receives 3 new commits Y, Z, and W. How many commits in total point directly to X as a parent?",
+          "predictionQuestion": "Main is at commit X. A feature branch is created from X and receives 3 new commits: Y, then Z, then W. Main has no new commits. How many commits point directly to X as a parent?",
           "options": [
             {
               "id": "option-1",
@@ -1784,7 +1786,7 @@
           "objectiveId": "section-4",
           "locale": "en",
           "title": "Fast-forward merge mechanics",
-          "instruction": "A fast-forward merge occurs when the branch being merged has no commits that the target branch does not already contain, so Git simply moves the target branch pointer forward to the tip of the source branch. For example, if main points to commit A and feature adds commits B and C on top of A, then merging feature into main fast-forwards main to point at C. This keeps history linear because no new merge commit is created. The target branch pointer advances directly to the source branch tip without rewriting existing commits.",
+          "instruction": "A fast-forward merge is possible when the target branch has no commits that the source branch lacks, so Git simply moves the target branch pointer forward to the tip of the source branch. For example, if main points to commit A and feature adds commits B and C on top of A, then merging feature into main fast-forwards main to point at C. This keeps history linear because no new merge commit is created. The target branch pointer advances directly to the source branch tip without rewriting existing commits.",
           "activityId": "concept-check",
           "formatLabel": "Short lesson and one question",
           "predictionQuestion": "If main points to commit X and a feature branch adds commits Y and Z on top of X, then merging feature into main with a fast-forward produces which result?",
@@ -1804,10 +1806,10 @@
           ],
           "correctOptionId": "option-3",
           "hints": [
-            "Consider whether main already contains every commit that feature has.",
+            "Consider whether main has any commits that feature does not have.",
             "Think about what happens to the main branch pointer when there is no divergent history."
           ],
-          "explanation": "Since main already contains X and feature only adds Y and Z after X with no extra commits, main has no divergent history. Git advances the main pointer directly to Z, creating a linear chain X-Y-Z without a merge commit.",
+          "explanation": "Feature starts at X and adds Y and Z, and main has nothing after X, so the histories have not diverged. Git advances the main pointer directly to Z, creating a linear chain X-Y-Z without a merge commit.",
           "flow": {
             "nodes": [
               {
@@ -1820,7 +1822,7 @@
                 "id": "a2",
                 "kind": "process",
                 "label": "feature branch tip",
-                "detail": "divergent commit after feature work"
+                "detail": "new commits added after the main tip"
               },
               {
                 "id": "a3",
@@ -1831,8 +1833,8 @@
               {
                 "id": "a4",
                 "kind": "decision",
-                "label": "three-way merge needed",
-                "detail": "divergence prevents fast-forward"
+                "label": "has main moved?",
+                "detail": "check for new commits on main since the split"
               },
               {
                 "id": "a5",
@@ -1851,7 +1853,7 @@
               {
                 "from": "a1",
                 "to": "a2",
-                "label": "feature diverges from main tip",
+                "label": "feature adds commits",
                 "animated": false
               },
               {
@@ -1863,25 +1865,19 @@
               {
                 "from": "a4",
                 "to": "a3",
-                "label": "no divergence, fast-forward possible",
+                "label": "no, fast-forward possible",
                 "animated": false
               },
               {
                 "from": "a4",
                 "to": "a5",
-                "label": "divergence found, use three-way",
+                "label": "yes, use three-way merge",
                 "animated": false
               },
               {
                 "from": "a3",
                 "to": "a6",
                 "label": "move main pointer forward",
-                "animated": false
-              },
-              {
-                "from": "a5",
-                "to": "a6",
-                "label": "linearize after three-way merge",
                 "animated": false
               }
             ],
@@ -1892,19 +1888,23 @@
               },
               {
                 "activeNodeId": "a2",
-                "caption": "Feature work creates a new commit that diverges from main."
+                "caption": "Feature work adds new commits on top of the main tip."
               },
               {
                 "activeNodeId": "a4",
-                "caption": "When divergence exists, Git must use a three-way merge strategy."
+                "caption": "Check whether main has gained commits of its own since the split."
               },
               {
                 "activeNodeId": "a3",
-                "caption": "Git checks for fast-forward and moves main to the feature tip."
+                "caption": "If main has not moved, Git moves the main pointer to the feature tip."
+              },
+              {
+                "activeNodeId": "a6",
+                "caption": "History stays a straight line with no merge commit."
               },
               {
                 "activeNodeId": "a5",
-                "caption": "A merge commit is created to join the histories into a non-linear graph."
+                "caption": "If main has moved, a merge commit joins the two histories instead."
               }
             ]
           }
@@ -1913,7 +1913,7 @@
           "objectiveId": "section-5",
           "locale": "en",
           "title": ".git objects and refs",
-          "instruction": ".git objects and refs are stored as loose files under .git/objects and tracked by symbolic names called refs. A ref points to a specific commit object, and when you create a branch, Git writes a new ref that points to the same commit as the current branch tip. If you then commit on the branch, Git creates a new commit object and updates that branch ref to point to the new object, leaving the original branch ref unchanged. For example, if main points to commit A and you create feature from main, then commit B on feature, the feature ref moves to B while main still points to A.",
+          "instruction": "Git stores commits, trees, and file contents as objects under .git/objects. Refs are names, such as branches, stored under .git/refs or in .git/packed-refs. A branch ref points to a specific commit object, and when you create a branch, Git writes a new ref that points to the same commit as the current branch tip. If you then commit on the branch, Git creates a new commit object and updates that branch ref to point to the new object, leaving the original branch ref unchanged. For example, if main points to commit A and you create feature from main, then commit B on feature, the feature ref moves to B while main still points to A.",
           "activityId": "concept-check",
           "formatLabel": "Short lesson and one question",
           "predictionQuestion": "If main points to commit 10 and you create feature from main, then commit 20 on feature, what does main point to after the new commit?",
@@ -1973,7 +1973,7 @@
                 "id": "c6",
                 "kind": "entity",
                 "label": "fast-forward",
-                "detail": "move branch ref to target tip directly"
+                "detail": "move target branch ref to the source tip"
               }
             ],
             "edges": [
@@ -2045,7 +2045,7 @@
               },
               {
                 "activeNodeId": "c6",
-                "caption": "Apply fast-forward by moving the branch ref directly to the target tip."
+                "caption": "Apply fast-forward by moving the branch ref directly to the source tip."
               }
             ]
           }
@@ -2060,7 +2060,7 @@
       "experience": "I know basic HTTP requests and URLs but have never configured DNS or a CDN",
       "locale": "en",
       "courseLanguage": "en",
-      "reviewed": true,
+      "reviewed": false,
       "generatedAt": "2026-12-28T22:35:54.700Z",
       "outline": [
         {
@@ -2226,6 +2226,10 @@
               {
                 "activeNodeId": "a5",
                 "caption": "Perform the TLS handshake if required."
+              },
+              {
+                "activeNodeId": "a6",
+                "caption": "Fetch the content from the nearest edge node."
               }
             ]
           }
@@ -2293,30 +2297,28 @@
                 "to": "a5",
                 "label": "returns",
                 "animated": false
-              },
-              {
-                "from": "a5",
-                "to": "a1",
-                "label": "completes",
-                "animated": false
               }
             ],
             "steps": [
               {
-                "activeNodeId": "a5",
-                "caption": "The browser receives the final encrypted content after the TLS handshake and CDN fetch complete."
+                "activeNodeId": "a1",
+                "caption": "The browser wants an object from a secure address."
               },
               {
                 "activeNodeId": "a2",
-                "caption": "The browser triggers a DNS lookup to resolve the domain name into an IP address."
+                "caption": "A DNS lookup turns the domain name into an IP address."
+              },
+              {
+                "activeNodeId": "a3",
+                "caption": "The browser and edge server verify the certificate and agree on encryption keys."
               },
               {
                 "activeNodeId": "a4",
-                "caption": "The edge server uses the TLS session to fetch the object from the CDN cache."
+                "caption": "The browser requests the object over the encrypted connection, and the edge checks its cache."
               },
               {
                 "activeNodeId": "a5",
-                "caption": "The CDN returns the cached object, completing the delivery cycle."
+                "caption": "The edge returns the object to the browser, still encrypted."
               }
             ]
           },
@@ -2370,14 +2372,14 @@
             "Think about whether the origin is contacted when the cache already holds the requested object.",
             "Consider what happens to the origin round-trip time when the edge server serves from its local copy."
           ],
-          "explanation": "The edge server already holds the file, so it does not need to contact the origin. The total latency is just the browser-to-edge round-trip, which is 150 ms. No extra time is added by the origin because the cached copy satisfies the request locally at the edge.",
+          "explanation": "The edge server already holds the file, so it does not need to contact the origin. The user still waits for the 150 ms TLS handshake and for the edge to respond, but the origin adds 0 ms because the cached copy satisfies the request locally at the edge.",
           "flow": {
             "nodes": [
               {
                 "id": "a1",
                 "kind": "input",
                 "label": "client request",
-                "detail": "origin server receives initial query"
+                "detail": "browser asks for a file"
               },
               {
                 "id": "a2",
@@ -2408,6 +2410,12 @@
                 "kind": "decision",
                 "label": "cache hit?",
                 "detail": "yes leads to edge serve, no to origin fetch"
+              },
+              {
+                "id": "a7",
+                "kind": "process",
+                "label": "origin fetch",
+                "detail": "edge gets the file from the origin and stores a copy"
               }
             ],
             "edges": [
@@ -2443,31 +2451,45 @@
               },
               {
                 "from": "a6",
-                "to": "a5",
+                "to": "a7",
                 "label": "miss fetches origin",
+                "animated": true
+              },
+              {
+                "from": "a7",
+                "to": "a4",
+                "label": "copy stored, respond",
                 "animated": true
               }
             ],
             "steps": [
               {
-                "activeNodeId": "a4",
-                "caption": "Begin with the final cached response at the edge server."
+                "activeNodeId": "a1",
+                "caption": "The browser asks for a file."
               },
               {
-                "activeNodeId": "a1",
-                "caption": "Trace backwards to the original client request that started the flow."
+                "activeNodeId": "a2",
+                "caption": "DNS resolves the hostname to an edge server IP."
               },
               {
                 "activeNodeId": "a3",
-                "caption": "Show how TLS handshake creates the encrypted tunnel needed for the lookup."
-              },
-              {
-                "activeNodeId": "a6",
-                "caption": "Decide whether the edge cache contains the requested object."
+                "caption": "The TLS handshake creates an encrypted connection to the edge."
               },
               {
                 "activeNodeId": "a5",
-                "caption": "If there is no hit, the system performs a cache lookup to find the object."
+                "caption": "The edge looks for the file in its local cache."
+              },
+              {
+                "activeNodeId": "a6",
+                "caption": "A hit goes straight to the response. A miss needs the origin first."
+              },
+              {
+                "activeNodeId": "a7",
+                "caption": "On a miss, the edge fetches the file from the origin and keeps a copy."
+              },
+              {
+                "activeNodeId": "a4",
+                "caption": "The edge sends the file to the browser."
               }
             ]
           }
@@ -2487,7 +2509,7 @@
             },
             {
               "id": "option-2",
-              "label": "The edge server in Singapore serves item.jpg from cache if available, minimizing latency."
+              "label": "The edge server in Singapore serves item.jpg from cache if available, without waiting for the origin."
             },
             {
               "id": "option-3",
@@ -2499,7 +2521,7 @@
             "Consider where the browser sends the HTTP request after DNS and TLS are complete.",
             "Think about whether the origin is contacted when the edge already has the file."
           ],
-          "explanation": "The browser connects to the Singapore edge server, completes TLS, and requests item.jpg. Because the edge server is close to the user, the round-trip time is low. If the file is cached, it is served directly from the edge without contacting the origin.",
+          "explanation": "The browser connects to the Singapore edge server, completes TLS, and requests item.jpg. If the file is cached, the edge serves it directly without contacting the origin. If not, the edge fetches it from the origin first.",
           "flow": {
             "nodes": [
               {
@@ -2523,20 +2545,32 @@
               {
                 "id": "a4",
                 "kind": "process",
-                "label": "TCP connection to edge",
-                "detail": "browser opens TCP to the edge IP"
+                "label": "TCP and TLS to edge",
+                "detail": "browser connects to the edge IP and sets up encryption"
               },
               {
                 "id": "a5",
-                "kind": "output",
+                "kind": "process",
                 "label": "HTTPS request sent",
-                "detail": "TLS handshake completes and request goes to origin if needed"
+                "detail": "browser asks the edge for the page over the encrypted connection"
               },
               {
                 "id": "a6",
                 "kind": "decision",
                 "label": "cache hit or miss",
                 "detail": "edge checks if content is cached"
+              },
+              {
+                "id": "a7",
+                "kind": "process",
+                "label": "origin fetch",
+                "detail": "edge gets the page from the origin on a miss"
+              },
+              {
+                "id": "a8",
+                "kind": "output",
+                "label": "page delivered",
+                "detail": "edge sends the page to the browser"
               }
             ],
             "edges": [
@@ -2560,26 +2594,32 @@
               },
               {
                 "from": "a4",
+                "to": "a5",
+                "label": "secure connection ready",
+                "animated": false
+              },
+              {
+                "from": "a5",
                 "to": "a6",
-                "label": "opens",
+                "label": "edge checks cache",
                 "animated": false
               },
               {
                 "from": "a6",
-                "to": "a5",
+                "to": "a8",
                 "label": "cache hit",
                 "animated": false
               },
               {
                 "from": "a6",
-                "to": "a5",
+                "to": "a7",
                 "label": "cache miss",
                 "animated": false
               },
               {
-                "from": "a6",
-                "to": "a5",
-                "label": "cache miss",
+                "from": "a7",
+                "to": "a8",
+                "label": "copy stored, respond",
                 "animated": false
               }
             ],
@@ -2597,12 +2637,20 @@
                 "caption": "The DNS response returns a CDN edge IP address."
               },
               {
-                "activeNodeId": "a6",
-                "caption": "The browser opens a TCP connection and the edge checks its cache."
+                "activeNodeId": "a4",
+                "caption": "The browser opens a TCP connection to the edge and completes the TLS handshake."
               },
               {
                 "activeNodeId": "a5",
-                "caption": "The browser completes the TLS handshake and sends the HTTPS request."
+                "caption": "The browser sends its HTTPS request to the edge."
+              },
+              {
+                "activeNodeId": "a6",
+                "caption": "The edge checks its cache and contacts the origin only on a miss."
+              },
+              {
+                "activeNodeId": "a8",
+                "caption": "The edge sends the page to the browser."
               }
             ]
           }
