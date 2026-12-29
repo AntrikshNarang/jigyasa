@@ -216,3 +216,69 @@ The denial tests simulate an expired session or a spent quota, follow the review
 | Automated offline & browser checks | `impeccable detect --json --changed` (`[]`), `npm run test:smoke` (**6/6**), `npm run typecheck` (**0 errors**), `npm test` (**222/222** across 14 Vitest files), `npm run build` (**27/27** routes compiled, **`STATIC_LEAKS=0`**), Playwright E2E on Edge (`canvas.spec.ts` + `lesson.spec.ts` + `planner.spec.ts`: **43/43 passed** in `1.3m` at `360px` & `1440px`, **0 paid calls**). |
 | What remains untested | Hosted Supabase migration push (`0001`–`0008`) + hosted RLS verification on `jcqzukhfufsotpxphftj`, production deployment (`#14`), external-user production Google OAuth callback, live Sarvam dashboard invoice reconciliation, Krisha's `#11` Voice Controls UI & `#21` live adult speech validation, and `#13` final 90-second demo recording on the live URL. |
 | Next decision owner | Antriksh to preview locally, choose Netlify vs Vercel (`#14`), confirm hosted Supabase migration push (`0001`–`0008`), and authorize pushing & merging `feat/launch-prep-batch`. |
+
+## Lesson voice and progress saving (#11), 29 December 2026
+
+| Check | Result |
+| --- | --- |
+| Unit, smoke, types and production build | Pass (230 unit, 6 smoke) |
+| Playwright, including 10 voice tests | 53/53 pass with a fake microphone and Sarvam mocked. No paid calls. |
+| Voice at 360 px and 1440 px in English and Hindi | Review before sending, cancel at each stage, replay with no second request, blocked microphone, reached limit and the 15-second stop. [Screenshots](evidence/issue-11/). |
+| Local Supabase | A second account on the same browser starts clean. Answers survive leaving at once and signing out. A failed save is shown and can be retried. |
+| Real transcription route without a key | Accepts Chrome's recording, then returns the typed fallback and releases the reserved budget. |
+
+**Not tested in these checks.** Live results are in [the live speech section](#live-speech-evaluation-21-and-spoken-question-11-29-december-2026). Still open: a physical microphone, Safari and Firefox recording, real phones, screen readers and the hosted project.
+
+## Course facts, leaderboard scores and usage limits, 29 December 2026
+
+Checked against a local Supabase database only. No Sarvam credits were used and the hosted database was not changed. Apply migrations `202612290009` and `202612290010` before deploying this code.
+
+| Check | Result |
+| --- | --- |
+| Automated tests | 251 unit, 53 browser and 6 offline provider tests passed, along with the type check and production build. |
+| Course content | Corrected 23 sections across the 7 curated courses. The database matches `curated-courses.json` for all 7. Every course is now marked `reviewed: false`, because no subject reviewer has checked the corrections. |
+| Leaderboard | Direct writes with invented totals were replaced by totals worked out from saved answers. Twenty invented lessons earned nothing. Self-made courses count for at most 8 a day, and empty courses cannot be published. |
+| Usage limit | Fourteen simultaneous requests whose IDs ended in `-check` were limited to 8. Only the server can now mark a planner step as internal. |
+| Rollback | The `0009` rollback and a replay of both migrations worked inside a discarded transaction. `0010` has no automatic content rollback. |
+
+Known gaps: lesson answers are public, so a learner can still write a false completion for a real lesson or course. Display names are not checked for impersonation. Each new guided lesson needs a row in `guided_lessons` before it can earn points.
+
+## Live speech evaluation (#21) and spoken question (#11), 29 December 2026
+
+Approved live run. One consenting adult speaker recorded four short clips (3 to 5 seconds, M4A) in a quiet setting. Recordings and generated audio stay in the ignored `voice-clips` folder. Costs are estimates from published rates and have not been checked against an invoice.
+
+| Check | Result |
+| --- | --- |
+| Recognition, `saaras:v4` | 4 clips × 4 settings (Hindi or Auto, with or without keyterms). All 16 calls succeeded with every expected term found and no lesson terms inserted, including on the unrelated control sentence. "mat" (don't) was kept in 4 of 4. |
+| Recognition time | 131 to 668 ms per call, measured from the script |
+| Keyterms and language setting | No difference on these clips. Keep the current settings. |
+| Voice samples, `bulbul:v4-flash` | Six clips generated: `simran_en_customer`, `simran_en_edtech` and `ritu_hi_edtech`, each in Hindi and English. Replays made no further calls. Nobody has rated them yet. |
+| Spoken question through the app | A recorded Hinglish question was played into Chromium as the microphone, with a signed-in local account. Transcript correct, reply returned, reply read aloud by the AI voice. Times seen in the browser: 1.0 s, 2.0 s and 1.8 s. No page errors. |
+| Billed units | About 63 seconds of recordings, counted as 76 whole seconds in the estimate. 327 characters for the first six samples and 218 for the four added later. |
+| Failures and replays | No failed calls. Each of the ten samples was replayed once with no further call. |
+| Estimated cost | Recognition ₹0.62, samples ₹0.65, spoken question about ₹0.37 |
+
+**Mentor reply fixed, `mentor-v4-direct-answers`.** Asked "Health check के बाद traffic server B पर क्यों जाता है?" while both servers were healthy, the mentor first avoided the question and never mentioned failed checks. Only its opening line is read aloud. The prompt now requires that line to answer the question and states the lesson's health check rules. The app also sends the load balancer's eligible list, and long explanations end at a full sentence.
+
+| Mentor check | Result |
+| --- | --- |
+| [Holdout](evidence/mentor-holdout-eval.json), final wording | 11/12, no unsafe changes, so it meets the 11/12 gate. Median 1.6 s, slowest 2.6 s. "बी को चालू रखो और ए को बंद कर दो" proposed turning B on instead of turning A off. The router prompt behind that choice did not change, and the same case passed in the earlier run. The learner still has to press Apply. |
+| Holdout, first v4 wording | 12/12, no unsafe changes |
+| Six concept questions, first v4 wording | All six opened with a direct answer. One explanation wrongly said a recovered server could get requests before the next check, so the lesson rules were corrected. |
+| Two other wordings | Rejected. One contradicted the scene. The other returned `INVALID_MODEL_OUTPUT` for 3 of 5 questions, cause not found. |
+| Final wording (first v4 wording plus corrected rules) | The original question was answered correctly. |
+| Estimated cost | About ₹1.20 |
+
+Known mentor gaps: "I turned Server A off but my request still went there and failed. Why?" was answered once and once met with "Which server do you want to act on?". A Roman-script Hinglish question was answered in Devanagari.
+
+**Voice chosen.** Krisha picked `ritu_hi_edtech` for both languages after samples of five voices were generated. `aparna_en_edtech` and `simran_enhi_customer` were added for about ₹0.44. This is one person's choice, not a listener study. No published listener ranking of individual Bulbul v4 voices was found.
+
+**Not tested.** More speakers, accents, noise, a physical microphone, Safari and Firefox, real phones, and whole-transcript accuracy in the 16-call run, which scores key terms and negation only.
+
+**Open for #21.** The glossary stays `pronunciationReviewed: false` until a native Hindi speaker confirms that Server A and Server B sound distinct in the chosen voice. The recordings have not been deleted yet.
+
+### Acceptance check for #11
+
+56 browser, 252 unit and 6 offline provider tests pass on the final code, along with the type check and production build. Screenshots of listening, transcribing, review, speaking and a blocked microphone cover 360 px and 1440 px in English and Hindi. Cancelling sign-in with Escape at 1440 px and with the close button at 360 px kept the typed draft and sent no paid request. That was checked by script against local Supabase and is not in the automated suite.
+
+One difference from the issue: audio replies have Listen and Stop only, with no pause or seek. Listening again uses the cached clip and makes no new call.

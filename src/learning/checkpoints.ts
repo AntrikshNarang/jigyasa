@@ -28,6 +28,7 @@ const details = z.strictObject({
 type Details = z.infer<typeof details>
 const record = z.strictObject({ checkpoint: CheckpointV1Schema, details })
 const key = (id: string) => 'jigyasa.progress.v1.' + id
+type LocalStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 function read(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, id: string) {
   const raw = storage.getItem(key(id))
@@ -37,7 +38,39 @@ function read(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, id: 
   return { checkpoint: CheckpointV1Schema.parse(parsed), details: undefined }
 }
 
-export function guestStore(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>): ProgressStore & {
+/** Keeps each account's progress apart on a shared device. Without an owner, it holds guest progress. */
+export function learnerStore(storage: LocalStorage, ownerId: string | null) {
+  if (!ownerId) return guestStore(storage)
+  const own = (name: string) => `${name}.u.${ownerId}`
+  return guestStore({
+    getItem: name => storage.getItem(own(name)),
+    setItem: (name, value) => storage.setItem(own(name), value),
+    removeItem: name => storage.removeItem(own(name)),
+  })
+}
+
+/**
+ * Moves guest progress to the learner who signs in, so the next account never receives it.
+ * The account's own copy stays when it is newer.
+ */
+export function claimGuestProgress(storage: LocalStorage, ownerId: string, id: string) {
+  const guest = storage.getItem(key(id))
+  if (guest === null) return
+  const own = learnerStore(storage, ownerId)
+  let keepOwn = false
+  try {
+    const mine = own.read(id)
+    const theirs = guestStore(storage).read(id)
+    keepOwn = !!mine && !!theirs && mine.checkpoint.updatedAt >= theirs.checkpoint.updatedAt
+  } catch {
+    // An unreadable copy is moved as it is, so the lesson can explain the problem.
+    keepOwn = storage.getItem(`${key(id)}.u.${ownerId}`) !== null
+  }
+  if (!keepOwn) storage.setItem(`${key(id)}.u.${ownerId}`, guest)
+  storage.removeItem(key(id))
+}
+
+export function guestStore(storage: LocalStorage): ProgressStore & {
   read(id: string): ReturnType<typeof read>
   save(checkpoint: CheckpointV1, extra: Details): ReturnType<ProgressStore['save']>
 } {

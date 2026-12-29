@@ -9,13 +9,17 @@ import { newId } from './storage'
 const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='
 const clips = new Map<string, Promise<string | null>>()
 
-async function fetchClip(text: string, locale: Locale): Promise<string | null> {
+/** Which script is read. Lessons with a reviewed glossary use their own pronunciations. */
+export interface Script { lessonId: string, scriptRevision: string }
+const COURSE_SCRIPT: Script = { lessonId: 'custom-course', scriptRevision: 'section-1' }
+
+async function fetchClip(text: string, locale: Locale, script: Script): Promise<string | null> {
   try {
     const response = await fetch(API_ROUTES.speechSynthesize, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        text, locale: `${locale}-IN`, lessonId: 'custom-course', scriptRevision: 'section-1', idempotencyKey: newId(),
+        text, locale: `${locale}-IN`, ...script, idempotencyKey: newId(),
       }),
       signal: AbortSignal.timeout(60_000),
     })
@@ -28,11 +32,11 @@ async function fetchClip(text: string, locale: Locale): Promise<string | null> {
 }
 
 /** Replays from memory, so listening again never spends again. */
-function clip(text: string, locale: Locale) {
-  const id = `${locale}:${text}`
+function clip(text: string, locale: Locale, script: Script) {
+  const id = `${script.lessonId}:${locale}:${text}`
   const saved = clips.get(id)
   if (saved) return saved
-  const request = fetchClip(text, locale).then(source => {
+  const request = fetchClip(text, locale, script).then(source => {
     if (!source) clips.delete(id)
     return source
   })
@@ -43,7 +47,7 @@ function clip(text: string, locale: Locale) {
 export interface Playback { stop: () => void, finished: Promise<boolean> }
 
 /** `finished` is false when the voice could not be created or played. */
-export function playAiVoice(text: string, locale: Locale, onSound: () => void): Playback {
+export function playAiVoice(text: string, locale: Locale, onSound: () => void, script: Script = COURSE_SCRIPT): Playback {
   const player = new Audio(SILENCE)
   void player.play().catch(() => {})
   let stopped = false
@@ -52,11 +56,11 @@ export function playAiVoice(text: string, locale: Locale, onSound: () => void): 
 
   async function run() {
     for (const [index, part] of parts.entries()) {
-      const source = await clip(part, locale)
+      const source = await clip(part, locale, script)
       if (stopped) return true
       if (!source) return false
       // Fetch the next part while this one plays, to avoid a long pause.
-      if (parts[index + 1]) void clip(parts[index + 1], locale)
+      if (parts[index + 1]) void clip(parts[index + 1], locale, script)
       const played = await new Promise<boolean>(resolve => {
         release = () => resolve(true)
         player.onended = () => resolve(true)

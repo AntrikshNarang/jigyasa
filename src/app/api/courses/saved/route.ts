@@ -92,7 +92,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const result = await createOrSaveUserCourse(session, parsed.data)
-  const status = result.ok ? 200 : result.code === 'AUTH_REQUIRED' ? 401 : 503
+  const status = result.ok ? 200 : result.code === 'AUTH_REQUIRED' ? 401 : result.code === 'COURSE_INCOMPLETE' ? 422 : 503
   logApiRequest({
     route: '/api/courses/saved',
     method: 'POST',

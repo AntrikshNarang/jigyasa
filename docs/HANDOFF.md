@@ -133,6 +133,7 @@ Every metered route calls **one** server policy wrapper (`withPaidGate` in `src/
 ### 4.3 Voice ↔ Mentor 2-Callback Seam (`#11` ↔ `#6`)
 
 - Voice controls (`#11`) emit `onSubmitQuestion({ text, locale, source: 'voice' | 'typed', turnId })` **only after** explicit learner confirmation of the editable transcript (never auto-sent on transcription end or after OAuth login).
+- In `lb-health`, voice shares the mentor's one question box. `useLessonVoice()` (`src/ui/voice/`) returns `MentorVoiceProps` for `MentorPanel`. A transcript arrives as `voiceDraft`, joins any typed text and waits for the learner to press **Ask**. `VoiceControlsProps` and `incomingQuestion` remain for other hosts.
 - Mentor panel (`#6`) emits captions `{ text, locale, scriptRevision, scope }` to the playback controller (`#11`). Audio replay uses the exact cache key `{ text, model, voice, locale, dictRevision }` and adds **0 provider calls**.
 
 ### 4.4 Shared Sarvam Transport & `withPaidGate` Policy (`#6`, `#8`, `#9` ↔ `#12`)

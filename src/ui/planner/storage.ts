@@ -115,8 +115,20 @@ export const writeGoal = ({ goal, experience, minutes, locale, courseLanguage }:
   })
 }
 
-export const readPlan = (): Plan | null => PlanSchema.safeParse(read(PLAN_KEY)).data ?? null
-export const writePlan = (plan: Plan) => write(PLAN_KEY, plan)
+const planKey = (ownerId: string | null) => ownerId ? `${PLAN_KEY}.u.${ownerId}` : PLAN_KEY
+
+/** Reads this learner's plan. A plan made as a guest moves to the first learner who signs in. */
+export function readPlan(ownerId: string | null = null): Plan | null {
+  const parse = (key: string) => PlanSchema.safeParse(read(key)).data ?? null
+  if (!ownerId) return parse(PLAN_KEY)
+  const guest = parse(PLAN_KEY)
+  const own = parse(planKey(ownerId))
+  if (guest && (own || write(planKey(ownerId), guest))) {
+    try { localStorage.removeItem(PLAN_KEY) } catch { /* Storage is unavailable. */ }
+  }
+  return own ?? guest
+}
+export const writePlan = (plan: Plan, ownerId: string | null = null) => write(planKey(ownerId), plan)
 
 /** Unique per learner action. Works on plain HTTP, where crypto.randomUUID is missing. */
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`

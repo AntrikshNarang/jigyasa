@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react'
 import type { AllowanceSummary, AuthSession } from './auth.ts'
 import type { BilingualText, LessonMode, Locale, NodeId } from './common.ts'
 import type { AffordabilitySummary, Course } from './course.ts'
 import type { ActionResult, CanvasIntent, GraphScene, TraceEvent } from './graph.ts'
 import type { ProposedAction } from './mentor.ts'
-import type { SpeakCaptionPayload, VoiceSubmitPayload, VoiceTurnState } from './speech.ts'
+import type { SpeakCaptionPayload, VoiceDraft, VoiceSubmitPayload, VoiceTurnState } from './speech.ts'
 
 /** Controlled props for Antriksh's #5 Interactive React Flow Canvas mounted inside Krisha's #7 Player. */
 export interface CanvasViewProps {
@@ -19,8 +20,22 @@ export interface CanvasViewProps {
   highlightedNode?: NodeId | null
 }
 
+/** #11 voice, shown inside the mentor's own question box so the learner has one place to ask. */
+export interface MentorVoiceProps {
+  /** Microphone controls placed beside Ask. */
+  voiceInput?: ReactNode
+  /** Reading-voice choice and playback status. */
+  voiceOutput?: ReactNode
+  /** A transcript added to the question box for review. The learner still presses Ask. */
+  voiceDraft?: VoiceDraft | null
+  /** The caption being read, so its Listen button becomes Stop. */
+  speakingText?: string | null
+  onStopSpeaking?: () => void
+  onSpeakCaption: (payload: SpeakCaptionPayload) => void
+}
+
 /** Props for Antriksh's #6 Mentor Panel & Apply Proposal Card mounted inside Krisha's #7/#11 Workspace. */
-export interface MentorPanelProps {
+export interface MentorPanelProps extends MentorVoiceProps {
   lessonId: string
   lessonRevision: number
   stepId: string
@@ -34,7 +49,6 @@ export interface MentorPanelProps {
   /** Guided chip prompt authored on the current step (runs locally with 0 paid calls). */
   guidedPrompt?: BilingualText
   onApplyProposal: (proposal: ProposedAction) => void
-  onSpeakCaption: (payload: SpeakCaptionPayload) => void
   onRequireAuth: (reason: string) => void
   /** Optional callback to glow/highlight the node referenced in a mentor reply. */
   onHighlightNode?: (nodeId: NodeId | null) => void

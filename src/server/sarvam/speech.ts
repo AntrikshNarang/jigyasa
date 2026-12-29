@@ -10,8 +10,8 @@ import {
 import type { SarvamTransport, SarvamUsage } from './transport.ts'
 
 export const TTS_MODEL = 'bulbul:v4-flash'
-/** The voice used for both languages in the live synthetic run (docs/VERIFICATION.md). */
-export const TTS_VOICE = 'simran_en_customer'
+/** Chosen for both languages by listening to the live samples (#21, docs/VERIFICATION.md). */
+export const TTS_VOICE = 'ritu_hi_edtech'
 
 /** Published pay-as-you-go rates before tax, checked 27 December 2026. */
 export const estimateTranscribeInr = (durationSec: number) => Math.ceil(durationSec) * 0.49 / 60
