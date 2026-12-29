@@ -35,6 +35,7 @@ import { emitLearningToast, emitQuotaExceededToast } from '../canvas/FeedbackToa
 import { isSoundEnabled, playSoundCue, setSoundEnabled } from '../canvas/sound'
 import { cn } from '../cn'
 import { FlowMentorPanel } from '../mentor/FlowMentorPanel'
+import { IndicFontLoader } from '../shell/IndicFontLoader'
 import { LiveAllowanceStrip, notifyUsageUpdated } from '../usage/LiveAllowanceStrip'
 import { applyExpansion, requestSection, type FailureCode } from './api'
 import { ConfettiBurst } from './ConfettiBurst'
@@ -549,6 +550,7 @@ export function PlanWorkspace({
             <SectionMentor
               courseId={cloudCourseId ?? plan.id}
               courseGoal={plan.goal}
+              courseLanguage={plan.courseLanguage ?? plan.locale}
               section={activeSection}
               solved={activeSolved}
               canAskLive={canAskLive}
@@ -563,6 +565,7 @@ export function PlanWorkspace({
 
   return (
     <main lang={plan.locale} className="mx-auto max-w-[1320px] px-4 pb-24 pt-4 sm:px-6 lg:pb-16">
+      <IndicFontLoader language={plan.courseLanguage ?? plan.locale} />
       {/* Compact Breadcrumb & Course Controls Bar */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm">

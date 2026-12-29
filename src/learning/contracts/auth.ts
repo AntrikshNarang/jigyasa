@@ -45,6 +45,8 @@ export const PaidOperationSchema = z.enum([
   'mentor_turn',
   'course_plan',
   'section_expand',
+  'course_translate',
+  'section_translate',
   'speech_transcribe',
   'speech_synthesize',
 ])

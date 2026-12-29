@@ -6,6 +6,7 @@ import {
   LongTextSchema,
   ShortIdSchema,
 } from './common.ts'
+import { ContentLanguageSchema } from './languages.ts'
 import {
   EquationStepSchema,
   InteractiveFlowSchema,
@@ -65,7 +66,7 @@ export const PlannedObjectiveSchema = z.strictObject({
 })
 export type PlannedObjective = z.infer<typeof PlannedObjectiveSchema>
 
-export const CourseLanguageSchema = z.enum(['en', 'hi', 'hinglish'])
+export const CourseLanguageSchema = ContentLanguageSchema
 export type CourseLanguage = z.infer<typeof CourseLanguageSchema>
 
 export const OutlineContextSchema = z.strictObject({
@@ -191,6 +192,7 @@ export const SectionAskRequestSchema = z.strictObject({
   correctOptionLabel: LabelSchema.optional(),
   solved: z.boolean(),
   locale: LocaleSchema,
+  courseLanguage: CourseLanguageSchema.optional(),
   question: z.string().trim().min(1).max(400),
   history: z.array(SectionChatTurnSchema).max(6).optional(),
   idempotencyKey: ShortIdSchema,

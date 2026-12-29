@@ -1,6 +1,7 @@
 // Pure course planning rules. No network, storage or model access.
 import type { Locale } from './contracts/common.ts'
-import type { Course, ExpandedSection, PlannedObjective } from './contracts/course.ts'
+import type { Course, CourseLanguage, ExpandedSection, PlannedObjective } from './contracts/course.ts'
+import { getContentLanguage } from './contracts/languages.ts'
 
 const MINUTES_PER_SECTION = 3
 const MIN_SECTIONS = 3
@@ -54,18 +55,24 @@ export function buildOutline(
   minutes: number,
   locale: Locale,
   experience = '',
-  options?: { allowHinglish?: boolean; trustModelOptional?: boolean },
+  options?: {
+    allowHinglish?: boolean
+    contentLanguage?: CourseLanguage
+    trustModelOptional?: boolean
+  },
 ): PlannedObjective[] | null {
   const { maxSections, minutesEach } = sectionBudget(minutes)
   const drafts = received.filter(draft => isReadable(draft.title))
   const titles = drafts.map(draft => draft.title.trim())
   if (drafts.length < MIN_SECTIONS || received.length > maxSections) return null
   if (new Set(titles.map(words)).size !== titles.length) return null
-  if (!isInLanguage(titles.join(' '), locale, options?.allowHinglish)) return null
+  const effectiveLang: CourseLanguage =
+    options?.contentLanguage ?? (options?.allowHinglish ? 'hinglish' : locale)
+  if (!isInContentLanguage(titles.join(' '), effectiveLang)) return null
+  const scriptRe = getContentLanguage(effectiveLang).scriptRegex
   if (
-    locale === 'hi' &&
-    !options?.allowHinglish &&
-    titles.some(title => !/\p{Script=Devanagari}/u.test(title) && /[a-z]{3}/.test(title))
+    scriptRe &&
+    titles.some(title => !scriptRe.test(title) && /[a-z]{3}/i.test(title))
   ) {
     return null
   }
@@ -118,6 +125,27 @@ export function setSkipped(outline: readonly PlannedObjective[], id: string, ski
   return change(outline, id, item => item.skippable ? { ...item, skipped } : item)
 }
 
+/** Script-aware check for all 12 supported content languages. */
+export function isInContentLanguage(
+  text: string,
+  lang: CourseLanguage,
+  minNativeShare?: number,
+): boolean {
+  const letters = text.match(/\p{L}/gu) ?? []
+  if (!letters.length) return false
+  const meta = getContentLanguage(lang)
+  if (!meta.scriptRegex) {
+    // English or Roman Hinglish: reject non-Latin Indic script bleed.
+    const nonLatinCount = letters.filter(ch => !/\p{Script=Latin}/u.test(ch)).length
+    const nonLatinShare = nonLatinCount / letters.length
+    if (lang === 'hinglish') return letters.length >= 3 && nonLatinShare < 0.05
+    return nonLatinShare < 0.05
+  }
+  const nativeShare = letters.filter(ch => meta.scriptRegex!.test(ch)).length / letters.length
+  const threshold = minNativeShare ?? (lang === 'hi' ? 0.5 : 0.35)
+  return nativeShare >= threshold
+}
+
 /** A first filter only. Fluent review still decides whether the writing is good. */
 export function isInLanguage(
   text: string,
@@ -125,11 +153,8 @@ export function isInLanguage(
   allowHinglish = false,
   minDevanagariShare = 0.5,
 ): boolean {
-  const letters = text.match(/\p{L}/gu) ?? []
-  if (!letters.length) return false
-  const devanagariShare = letters.filter(letter => /\p{Script=Devanagari}/u.test(letter)).length / letters.length
-  if (allowHinglish) return letters.length >= 3 && devanagariShare < 0.05
-  return locale === 'hi' ? devanagariShare >= minDevanagariShare : devanagariShare < 0.05
+  if (allowHinglish) return isInContentLanguage(text, 'hinglish')
+  return isInContentLanguage(text, locale, locale === 'hi' ? minDevanagariShare : undefined)
 }
 
 /** Finds numeric rate typos such as "5 m/u", without flagging algebraic ratios like "m/n" or "km/L". */

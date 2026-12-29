@@ -41,6 +41,8 @@ function emptyCounts(): Record<PaidOperation, number> {
     course_plan: 0,
     section_expand: 0,
     mentor_turn: 0,
+    course_translate: 0,
+    section_translate: 0,
     speech_synthesize: 0,
     speech_transcribe: 0,
   }

@@ -15,17 +15,23 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import type { Course } from '../../learning/contracts/course'
+import type { Course, CourseLanguage } from '../../learning/contracts/course'
+import {
+  CONTENT_LANGUAGES,
+  formatContentLanguageLabel,
+  isContentLanguage,
+  toUiLocale,
+} from '../../learning/contracts/languages'
 import { APP_ROUTES } from '../../learning/contracts/registry'
 import type { StoredCourseSummary, StoredEnrollmentWithCourse } from '../../server/db/courses'
 import { visualSkillRegistry } from '../canvas/registry'
 import { cn } from '../cn'
 import { writeGoal } from '../planner/storage'
 
-type LangFilter = 'all' | 'en' | 'hi' | 'hinglish'
+type LangFilter = 'all' | CourseLanguage
 type KindFilter = 'all' | 'guided' | 'curated' | 'community'
 
-const LANG_OPTIONS: readonly { id: LangFilter; label: string }[] = [
+const QUICK_LANG_OPTIONS: readonly { id: LangFilter; label: string }[] = [
   { id: 'all', label: 'All languages' },
   { id: 'en', label: 'English' },
   { id: 'hi', label: 'हिन्दी' },
@@ -107,12 +113,13 @@ export function ExploreCatalog({
   function createCourseFromSearch() {
     const topic = query.trim()
     if (topic) {
+      const nextLang: CourseLanguage = lang === 'all' ? 'en' : lang
       writeGoal({
         goal: topic,
         experience: '',
         minutes: 15,
-        locale: lang === 'hi' ? 'hi' : 'en',
-        courseLanguage: lang === 'all' ? 'en' : lang,
+        locale: toUiLocale(nextLang),
+        courseLanguage: nextLang,
       })
     }
     router.push('/courses/plan?intent=goal')
@@ -126,8 +133,8 @@ export function ExploreCatalog({
   const filteredReviewed = useMemo(() => {
     if (kind !== 'all' && kind !== 'guided') return []
     return reviewedCourses.filter(c => {
-      if (lang === 'hinglish') return false
-      if (lang !== 'all' && !c.languages.includes(lang)) return false
+      if (lang !== 'all' && lang !== 'en' && lang !== 'hi') return false
+      if ((lang === 'en' || lang === 'hi') && !c.languages.includes(lang)) return false
       return matchesText(c.title.en, c.title.hi, c.summary.en, c.summary.hi, c.id)
     })
   }, [reviewedCourses, kind, lang, normalizedQuery])
@@ -136,8 +143,15 @@ export function ExploreCatalog({
     if (kind !== 'all' && kind !== 'curated') return []
     return publicCourses.filter(c => {
       if (c.visibility !== 'curated') return false
-      if (lang !== 'all' && c.courseLanguage !== lang && c.locale !== lang) return false
-      return matchesText(c.title, c.topic, c.goal, c.slug)
+      if (
+        lang !== 'all' &&
+        c.courseLanguage !== lang &&
+        c.locale !== lang &&
+        !(c.availableLanguages ?? []).includes(lang)
+      ) {
+        return false
+      }
+      return matchesText(c.title, c.topic, c.goal, c.slug, formatContentLanguageLabel(c.courseLanguage))
     })
   }, [publicCourses, kind, lang, normalizedQuery])
 
@@ -145,8 +159,15 @@ export function ExploreCatalog({
     if (kind !== 'all' && kind !== 'community') return []
     return publicCourses.filter(c => {
       if (c.visibility !== 'public') return false
-      if (lang !== 'all' && c.courseLanguage !== lang && c.locale !== lang) return false
-      return matchesText(c.title, c.topic, c.goal, c.slug)
+      if (
+        lang !== 'all' &&
+        c.courseLanguage !== lang &&
+        c.locale !== lang &&
+        !(c.availableLanguages ?? []).includes(lang)
+      ) {
+        return false
+      }
+      return matchesText(c.title, c.topic, c.goal, c.slug, formatContentLanguageLabel(c.courseLanguage))
     })
   }, [publicCourses, kind, lang, normalizedQuery])
 
@@ -280,8 +301,8 @@ export function ExploreCatalog({
               </button>
             ))}
           </div>
-          <div role="group" aria-label="Language filter" className="flex flex-wrap gap-1.5">
-            {LANG_OPTIONS.map(opt => (
+          <div role="group" aria-label="Language filter" className="flex flex-wrap items-center gap-1.5">
+            {QUICK_LANG_OPTIONS.map(opt => (
               <button
                 key={opt.id}
                 type="button"
@@ -297,6 +318,22 @@ export function ExploreCatalog({
                 {opt.label}
               </button>
             ))}
+            <select
+              aria-label="More Indian languages"
+              value={lang !== 'all' && !['en', 'hi', 'hinglish'].includes(lang) ? lang : ''}
+              onChange={e => {
+                const v = e.target.value
+                updateFilter(isContentLanguage(v) ? v : 'all', kind)
+              }}
+              className="min-h-11 rounded-control border border-border bg-page px-2.5 py-1.5 text-xs font-medium text-ink"
+            >
+              <option value="">More Indian languages…</option>
+              {CONTENT_LANGUAGES.filter(l => !['en', 'hi', 'hinglish'].includes(l.code)).map(item => (
+                <option key={item.code} value={item.code} lang={item.bcp47}>
+                  {item.nativeLabel} ({item.englishLabel})
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </div>
@@ -388,11 +425,10 @@ export function ExploreCatalog({
                     </span>
                     <span className="text-xs text-ink-muted">
                       {course.sectionsTotal} sections · {course.estimatedMinutes} min ·{' '}
-                      {course.courseLanguage === 'hinglish'
-                        ? 'Hinglish'
-                        : course.locale === 'hi'
-                          ? 'हिन्दी'
-                          : 'English'}
+                      {formatContentLanguageLabel(course.courseLanguage)}
+                      {course.availableLanguages && course.availableLanguages.length > 0
+                        ? ` · +${course.availableLanguages.length} ${course.availableLanguages.length === 1 ? 'lang' : 'langs'}`
+                        : ''}
                     </span>
                   </div>
                   <h3 className="mt-2.5 text-base font-semibold text-ink [overflow-wrap:anywhere]">
@@ -442,11 +478,10 @@ export function ExploreCatalog({
                     </span>
                     <span className="text-xs text-ink-muted">
                       {course.sectionsTotal} sections · {course.estimatedMinutes} min ·{' '}
-                      {course.courseLanguage === 'hinglish'
-                        ? 'Hinglish'
-                        : course.locale === 'hi'
-                          ? 'हिन्दी'
-                          : 'English'}
+                      {formatContentLanguageLabel(course.courseLanguage)}
+                      {course.availableLanguages && course.availableLanguages.length > 0
+                        ? ` · +${course.availableLanguages.length} ${course.availableLanguages.length === 1 ? 'lang' : 'langs'}`
+                        : ''}
                     </span>
                   </div>
                   <h3 className="mt-2.5 text-base font-semibold text-ink [overflow-wrap:anywhere]">

@@ -10,6 +10,7 @@ import type {
   ExpandedSection,
   PlannedObjective,
 } from '../../learning/contracts/course.ts'
+import { isContentLanguage } from '../../learning/contracts/languages.ts'
 import { createSupabaseServerClient } from '../auth/supabase.ts'
 import { recordActivityEvent } from './activity.ts'
 import {
@@ -93,9 +94,10 @@ function mapCourseSummary(row: Record<string, unknown>): StoredCourseSummary {
     title: String(row.title ?? row.goal ?? 'Learning Plan'),
     goal: String(row.goal ?? ''),
     locale: row.locale === 'hi' ? 'hi' : 'en',
-    courseLanguage:
-      row.course_language === 'hi' || row.course_language === 'hinglish'
-        ? row.course_language
+    courseLanguage: isContentLanguage(row.course_language)
+      ? row.course_language
+      : row.locale === 'hi'
+        ? 'hi'
         : 'en',
     estimatedMinutes: Number(row.estimated_minutes ?? 12),
     sectionsTotal: outline.filter(o => !o?.skipped).length || outline.length,
@@ -123,6 +125,7 @@ export function getBundledCuratedCourses(): StoredCourseDetail[] {
       topic: string
       goal: string
       locale: Locale
+      courseLanguage?: CourseLanguage
       reviewed?: boolean
       generatedAt?: string
       outline: PlannedObjective[]
@@ -140,7 +143,7 @@ export function getBundledCuratedCourses(): StoredCourseDetail[] {
       title: `${c.topic}: ${c.goal}`.slice(0, 180),
       goal: c.goal,
       locale: c.locale,
-      courseLanguage: c.locale,
+      courseLanguage: isContentLanguage(c.courseLanguage) ? c.courseLanguage : c.locale,
       estimatedMinutes: minutes,
       sectionsTotal: c.outline.length,
       reviewed: Boolean(c.reviewed),
