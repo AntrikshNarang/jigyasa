@@ -125,6 +125,9 @@ export function Lab() {
             {running ? <RotateCcw size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             {running ? 'Reset' : 'Run experiment'}
           </button>
+          <Link href={APP_ROUTES.lesson('motion-speed')} className="run mt-1 inline-flex min-h-11 items-center">
+            Open full Motion lesson <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
         <div className={cn('track', running && 'running')}>
           <div className="road" aria-hidden="true">
@@ -143,6 +146,9 @@ export function Lab() {
           <label>Equal pieces <strong>{parts}</strong>
             <input type="range" min="2" max="12" step="2" value={parts} onChange={e => setParts(+e.target.value)} />
           </label>
+          <Link href={APP_ROUTES.lesson('fractions-visual')} className="run mt-1 inline-flex min-h-11 items-center">
+            Open full Fractions lesson <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
         <div><div className="strip">{Array.from({ length: parts }, (_, i) =>
           <span key={i} className={i < parts / 2 ? 'bg-accent' : 'bg-white'} />)}</div>

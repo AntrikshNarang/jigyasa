@@ -15,7 +15,7 @@ import { reportFailure } from './failure.ts'
 import { findTerms, glossaryForLesson, selectKeyterms } from './glossary.ts'
 
 const MIN_LANGUAGE_PROBABILITY = 0.6
-const OPEN_VOICE_SURFACES = new Set(['custom-course', 'sandbox-flow'])
+const OPEN_VOICE_SURFACES = new Set(['custom-course', 'sandbox-flow', 'fractions-visual', 'motion-speed'])
 const SUPPORTED_SPEECH_CODES = new Set<string>(SARVAM_SPEECH_LANGUAGE_CODES)
 
 type FailureCode = Extract<SpeechTranscribeResponse, { ok: false }>['code']

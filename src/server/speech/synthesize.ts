@@ -13,8 +13,9 @@ import { cacheId, createMemoryAudioCache, publishedClips, type PrivateAudioCache
 import { reportFailure } from './failure.ts'
 import { glossaryForLesson } from './glossary.ts'
 
-/** Learner-made courses have no reviewed glossary, so they use the voice's normal pronunciation. */
+/** Learner-made courses & multi-domain guided lessons without custom pronunciation dictionaries. */
 export const CUSTOM_COURSE = 'custom-course'
+const OPEN_TTS_LESSONS = new Set([CUSTOM_COURSE, 'fractions-visual', 'motion-speed'])
 
 type FailureCode = Extract<SpeechSynthesizeResponse, { ok: false }>['code']
 const fail = (code: FailureCode): SpeechSynthesizeResponse => ({ ok: false, code, fallback: 'device_voice' })
@@ -60,7 +61,7 @@ export function createSynthesizer(deps: {
   ): Promise<SpeechSynthesizeResponse> {
     const activePolicy = options?.policy ?? deps.policy
     const glossary = glossaryForLesson(request.lessonId)
-    if (!glossary && request.lessonId !== CUSTOM_COURSE) return fail('UNAVAILABLE')
+    if (!glossary && !OPEN_TTS_LESSONS.has(request.lessonId)) return fail('UNAVAILABLE')
     const dictRevision = glossary?.dictRevision ?? 'none'
     const voice = request.voice ? resolveTtsSpeaker(request.voice) : (deps.voice ?? TTS_VOICE)
     const key: AudioCacheKey = {

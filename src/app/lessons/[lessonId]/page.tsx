@@ -1,7 +1,9 @@
 import { isSupabaseConfigured } from '../../../server/auth/config'
 import { cookies } from 'next/headers'
+import { getGuidedSkillLesson } from '../../../learning/guided-skills'
 import { resolveEffectivePageSession } from '../../../server/auth/supabase'
 import { DEV_LEARNER_COOKIE, plannerSession } from '../../../server/planner/access'
+import { GuidedSkillWorkspace } from '../../../ui/player/GuidedSkillWorkspace'
 import { LessonWorkspace } from '../../../ui/player/LessonWorkspace'
 import { content } from '../../../ui/shell/content'
 import { Breadcrumbs, Unavailable } from '../../../ui/shell/Entry'
@@ -34,6 +36,20 @@ export default async function LessonPage({ params }: { params: Promise<{ lessonI
             key={slug}
             lesson={lesson}
             courseRevision={course.revision}
+            session={session}
+            signInAvailable={signInAvailable}
+          />
+        </>
+      )
+    }
+    const skillLesson = getGuidedSkillLesson(ref.lessonId)
+    if (skillLesson && skillLesson.courseId === course.id && skillLesson.revision === ref.revision) {
+      return (
+        <>
+          <Breadcrumbs course={course} lesson={ref.title.en} />
+          <GuidedSkillWorkspace
+            key={slug}
+            lesson={skillLesson}
             session={session}
             signInAvailable={signInAvailable}
           />

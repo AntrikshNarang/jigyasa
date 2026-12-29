@@ -61,6 +61,8 @@ function formatResetLabel(resetsAtIso: string, useLocalTz: boolean): string {
 
 const KNOWN_LESSON_TITLES: Record<string, string> = {
   'lb-health': 'Load balancing: health checks & failover',
+  'fractions-visual': 'Equivalent fractions & visual comparison',
+  'motion-speed': 'Speed, unit conversion & motion',
 }
 
 function formatLessonTitle(lessonId: string): string {

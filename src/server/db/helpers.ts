@@ -7,7 +7,7 @@ import {
   ExpandedSectionSchema,
   PlannedObjectiveSchema,
 } from '../../learning/contracts/course.ts'
-import { CheckpointV1Schema } from '../../learning/contracts/lesson.ts'
+import { AnyCheckpointSchema } from '../../learning/contracts/lesson.ts'
 import { VoicePresetIdSchema } from '../../learning/contracts/speech.ts'
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -52,7 +52,7 @@ export const PatchCourseInputSchema = z.strictObject({
 export type PatchCourseInput = z.infer<typeof PatchCourseInputSchema>
 
 export const SaveCheckpointInputSchema = z.strictObject({
-  checkpoint: CheckpointV1Schema,
+  checkpoint: AnyCheckpointSchema,
   details: z
     .strictObject({
       views: z.record(z.string(), z.unknown()),
